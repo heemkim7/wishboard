@@ -968,11 +968,12 @@ const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.04045 ? 
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const lay = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1); // a see-through fill over an opaque one
 const WHITE = [255, 255, 255, 1], BLACK = [0, 0, 0, 1];
-// The surfaces text sits on (2026-11-28, A. LED 전광판): the page is one flat black, a card the --surface fill, and what lies in a card over the
-// card. No glow or gradient is left to bound.
+// The surfaces text sits on (2026-11-28, D1 애플 머티리얼): the page is the blurred plaza photo, taken at its brightest point (--ground-hi, the
+// lightest pixel of /icons/street-blur.jpg) or the page colour, whichever is lighter; a card is its see-through material over that; what lies
+// in a card lies over the card. No glow or gradient is left to bound.
 const SURF = (() => {
   const S = SHEET, fill = (sel, under) => lay(colours(S.get(sel, 'background'))[0], under);
-  const page = colours(S.get('body', 'background')).reduce((a, b) => (lum(b) > lum(a) ? b : a)), card = lay(rgb(S.vars['--surface']), page);
+  const page = [...colours(S.get('body', 'background')), rgb(S.vars['--ground-hi'])].reduce((a, b) => (lum(b) > lum(a) ? b : a)), card = fill('.card', page);
   return {
     page, card, ask: fill('.ask', card), chip: fill('.chip', card), chipOn: fill('.chip[aria-pressed=true]', card), btn: fill('.btn', card), field: fill('textarea', card),
     tier: fill('.tier', card), tierOn: fill('.tier[aria-checked=true]', card), lock: fill('.lock', card), link: fill('.link', card), stat: fill('.stats div', card),
@@ -1026,10 +1027,12 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
     const [bv] = pad('.brand::after'); assert.ok(px(S.get('.brand', 'line-height')) + 2 * bv >= 44, 'WISH BOARD'); assert.equal(S.get('.brand', 'position'), 'relative');
     const [rv, rh] = pad('.note .rp::after'); assert.ok(px(S.get('.note .rp', 'line-height')) + 2 * rv >= 44, '신고, tall'); assert.ok(px(S.get('.note .rp', 'min-width')) + 2 * rh >= 44, '신고, wide'); assert.equal(S.get('.note .rp', 'position'), 'relative');
     assert.ok(px(S.get('input[type=checkbox]', 'width')) >= 22, 'the consent box (its whole line is the label)');
-    // The card styles in one row on a 360px phone (360 - 2 × (16 page + 16 card + 1 line) = 294), each still 44px or more wide.
-    assert.equal(S.get('.styles', 'grid-auto-flow'), 'column'); assert.equal(S.get('.styles', 'grid-auto-columns'), 'minmax(0, 1fr)');
+    // The card styles three to a row (D1, 2026-11-28: six styles, two rows under the words on step 2) on a 360px phone (360 - 2 × (16 page +
+    // 16 card) = 296), each still 44px or more wide; every style has its place (no row cut off).
+    assert.equal(S.get('.styles', 'grid-template-columns'), 'repeat(3, minmax(0, 1fr))');
     const n = STYLE_KEYS.length; assert.ok(n >= 3);
-    assert.ok((294 - (n - 1) * px(S.get('.styles', 'gap'))) / n >= 44, n + ' styles in a row');
+    assert.ok((296 - 2 * px(S.get('.styles', 'gap'))) / 3 >= 44, '3 styles in a row');
+    assert.equal(S.get('.styles', 'overflow'), undefined, 'a grid that grows a row, never a strip that hides styles past its edge');
   });
   it('no text under 12px', () => {
     for (const r of [...S.rules, ...S.media.flatMap((m) => m.rules)]) {
@@ -1064,7 +1067,7 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
     }
     assert.ok(low.v >= 4.5, `the lowest is ${low.v.toFixed(2)}:1 (${low.at})`);
     // What the audit measured: the small grey #77769c (2.4 to 3.5:1), the browser's own placeholder grey, white on the 추천 badge and on the pink button.
-    assert.equal(/#77769c/i.test(S.css), false); assert.equal(S.vars['--dim'], '#9a978d');
+    assert.equal(/#77769c/i.test(S.css), false); assert.equal(S.vars['--dim'], '#c2bcb1');
     assert.ok(ratio(rgb('#77769c'), tierOn) < 4.5, 'the old grey on a chosen card, by the same sum');
     assert.ok(ratio(WHITE, rgb(S.vars['--accent'])) < 4.5, 'white on the amber fails: the amber button and the badge carry dark words');
   });
@@ -1072,7 +1075,8 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
     const page = src('gift.html'), href = /<link rel="stylesheet" href="([^"]*pretendard[^"]*)"/.exec(src('index.html'))[1];
     assert.ok(page.includes(`<link rel="stylesheet" href="${href}" media="print" onload="this.media='all'" />`), 'the same file as the plaza, never blocking the first paint');
     assert.equal(S.get('body', 'word-break'), 'keep-all'); assert.equal(S.get('body', 'overflow-wrap'), 'break-word', 'a long name without spaces still wraps; a short word beside it is not squeezed'); assert.equal(S.get('.link', 'word-break'), 'break-all', 'an address still breaks anywhere');
-    assert.equal(S.get('.stylec[aria-pressed=true]', 'box-shadow'), 'inset 0 0 0 1px ' + S.vars['--accent'], 'the chosen style: the chosen chip\'s amber edge (its fills are the chip\'s: the contrast test)');
+    assert.equal(S.get('.stylec[aria-pressed=true]', 'box-shadow'), 'inset 0 0 0 2px ' + S.vars['--accent'], 'the chosen style: the chosen chip\'s amber ring (its fills are the chip\'s: the contrast test)');
+    assert.equal(S.get('.chip[aria-pressed=true]', 'box-shadow'), S.get('.stylec[aria-pressed=true]', 'box-shadow'), 'one ring for a chosen chip and a chosen style');
   });
   it('the owner\'s preview film is at most half the screen and 420px on a phone, the whole film beside the cards on a desk; the recipient\'s is as it was', () => {
     assert.match(S.css, /\.stage\.sm \{ max-width: min\(100%, calc\(min\(52vh, 420px\) \* 9 \/ 16\)\); max-width: min\(100%, calc\(min\(52dvh, 420px\) \* 9 \/ 16\)\);/);

@@ -39,13 +39,13 @@ const CSS = `
 .soon .soon-intro { margin: 0 0 2px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
 .soon .soon-free { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .soon .soon-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.soon .soon-card { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r, 4px); }
+.soon .soon-card { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 14px; background: var(--mat-thick, var(--surface)); border: 1px solid var(--line); border-radius: var(--r-lg, var(--r, 4px)); }
 .soon .soon-top { display: flex; align-items: flex-start; gap: 8px; }
 .soon .soon-top .ico { flex: none; width: 22px; height: 22px; margin-top: 1px; fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .soon .soon-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 900; line-height: 1.35; color: var(--text); word-break: keep-all; }
-.soon .soon-tag { flex: none; padding: 1px 6px; border: 1px solid var(--line-strong, #444); border-radius: var(--r, 4px); font-size: 11px; font-weight: 700; line-height: 1.5; color: var(--muted); white-space: nowrap; }
+.soon .soon-tag { flex: none; padding: 1px 6px; border: 1px solid var(--line-strong, #444); border-radius: var(--r-pill, var(--r, 4px)); font-size: 11px; font-weight: 700; line-height: 1.5; color: var(--muted); white-space: nowrap; }
 .soon .soon-line { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); word-break: keep-all; }
-.soon .soon-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 2px; padding: 0 14px; border: 1px solid var(--line-strong, #444); border-radius: var(--r, 4px); background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.soon .soon-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 2px; padding: 0 16px; border: 1px solid var(--line-strong, #444); border-radius: var(--r-pill, var(--r, 4px)); background: var(--fill, var(--surface-2)); color: var(--text); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .soon .soon-btn .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .soon .soon-btn:not(:disabled):active { background: var(--surface); }
 .soon .soon-btn:focus-visible { outline: 2px solid var(--info, #48d6f0); outline-offset: 2px; }

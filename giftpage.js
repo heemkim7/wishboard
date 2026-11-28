@@ -14,6 +14,9 @@ const $app = document.getElementById('app');
 const EMBED = (() => { try { return window.parent !== window && new URLSearchParams(location.search).get('in') === '1'; } catch { return false; } })();
 // Over the plaza the frame's own close button (gift.js) sits in the top right corner: gift.html leaves it room (html.embed).
 if (EMBED) document.documentElement.classList.add('embed');
+// D1 (2026-11-28): a low-memory phone (the plaza's 'medium' tier, timesSquare3d.js detectQuality) gets the solid surfaces instead of the live
+// blur under the held preview and step buttons (gift.html html.lowfx).
+try { if ((Number(navigator.deviceMemory) || 8) <= 4) document.documentElement.classList.add('lowfx'); } catch { /* the blur stays */ }
 const tellPlaza = (act, id) => { try { window.parent.postMessage({ t: 'gift', act, id }, location.origin); } catch { /* not framed */ } };
 const toPlaza = (e, act, id) => { if (!EMBED) return; e.preventDefault(); tellPlaza(act, id); };
 // Escape with the cursor in this page closes the frame over the plaza, like the plaza's sheets (a key pressed in here never reaches
