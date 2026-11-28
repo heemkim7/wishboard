@@ -92,9 +92,11 @@ export const THEME_KEYS = Object.freeze(Object.keys(GIFT_THEMES));
 // other key), its painter in boards/. order: the maker's order.
 export const CARD_STYLES = Object.freeze({
   friends: Object.freeze({ name: '친구들', note: '쥐·고양이·곰 친구들' }),
+  cake: Object.freeze({ name: '레터링 케이크', note: '케이크 위에 쓴 이름' }),
+  ticket: Object.freeze({ name: '티켓', note: '탑승권·입장권' }),
   paper: Object.freeze({ name: '종이 카드', note: '손글씨 카드' }),
   poster: Object.freeze({ name: '광고 포스터', note: '타임스퀘어 광고' }),
-  ticket: Object.freeze({ name: '티켓', note: '탑승권·입장권' }),
+  pixel: Object.freeze({ name: '레벨업 픽셀', note: '도트 그래픽' }),
 });
 export const STYLE_KEYS = Object.freeze(Object.keys(CARD_STYLES));
 export const STYLE_DEFAULT = 'friends';

@@ -26,6 +26,8 @@ export const FAMILIES = [
   ['black-han-sans', 'Black Han Sans', '', 'blackhansans'],
   ['ibm-plex-sans-kr', 'IBM Plex Sans KR', ':wght@500;700', 'ibmplexsanskr'],
   ['nanum-gothic-coding', 'Nanum Gothic Coding', ':wght@400;700', 'nanumgothiccoding', 'latin'],
+  ['gaegu', 'Gaegu', ':wght@700', 'gaegu'],
+  ['do-hyeon', 'Do Hyeon', '', 'dohyeon'],
 ];
 const DROP = /^(cyrillic|cyrillic-ext|greek|greek-ext|vietnamese|math|symbols)$/;
 

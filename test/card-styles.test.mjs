@@ -27,6 +27,9 @@ function canvas(w = 1024, h = 576) {
   });
   return { width: w, height: h, words, getContext: () => ctx };
 }
+// pixel.js draws its words on scratch canvases (OffscreenCanvas where there is no document) and copies them up: they record here.
+const scratch = [];
+globalThis.OffscreenCanvas ??= class { constructor(w, h) { const c = canvas(w, h); this.width = w; this.height = h; this.getContext = () => { const g = c.getContext(); return new Proxy({}, { get: (t, k) => (k === 'fillText' ? (s) => scratch.push(String(s)) : k in t ? t[k] : g[k]), set: (t, k, v) => { t[k] = v; return true; } }); }; } };
 globalThis.Path2D ??= class { moveTo() {} lineTo() {} bezierCurveTo() {} quadraticCurveTo() {} closePath() {} arc() {} ellipse() {} rect() {} roundRect() {} addPath() {} }; // paper.js draws its edge with one
 const BOARD = { id: 'abcd1234', to: '민지', from: '지수', occ: 'bday', msg: '생일 축하해', n: 0, day: '2026-12-01' };
 
@@ -46,9 +49,9 @@ describe('before a style has come', () => {
 
 describe('the styles and a board\'s cs (giftrules.js)', () => {
   it('the styles, 친구들 first and the default, each with a Korean name', () => {
-    assert.deepEqual([...STYLE_KEYS], ['friends', 'paper', 'poster', 'ticket']);
+    assert.deepEqual([...STYLE_KEYS], ['friends', 'cake', 'ticket', 'paper', 'poster', 'pixel'], 'the picker order');
     assert.equal(STYLE_DEFAULT, 'friends');
-    assert.deepEqual(STYLE_KEYS.map((k) => CARD_STYLES[k].name), ['친구들', '종이 카드', '광고 포스터', '티켓']);
+    assert.deepEqual(STYLE_KEYS.map((k) => CARD_STYLES[k].name), ['친구들', '레터링 케이크', '티켓', '종이 카드', '광고 포스터', '레벨업 픽셀']);
     assert.ok(Object.isFrozen(CARD_STYLES) && STYLE_KEYS.every((k) => Object.isFrozen(CARD_STYLES[k])));
   });
   it('styleOf: a key there is, else the default (none, unknown, a prototype name, markup, a number)', () => {
@@ -102,7 +105,7 @@ describe('the painters (boards/index.js)', () => {
       const all = fs.readdirSync(new URL(`assets/fonts/${dir}/`, root));
       assert.deepEqual(all.filter((f) => f.endsWith('.woff2')).sort(), [...new Set(urls)].sort(), dir + ': no file the sheet does not name');
     }
-    assert.ok(files < 2000 && bytes < 20e6, `${files} files, ${bytes} bytes (Workers: 20,000 files, 25 MiB each)`);
+    assert.ok(files < 2000 && bytes < 22e6, `${files} files, ${bytes} bytes (Workers: 20,000 files, 25 MiB each)`);
     assert.equal(/(^|\n)\s*(assets\/?|assets\/fonts|\*\.woff2|\*\.css)\s*(\n|$)/.test(read('.assetsignore')), false, 'the fonts are published');
   });
   it('the style modules are the artists\' files as they are (Canvas 2D only: no network, no import, no element but a spare canvas)', () => {
@@ -130,11 +133,12 @@ describe('paintGift (giftart.js): the LED board until the style has come, then t
     assert.notDeepEqual(p, f); assert.notDeepEqual(c, f);
   });
   it('every style draws every day with that day\'s own words; 내 전광판 by the name, no sender', async () => {
-    const words = (g) => { const c = canvas(); paintGift(c, g); return c.words; };
+    const words = (g) => { scratch.length = 0; const c = canvas(); paintGift(c, g); return c.words.concat(scratch); };
     for (const k of STYLE_KEYS) {
-      const m = await loadBoard(k), table = m.PAPER || m.PALETTES || m.OCCASIONS;
+      const m = await loadBoard(k), table = m.PAPER || m.PALETTES || m.OCCASIONS || m.DAYS;
       for (const occ of Object.keys(OCCASIONS)) {
         const w = words({ ...BOARD, occ, msg: '', cs: k }), flat = w.join('').replace(/\s/g, '');
+        assert.equal(w.includes('선물 전광판'), false, `${k} ${occ}: its own card, not the LED board meanwhile`);
         assert.ok(table[occ] && flat.includes(String(table[occ].hint).replace(/\s/g, '')), `${k} ${occ}: the empty line is the day's own hint in ${w.join('|')}`);
         if (k === 'friends' || k === 'paper') assert.ok(flat.includes(OCCASIONS[occ].head.replace(/\s/g, '')), `${k} ${occ}: ${OCCASIONS[occ].head}`); // the poster's Korean head shows only where it fits; the ticket names the day its own way
         if (occ !== 'bday') assert.equal(flat.includes('생일축하해요'), false, `${k} ${occ}: not the birthday's words`);
@@ -147,7 +151,7 @@ describe('paintGift (giftart.js): the LED board until the style has come, then t
   it('a day a module has no entry for yet (a style added before every day is drawn): an empty line is that day\'s hint', () => {
     const fake = { PALETTES: { bday: {} } };
     for (const k of STYLE_KEYS) {
-      const t = k === 'paper' ? { PAPER: { bday: {} } } : k === 'ticket' ? { OCCASIONS: { bday: {} } } : fake;
+      const t = k === 'paper' ? { PAPER: { bday: {} } } : k === 'ticket' ? { OCCASIONS: { bday: {} } } : k === 'cake' || k === 'pixel' ? { DAYS: { bday: {} } } : fake;
       assert.equal(BOARDS[k].input(t, { occ: 'cheer', to: '민지', msg: '', from: '', n: 0, day: '' }, {})[0].msg, OCCASIONS.cheer.hint, k);
       assert.equal(BOARDS[k].input(t, { occ: 'bday', to: '민지', msg: '', from: '', n: 0, day: '' }, {})[0].msg, '', k + ': its own hint for a day it has');
       assert.deepEqual(BOARDS[k].input(t, { occ: 'bday', to: '', msg: '', from: '', n: 0, day: '' }, { brand: true })[1], { brand: true }, k + ': never share (it would resize the canvas)');

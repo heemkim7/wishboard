@@ -7,6 +7,8 @@
 //   boards/poster.js   <- out/board-2026-11-28/C-poster/board.js    광고 포스터
 //   boards/ticket.js   <- out/board-2026-11-28/D-ticket/board.js    티켓 (one line changed on the copy: its message chip says '친구 메시지 N개' /
 //                         '응원 메시지 N개' like the others, where the mockup said '응원 N'; do it again on a re-copy)
+//   boards/cake.js     <- out/board-2026-11-28/E-cake/board.js      레터링 케이크
+//   boards/pixel.js    <- out/board-2026-11-28/F-pixel/board.js     레벨업 픽셀 (its titles are a bitmap font in the code; Do Hyeon for Korean)
 // and BOARDS below is the thin adapter: which file, which font faces, and how a board's fields ({ occ, to, msg, from, n, day }) and the
 // painter's options ({ brand: the link card }) become that module's drawBoard call. A new style: its key and name in giftrules.js
 // CARD_STYLES, its module in this folder, its entry here, its fonts in tools/fetch-fonts.mjs (then node tools/fetch-fonts.mjs).
@@ -60,6 +62,16 @@ export const BOARDS = Object.freeze({
     faces: [['Black Han Sans', 400, 'normal', 'black-han-sans'], ['IBM Plex Sans KR', 500, 'normal', 'ibm-plex-sans-kr'], ['IBM Plex Sans KR', 700, 'normal', 'ibm-plex-sans-kr'],
       ['Nanum Gothic Coding', 400, 'normal', 'nanum-gothic-coding'], ['Nanum Gothic Coding', 700, 'normal', 'nanum-gothic-coding']], // the coding face: digits and Latin only (its Latin slices)
     words: own, input: adapt((m) => m.OCCASIONS),
+  }),
+  cake: Object.freeze({
+    file: './cake.js',
+    faces: [['Jua', 400, 'normal', 'jua'], ['Gaegu', 700, 'normal', 'gaegu'], ['Nanum Pen Script', 400, 'normal', 'nanum-pen-script']],
+    words: own, input: adapt((m) => m.DAYS),
+  }),
+  pixel: Object.freeze({
+    file: './pixel.js',
+    faces: [['Do Hyeon', 400, 'normal', 'do-hyeon']],
+    words: own, input: adapt((m) => m.DAYS),
   }),
 });
 for (const k of STYLE_KEYS) if (!BOARDS[k]) throw new Error('boards: no painter for card style ' + k);
