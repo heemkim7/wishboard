@@ -18,6 +18,8 @@
 <link rel="modulepreload" href="/giftpage.js?v=202611281741" />
 <link rel="modulepreload" href="/giftfilm.js?v=202611281741" />
 <link rel="modulepreload" href="/giftart.js?v=202611281741" />
+<link rel="modulepreload" href="/boards/index.js?v=202611281741" />
+<link rel="modulepreload" href="/boards/friends.js?v=202611281741" />
 <link rel="modulepreload" href="/giftrules.js" />
 <link rel="modulepreload" href="/towerrules.js" />
 <link rel="modulepreload" href="/wish.js" />
@@ -61,12 +63,15 @@
   input[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--err); }
   input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chips.sws { gap: 6px; } /* six 44px swatches in one row from a 360px phone up */
   .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
   .chip[aria-pressed=true] { border-color: var(--accent); background: #2a2110; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); } /* chosen: a 2px amber edge (the border and 1px inside it, so nothing moves) */
   .chip:disabled { opacity: .4; cursor: default; }
-  .sw { width: 44px; height: 44px; border-radius: var(--r); border: 2px solid transparent; box-shadow: 0 0 0 1px rgba(255,255,255,.35); cursor: pointer; padding: 0; } /* a board's own flat colour; the thin ring: the darkest one (밤하늘, black) is the card's own colour */
-  .sw[aria-pressed=true] { border-color: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
+  /* 카드 스타일 (2026-11-28, the maker's last step): one card a style, all of them in one row from a 360px phone up: a small picture of the
+     board in that style (giftart.js paintGift on a 240 x 135 canvas) and the style's name; the chosen one has the chip's amber edge. */
+  .styles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .stylec { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; min-width: 44px; min-height: 44px; padding: 4px 3px 5px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 800; font-size: 12px; line-height: 1.2; text-align: center; word-break: keep-all; cursor: pointer; }
+  .stylec canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 2px; background: #000; }
+  .stylec[aria-pressed=true] { border-color: var(--accent); background: #2a2110; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .err { color: var(--err); font-size: 13px; font-weight: 700; margin: 6px 0 0; min-height: 0; }
   .err:empty { display: none; }
   .okmsg { color: var(--ok); font-size: 13px; font-weight: 800; margin: 8px 0 0; }
@@ -141,13 +146,14 @@
   .linkbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; border-radius: var(--r); background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 0 6px; }
   /* A finger on a control: every button, chip, colour and price card changes its fill the moment it is touched (no fade in, no change of
      size) and lets go over a quarter of a second, so a quick tap is seen too. The browser's own grey flash is off: this is the one signal. */
-  .btn, .chip, .sw, .tier, .linkbtn, .brand, .note .rp, .stage .play span { -webkit-tap-highlight-color: transparent; transition: background-color .25s, border-color .25s, color .25s, box-shadow .25s; }
-  .btn:active, .chip:active, .sw:active, .tier:active, .linkbtn:active, .brand:active, .note .rp:active, .stage .play:active span { transition: none; }
+  .btn, .chip, .stylec, .tier, .linkbtn, .brand, .note .rp, .stage .play span { -webkit-tap-highlight-color: transparent; transition: background-color .25s, border-color .25s, color .25s, box-shadow .25s; }
+  .btn:active, .chip:active, .stylec:active, .tier:active, .linkbtn:active, .brand:active, .note .rp:active, .stage .play:active span { transition: none; }
   .btn:not(:disabled):active { background: var(--press); border-color: rgba(255,255,255,.55); }
   .btn.gold:not(:disabled):active { background: var(--accent-press); border-color: var(--accent-press); }
   .chip:not(:disabled):active { background: var(--press); border-color: rgba(255,255,255,.55); }
   .chip[aria-pressed=true]:not(:disabled):active { background: #5c4413; border-color: var(--accent); }
-  .sw:active { box-shadow: 0 0 0 4px rgba(255,255,255,.6); }
+  .stylec:active { background: var(--press); border-color: rgba(255,255,255,.55); }
+  .stylec[aria-pressed=true]:active { background: #5c4413; border-color: var(--accent); }
   .tier:active { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.6); }
   .tier[aria-checked=true]:active { background: #5c4413; border-color: var(--accent); }
   .linkbtn:active { background: var(--press); color: var(--text); }
@@ -206,7 +212,7 @@
     .stage.sm { max-width: min(100%, calc(72vh * 9 / 16)); border-radius: var(--r); } } /* beside the cards there is room for the whole film */
   /* A phone on its side: the picture on the left, what to press on the right, so the first screen is not the picture alone. */
   @media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) and (max-width: 899px) { main { max-width: 900px; } .cols { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 20px; align-items: start; } .stage { max-width: min(100%, calc(46vh * 9 / 16)); } .mk > .pvcol { position: sticky; top: 8px; } }
-  @media (prefers-reduced-motion: reduce) { .btn, .chip, .sw, .tier, .linkbtn, .brand, .note .rp, .stage .play span { transition: none; } .bar.wait > i { animation: none; width: 100%; opacity: .5; } } /* the pressed state stays (it is a state, not a movement); only its fade goes */
+  @media (prefers-reduced-motion: reduce) { .btn, .chip, .stylec, .tier, .linkbtn, .brand, .note .rp, .stage .play span { transition: none; } .bar.wait > i { animation: none; width: 100%; opacity: .5; } } /* the pressed state stays (it is a state, not a movement); only its fade goes */
 </style>
 </head>
 <body>

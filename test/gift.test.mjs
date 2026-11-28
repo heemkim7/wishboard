@@ -9,7 +9,7 @@ import {
   GIFT, GIFT_SCREENS, OCCASIONS, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, windowFor, windowText, startChoices, dayText, hourText,
   screenLoad, pickScreen, nextFree, placeGifts, turnOf, giftPhase, keepUntil, pruneDay, paperOpen, paperTakes, lockArm, refOf, keptRef, REF_MS,
   giftView, giftShareText, countdown, videoKind, rangeOf, pickRecordType, quietNow, kstDay, dayStart, addDays, giftScreen,
-  OCC_KEYS, REPLY_MSG, replyDraft, replyLabel, plazaLook, plazaNote, PLAZA_BTN, videoFirst, cpLen,
+  OCC_KEYS, REPLY_MSG, replyDraft, replyLabel, plazaLook, plazaNote, PLAZA_BTN, videoFirst, cpLen, STYLE_KEYS, CARD_STYLES,
 } from '../giftrules.js';
 
 const src = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -301,7 +301,7 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
       assert.equal(P.btn(/답장 걸기/).textContent, '답장 걸기');
       await P.submit();
       const post = P.sent.find((s) => s.url === '/rt/gift' && s.method === 'POST');
-      assert.deepEqual(post.body, { to: '지수', from: '민지', occ: 'thanks', msg: REPLY_MSG, th: 'night', day: DAY, at: 'now', ref: g.id, re: 1 });
+      assert.deepEqual(post.body, { to: '지수', from: '민지', occ: 'thanks', msg: REPLY_MSG, th: 'night', cs: 'friends', day: DAY, at: 'now', ref: g.id, re: 1 });
       assert.equal(post.auth, 'Bearer g1.test.token');
       assert.deepEqual(P.heads('h1'), ['걸었어요'], 'the reply\'s own owner page');
       assert.equal(P.loc.pathname, '/g/' + made.id); assert.equal(P.store.kts_gref, '', 'the ref is used up'); assert.deepEqual(JSON.parse(P.store.kts_gmine), [made.id]);
@@ -338,7 +338,7 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
       assert.equal(P.timeouts.length, 1); await P.timers(); assert.equal(P.doc.activeElement, P.input('to'));
       P.input('to').value = '수아'; for (const f of P.input('to').on.input) f();
       await P.submit();
-      assert.deepEqual(P.sent.find((s) => s.method === 'POST').body, { to: '수아', from: '', occ: 'bday', msg: '', th: 'party', day: DAY, at: 'now', ref: 'abcd1234' });
+      assert.deepEqual(P.sent.find((s) => s.method === 'POST').body, { to: '수아', from: '', occ: 'bday', msg: '', th: 'party', cs: 'friends', day: DAY, at: 'now', ref: 'abcd1234' });
     } finally { P.done(); }
   });
   it('the owner page: a card on top once a reply came, with the way to it; not without one, and the owner\'s preview offers no reply', async () => {
@@ -986,7 +986,7 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
   const S = SHEET;
   it('every control has a pressed state that changes its fill the moment it is touched, not only its size', () => {
     const PRESSED = ['.btn:not(:disabled):active', '.btn.gold:not(:disabled):active', '.chip:not(:disabled):active', '.chip[aria-pressed=true]:not(:disabled):active',
-      '.sw:active', '.tier:active', '.tier[aria-checked=true]:active', '.linkbtn:active', '.brand:active', '.note .rp:active', '.stage .play:active span'];
+      '.stylec:active', '.stylec[aria-pressed=true]:active', '.tier:active', '.tier[aria-checked=true]:active', '.linkbtn:active', '.brand:active', '.note .rp:active', '.stage .play:active span'];
     for (const sel of PRESSED) {
       const d = S.rules.filter((r) => r.sels.includes(sel)).map((r) => r.decl);
       assert.ok(d.length, sel + ': a pressed rule');
@@ -994,9 +994,9 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
     }
     // At once: the fade of the rest state is switched off while the finger is down, and the rest state fades back (a quick tap is seen).
     const instant = S.rules.find((r) => r.decl.transition === 'none' && r.sels.includes('.btn:active'));
-    for (const sel of ['.btn:active', '.chip:active', '.sw:active', '.tier:active', '.linkbtn:active']) assert.ok(instant.sels.includes(sel), sel + ': no fade in');
+    for (const sel of ['.btn:active', '.chip:active', '.stylec:active', '.tier:active', '.linkbtn:active']) assert.ok(instant.sels.includes(sel), sel + ': no fade in');
     const fade = S.rules.find((r) => /background-color \.25s/.test(r.decl.transition || '') && r.sels.includes('.btn'));
-    for (const sel of ['.btn', '.chip', '.sw', '.tier', '.linkbtn']) assert.ok(fade.sels.includes(sel), sel + ': fades back');
+    for (const sel of ['.btn', '.chip', '.stylec', '.tier', '.linkbtn']) assert.ok(fade.sels.includes(sel), sel + ': fades back');
     assert.match(fade.decl.transition, /box-shadow \.25s/, 'a chosen chip\'s inner edge fades too');
     // How far each fill moves (rest against pressed, as a contrast ratio). The plaza's gold moved 1.17:1 and nobody saw it.
     const press = rgb(S.vars['--press']);
@@ -1018,7 +1018,7 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
     assert.equal(S.get('.btn.gold', 'box-shadow'), undefined); assert.equal(S.get('.btn.gold:not(:disabled):active', 'background'), S.vars['--accent-press']);
   });
   it('places to press are 44px or more; small text links get there with a clear pad around them', () => {
-    for (const [sel, props] of [['.btn', ['min-height']], ['.btn.sm', ['min-height']], ['.chip', ['min-height', 'min-width']], ['.sw', ['width', 'height']], ['.linkbtn', ['min-height', 'min-width']], ['textarea', ['min-height']]]) {
+    for (const [sel, props] of [['.btn', ['min-height']], ['.btn.sm', ['min-height']], ['.chip', ['min-height', 'min-width']], ['.stylec', ['min-height', 'min-width']], ['.linkbtn', ['min-height', 'min-width']], ['textarea', ['min-height']]]) {
       for (const p of props) assert.ok(px(S.get(sel, p)) >= 44, `${sel} ${p}: ${S.get(sel, p)}`);
     }
     // 광장 가기 and the paper's 신고 keep their look; ::after carries the size: (line + 2 × pad) tall, (min-width + 2 × pad) wide.
@@ -1026,8 +1026,10 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
     const [bv] = pad('.brand::after'); assert.ok(px(S.get('.brand', 'line-height')) + 2 * bv >= 44, 'WISH BOARD'); assert.equal(S.get('.brand', 'position'), 'relative');
     const [rv, rh] = pad('.note .rp::after'); assert.ok(px(S.get('.note .rp', 'line-height')) + 2 * rv >= 44, '신고, tall'); assert.ok(px(S.get('.note .rp', 'min-width')) + 2 * rh >= 44, '신고, wide'); assert.equal(S.get('.note .rp', 'position'), 'relative');
     assert.ok(px(S.get('input[type=checkbox]', 'width')) >= 22, 'the consent box (its whole line is the label)');
-    // Six colours in one row on a 360px phone: 360 - 2 × (16 page + 16 card + 1 line) = 294.
-    assert.ok(6 * px(S.get('.sw', 'width')) + 5 * px(S.get('.chips.sws', 'gap')) <= 294);
+    // The card styles in one row on a 360px phone (360 - 2 × (16 page + 16 card + 1 line) = 294), each still 44px or more wide.
+    assert.equal(S.get('.styles', 'grid-auto-flow'), 'column'); assert.equal(S.get('.styles', 'grid-auto-columns'), 'minmax(0, 1fr)');
+    const n = STYLE_KEYS.length; assert.ok(n >= 3);
+    assert.ok((294 - (n - 1) * px(S.get('.styles', 'gap'))) / n >= 44, n + ' styles in a row');
   });
   it('no text under 12px', () => {
     for (const r of [...S.rules, ...S.media.flatMap((m) => m.rules)]) {
@@ -1044,7 +1046,7 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
       '.label small, .field > label small': [card], 'input[type=text], input[type=date], textarea, select': [field], 'input::placeholder, textarea::placeholder': [field],
       // the main tower minute picker's open list (giftpage.js towerCard): its own opaque surface; a greyed minute must still be read
       'select option': [colours(S.get('select option', 'background'))[0]], 'select option:disabled': [colours(S.get('select option', 'background'))[0]],
-      '.chip': [chip], '.chip[aria-pressed=true]': [chipOn], '.err': [card, ask], '.okmsg': [card, ask], '.btn': [btn], '.btn.gold': gold, '.when': [card],
+      '.chip': [chip], '.chip[aria-pressed=true]': [chipOn], '.stylec': [chip], '.stylec[aria-pressed=true]': [chipOn], '.err': [card, ask], '.okmsg': [card, ask], '.btn': [btn], '.btn.gold': gold, '.when': [card],
       '.stage .play': [lay(colours(S.get('.stage .play span', 'background'))[0], WHITE)], '.stage .rec': [WHITE, BLACK].map((u) => lay(colours(S.get('.stage .rec', 'background'))[0], u)),
       '.tag': [tag], '.tag.live': [tagLive], '.tier': [tier, tierOn], '.tier .price': [tier, tierOn], '.tier ul': [tier, tierOn], '.tier .best': best, '.tier .hint': [tier, tierOn],
       '.note': notes, '.note b': notes, '.note .rp': notes, '.lock': [lock], '.lock b': [lock], '.link': [link], '.stats span': [stat], '.boot': [page], '.foot': [page],
@@ -1070,7 +1072,7 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
     const page = src('gift.html'), href = /<link rel="stylesheet" href="([^"]*pretendard[^"]*)"/.exec(src('index.html'))[1];
     assert.ok(page.includes(`<link rel="stylesheet" href="${href}" media="print" onload="this.media='all'" />`), 'the same file as the plaza, never blocking the first paint');
     assert.equal(S.get('body', 'word-break'), 'keep-all'); assert.equal(S.get('body', 'overflow-wrap'), 'break-word', 'a long name without spaces still wraps; a short word beside it is not squeezed'); assert.equal(S.get('.link', 'word-break'), 'break-all', 'an address still breaks anywhere');
-    assert.match(S.get('.sw', 'box-shadow'), /^0 0 0 1px rgba\(255,255,255,\.35\)$/, '밤하늘 is the card\'s own colour: a thin ring');
+    assert.equal(S.get('.stylec[aria-pressed=true]', 'box-shadow'), 'inset 0 0 0 1px ' + S.vars['--accent'], 'the chosen style: the chosen chip\'s amber edge (its fills are the chip\'s: the contrast test)');
   });
   it('the owner\'s preview film is at most half the screen and 420px on a phone, the whole film beside the cards on a desk; the recipient\'s is as it was', () => {
     assert.match(S.css, /\.stage\.sm \{ max-width: min\(100%, calc\(min\(52vh, 420px\) \* 9 \/ 16\)\); max-width: min\(100%, calc\(min\(52dvh, 420px\) \* 9 \/ 16\)\);/);
@@ -1172,7 +1174,15 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
       assert.deepEqual(foot.kids.filter((n) => n.className === 'fine').map((n) => n.textContent), ['결제는 없어요. 문구는 광장에서 누구나 볼 수 있어요.']);
       const rules = foot.kids.find((n) => n.tag === 'details').textContent;
       for (const re of [/글자만 걸고 사진은 받지 않아요\./, /받는 사람의 연락처는 적지 않아요\./, /신고가 쌓이면 문구가 가려지고/, /기념 페이지는 그날이 지나고 7일 뒤에 지워져요\./, /뉴욕 타임스퀘어를 본뜬 가상 광장이에요\. 실제 타임스퀘어와는 관계가 없어요\./, /약관과 개인정보처리방침은 광장의 설정 › 정보에 있어요\./]) assert.match(rules, re);
-      assert.equal(P.all('div').find((n) => n.attrs['aria-label'] === '색').className, 'chips sws');
+      // 카드 스타일 (2026-11-28) where the colours were: one card a style, its name under a picture of this board in it; 친구들 chosen.
+      const styles = P.all('div').find((n) => n.attrs['aria-label'] === '카드 스타일'), cards = styles.kids.filter((n) => n.tag === 'button');
+      assert.equal(styles.className, 'styles'); assert.equal(P.all('div').some((n) => n.attrs['aria-label'] === '색'), false, 'no colour to pick');
+      assert.deepEqual(cards.map((n) => n.textContent), STYLE_KEYS.map((k) => CARD_STYLES[k].name));
+      const on = (i) => STYLE_KEYS.map((_, j) => String(i === j));
+      assert.deepEqual(cards.map((n) => n.attrs['aria-pressed']), on(0));
+      assert.ok(cards.every((n) => n.className === 'stylec' && n.kids[0].tag === 'canvas' && n.kids[0].attrs['aria-hidden'] === 'true'), 'the picture is not read out: the name is');
+      await P.press(cards[2]); assert.deepEqual(cards.map((n) => n.attrs['aria-pressed']), on(2));
+      await P.press(cards[0]); assert.deepEqual(cards.map((n) => n.attrs['aria-pressed']), on(0));
       // Enter in a field of step 2 goes on, never hangs the board unseen; Hangul being composed is left alone
       const key = (more) => { const e = { key: 'Enter', isComposing: false, keyCode: 13, defaultPrevented: false, preventDefault() { e.defaultPrevented = true; }, ...more }; for (const f of P.input('to').on.keydown) f(e); return e; };
       assert.equal(key({ isComposing: true }).defaultPrevented, true, 'no form submit while Hangul is composed'); assert.deepEqual(steps.map((n) => !!n.hidden), [true, false, true], 'nor a step');
@@ -1195,6 +1205,7 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
       await implicit(); assert.deepEqual(steps.map((n) => !!n.hidden), [true, true, false], 'step 2 filled in: on to the last step');
       assert.equal(posts(), 0, 'nothing hung before the last step');
       await implicit(); assert.equal(posts(), 1, 'the last step hangs it');
+      assert.equal(P.sent.find((s) => s.url === '/rt/gift' && s.method === 'POST').body.cs, 'friends', 'the default card style goes with it');
     } finally { P.done(); }
   });
   it('the steps are in the browser history: back on step 3 is step 2 with what was typed, back on step 1 leaves; the hung board is one back from the maker', async () => {
@@ -1267,7 +1278,7 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
     await at(KST('2026-11-26T09:00:00'), '3D 광장에서 다시 보기', /^광장에서 내려왔어요$/);
   });
   it('every button and link the pages build carries a class that has a pressed state in the sheet', async () => {
-    const RULE = { btn: '.btn:not(:disabled):active', chip: '.chip:not(:disabled):active', sw: '.sw:active', tier: '.tier:active', linkbtn: '.linkbtn:active', brand: '.brand:active', rp: '.note .rp:active', play: '.stage .play:active span', 'soon-btn': '.soon .soon-btn:not(:disabled):active' };
+    const RULE = { btn: '.btn:not(:disabled):active', chip: '.chip:not(:disabled):active', stylec: '.stylec:active', tier: '.tier:active', linkbtn: '.linkbtn:active', brand: '.brand:active', rp: '.note .rp:active', play: '.stage .play:active span', 'soon-btn': '.soon .soon-btn:not(:disabled):active' };
     // soon-btn (출시 예정) brings its own small sheet (soon.js CSS), the same on the plaza and /discover.
     for (const [k, sel] of Object.entries(RULE)) assert.ok(k === 'soon-btn' ? src('soon.js').includes(sel + ' {') : SHEET.rules.some((r) => r.sels.includes(sel)), sel);
     const seen = new Set();

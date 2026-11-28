@@ -1,9 +1,9 @@
 // 선물 전광판 light pages (gift.html): the maker at /gift and the board page at /g/<id> (owner preview with the price ladder, the
 // recipient page, the 롤링페이퍼). No three.js, no realtime room, no Supabase client: what the page needs from the Worker comes inline in
 // #gift-data (the Worker renders /g/<id>), the rest is a few small JSON calls. Text people wrote is only set with textContent.
-import { GIFT, GIFT_ID, OCCASIONS, OCC_KEYS, GIFT_THEMES, THEME_KEYS, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard } from './giftrules.js';
+import { GIFT, GIFT_ID, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard } from './giftrules.js';
 import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText } from './towerrules.js';
-import { paintGift, paintStreet, giftCardJpeg } from './giftart.js?v=202611281741';
+import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './giftart.js?v=202611281741';
 import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611281741';
 import { icon } from './uiicons.js?v=202611281741';
 import { SCENES, REAL_DIR, plateUrls, musicUrls, plateFault, realFileName, realReason, inAppBrowser, lowFor, scenesToDrop } from './realrules.js?v=202611281741';
@@ -71,6 +71,15 @@ function streetImg(done) {
   if (done) STREET.waits.add(done);
   return null;
 }
+// 카드 스타일 (giftart.js onBoards): a canvas with a board on it is painted again when a style's module or fonts arrive, while it is on the
+// page (the first paint may be the LED board or the fallback faces). The listener goes with the canvas: once it has left the page, or
+// when it never came onto it. -> fn.
+function repaintOn(cv, fn) {
+  let seen = false, idle = 0;
+  const off = onBoards(() => { if (cv.isConnected) { seen = true; idle = 0; fn(); } else if (seen || ++idle > 20) off(); });
+  return fn;
+}
+loadBoard(STYLE_DEFAULT); // the default style's module, asked for while the page builds (a board on another style asks for its own)
 // A line under a form or a button: read out when it changes (an error at once, a result when the reader is free).
 const say = (el, text, ok = false) => { el.textContent = text || ''; el.className = ok ? 'okmsg' : 'err'; el.setAttribute('role', ok ? 'status' : 'alert'); };
 const flag = (el, bad) => el?.setAttribute?.('aria-invalid', String(!!bad)); // a field the form refused, until it is typed in again
@@ -334,7 +343,8 @@ function maker({ re: answers = '', ...prefill } = {}) {
   const f = { to: nick, from: '', occ: ME ? 'me' : 'bday', msg: '', th: '', day: today, at: 'now', ...prefill };
   let kind = ''; // 내 전광판: the kind chip last pressed (only seeds the line)
   const cv = h('canvas', { class: 'preview', width: 1024, height: 576, 'aria-label': '가상 타임스퀘어 거리 전광판에 걸린 모습 미리보기' });
-  let raf = 0; const repaint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paintStreet(cv, { id: 'preview', ...f, th: f.th || OCCASIONS[f.occ].th }, streetImg(repaint))); };
+  let raf = 0; const repaint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paintStreet(cv, { id: 'preview', ...f, th: f.th || OCCASIONS[f.occ].th, cs: styleOf(f) }, streetImg(repaint)); if (step === LAST) paintThumbs(); }); };
+  repaintOn(cv, repaint);
   // A refused field: its line is read out (role alert), the field says it is wrong and points at the line, until it is typed in again.
   const errs = {}; const err = (k) => (errs[k] = h('p', { class: 'err', id: 'err-' + k, role: 'alert' }));
   const count = (el, max) => { const c = h('small'); const up = () => { c.textContent = cpLen(norm(el.value)) + '/' + max; }; el.addEventListener('input', up); up(); return c; };
@@ -356,9 +366,19 @@ function maker({ re: answers = '', ...prefill } = {}) {
     if (!norm(msgIn.value) || seeds.has(norm(msgIn.value))) { msgIn.value = x.msg; f.msg = x.msg; flag(msgIn, false); if (errs.msg) errs.msg.textContent = ''; msgIn.dispatchEvent?.(new Event('input')); }
     paintKind(); repaint(); onOn();
   } }, x.name)));
-  const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = OCCASIONS[k].hint; paintOcc(); paintTh(); repaint(); onOn(); } }, icon(OCCASIONS[k].icon), OCCASIONS[k].name))); };
-  const thRow = h('div', { class: 'chips sws', role: 'group', 'aria-label': '색' });
-  const paintTh = () => { const cur = f.th || OCCASIONS[f.occ].th; thRow.replaceChildren(...THEME_KEYS.map((k) => h('button', { type: 'button', class: 'sw', title: GIFT_THEMES[k].name, 'aria-label': GIFT_THEMES[k].name, 'aria-pressed': String(cur === k), style: `background:${GIFT_THEMES[k].f}`, onclick: () => { f.th = k; paintTh(); repaint(); } }))); };
+  const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = OCCASIONS[k].hint; paintOcc(); repaint(); onOn(); } }, icon(OCCASIONS[k].icon), OCCASIONS[k].name))); };
+  // 카드 스타일 (2026-11-28, the owner: "다양한 스타일을 선택할수있게"): on the last step, one card a style, each a small picture of this board
+  // (what was typed) in that style, its name under it; 친구들 is chosen already. A press shows it on the street above at once. The board's
+  // colour (th) is the day's own (the real video still reads it); there is no colour to pick any more.
+  const styleRow = h('div', { class: 'styles', role: 'group', 'aria-label': '카드 스타일' });
+  const thumbs = STYLE_KEYS.map((k) => {
+    const c = h('canvas', { width: 240, height: 135, 'aria-hidden': 'true' });
+    const b = h('button', { type: 'button', class: 'stylec', 'aria-pressed': String(styleOf(f) === k), onclick: () => { f.cs = k; paintStyles(); repaint(); } }, c, h('span', { text: CARD_STYLES[k].name }));
+    return { k, c, b };
+  });
+  styleRow.replaceChildren(...thumbs.map((t) => t.b));
+  const paintStyles = () => { for (const t of thumbs) t.b.setAttribute('aria-pressed', String(styleOf(f) === t.k)); };
+  function paintThumbs() { for (const t of thumbs) paintGift(t.c, { ...f, cs: t.k }); }
   const dayRow = h('div', { class: 'chips', role: 'group', 'aria-label': '날짜' }), atRow = h('div', { class: 'chips', role: 'group', 'aria-label': '시간' }), whenLine = h('p', { class: 'when' });
   const dateIn = h('input', { type: 'date', min: today, max: addDays(today, GIFT.aheadDays), value: f.day, hidden: true, 'aria-label': '날짜 고르기', onchange: () => { if (dateIn.value) { f.day = dateIn.value; f.at = ''; paintDay(); } } });
   const paintDay = () => {
@@ -386,7 +406,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
       ME ? null : h('div', { class: 'field' }, h('label', { for: 'from' }, '보내는 사람', h('small', { text: '선택' })), fromIn, err('from'))),
     h('div', { class: 'step', hidden: true },
       h('div', { class: 'field' }, label('언제 걸까요?', h('small', { text: '한국 시간' })), dayRow, dateIn, h('div', { style: 'height:6px' }), atRow, whenLine, err('day'), err('at')),
-      h('div', { class: 'field' }, label('색', h('small', { text: '선택' })), thRow)),
+      h('div', { class: 'field' }, label('카드 스타일', h('small', { text: '선택' })), styleRow)),
   ];
   const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
   const stepNo = h('span', { class: 'stepno' });
@@ -406,6 +426,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
     for (let i = 1; i <= LAST; i++) steps[i].hidden = i !== step;
     [...(dots.children || dots.kids || [])].forEach((d, i) => { d.className = i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''; });
     stepNo.textContent = step + ' / ' + LAST;
+    if (step === LAST) paintThumbs(); // the styles' pictures, of what was typed
     back.hidden = step === 1; next.hidden = step === LAST; send.hidden = step !== LAST; fine.hidden = step !== LAST; rules.hidden = step !== LAST;
     if (step !== LAST) { say(sendErr, ''); nextBtn.hidden = true; }
     if (focus && step === 2 && FINE) setTimeout(() => { try { toIn.focus({ preventScroll: true }); } catch { toIn.focus(); } }, 50);
@@ -436,7 +457,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
     if (!v.ok) { refuse(v); return; }
     send.disabled = true; send.textContent = '거는 중…';
     const kept = keptRef(ls.get('kts_gref'), Date.now()), ref = re || kept; // a reply names the board it answers, whatever ref was kept
-    const r = await post('/rt/gift', { to: f.to, from: ME ? '' : f.from, occ: f.occ, msg: f.msg, th: f.th || OCCASIONS[f.occ].th, day: f.day, at: f.at, ...(ref ? { ref } : {}), ...(re ? { re: 1 } : {}) }, { mint: true, action: 'gift' });
+    const r = await post('/rt/gift', { to: f.to, from: ME ? '' : f.from, occ: f.occ, msg: f.msg, th: f.th || OCCASIONS[f.occ].th, cs: styleOf(f), day: f.day, at: f.at, ...(ref ? { ref } : {}), ...(re ? { re: 1 } : {}) }, { mint: true, action: 'gift' });
     send.disabled = false; send.replaceChildren(...sendFace());
     if (!r.ok) {
       if (r.field && errs[r.field]) { go(STEP_OF[r.field] || step, false); errs[r.field].textContent = r.error; flag(fields[r.field], true); } else { go(LAST, false); say(sendErr, r.error || '걸지 못했어요. 다시 해 주세요.'); }
@@ -457,7 +478,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   } },
   h('div', { class: 'stephead' }, dots, stepNo), steps[1], steps[2], steps[3],
   h('div', { class: 'nav' }, back, next, send), sendErr, nextBtn, h('div', { class: 'mkfoot' }, fine, rules));
-  paintOcc(); paintTh(); paintDay(); repaint();
+  paintOcc(); paintDay(); repaint();
   // 어디에 걸리나 (the owner, 2026-11-28: "무료로 걸면 어디 걸리는 건지 와닿지 않는다"): the preview is the board on the virtual street, and
   // the line under it says where and how long, in the code's numbers (giftrules.js GIFT.hours, GIFT_SCREENS: the street and lot screens).
   const lead = h('div', { class: 'pvcol' }, h('h1', { class: 'mkh', text: re ? '답장 전광판을 걸어요' : ME ? '내 이름을 타임스퀘어 전광판에 걸어요' : '친구 이름을 타임스퀘어 전광판에 걸어요' }),
@@ -594,7 +615,7 @@ function whereBlock(g, { owner: own = false } = {}) {
   const line = h('p', { class: 'where' }, icon('pin'), h('b', { text: screenName(g.scr) }), zone ? ' · ' + zone : '', ' ', tag);
   const when = h('p', { class: 'fine whenl', text: windowText(g.a, g.b) + ' · ' + hours + '시간 · 누가 그 화면을 켜면 빈 거리 전광판으로 옮겨요' });
   const scene = h('canvas', { class: 'preview scene', width: 1024, height: 576, role: 'img', 'aria-label': `${screenName(g.scr)}에 걸린 ${boardTitle(g)}` });
-  const paint = () => paintStreet(scene, g, streetImg(paint)); paint();
+  const paint = () => paintStreet(scene, g, streetImg(paint)); repaintOn(scene, paint)();
   const label = () => { const l = plazaLook(g, now()); return l === 'live' ? '3D 광장에서 내 전광판 보기' : l === 'replay' ? (now() < Number(g.a) ? '3D 광장에서 미리 보기' : '3D 광장에서 다시 보기') : ''; };
   const go = h('a', { class: 'btn go3d', href: '/?gb=' + g.id, onclick: (e) => { beacon(g.id, 'go'); toPlaza(e, 'go', g.id); } });
   const paintGo = () => { const t = label(); go.hidden = !t; return t ? [icon('map'), t] : ''; };
@@ -803,7 +824,7 @@ function visit(g, { preview = false, swap = null } = {}) {
     const words = () => hiddenWords(g, now(), CER_DEBUG), w0 = words(); // a 점등식 board on its day counts to the lighting
     const cd = live(h('div', { class: 'big count' }), () => words().count);
     const label = live(h('div', { class: 'label', text: w0.label }), () => words().label), fine = live(h('p', { class: 'fine', text: w0.fine }), () => words().fine);
-    const prev = h('canvas', { class: 'preview', width: 1024, height: 576, 'aria-label': '전광판 미리보기' }); paintGift(prev, { ...g, msg: w0.hush, n: g.n });
+    const prev = h('canvas', { class: 'preview', width: 1024, height: 576, 'aria-label': '전광판 미리보기' }); repaintOn(prev, () => paintGift(prev, { ...g, msg: w0.hush, n: g.n }))();
     // 💖 before the day (giftrules.js heartTakes): taken now, its count shown only from the reveal; not pressable in the owner's preview.
     const beforeNote = h('p', { class: 'okmsg', role: 'status' });
     const left = h('div', { class: 'sticky' }, h('h1', {}, icon(O.icon), boardTitle(g)), h('p', { class: 'sub', text: '뉴욕 타임스퀘어 가상 광장에 ' + windowText(g.a, g.b) + ' 걸려요.' }),
