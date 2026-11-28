@@ -1393,7 +1393,7 @@ describe('the gift page over the plaza is a dialog like the sheets (gift.js)', (
     const mine = GCSS['#kts-gift-frame button'], mineHover = GCSS['#kts-gift-frame button:hover'], minePad = GCSS['#kts-gift-frame button::after'], mineIco = GCSS['#kts-gift-frame button svg'];
     // Same size and corners (it was a 40px circle), same layout.
     for (const p of ['width', 'height', 'border-radius', 'display', 'place-items']) assert.equal(mine[p], sheet[p], p);
-    assert.deepEqual([mine.width, mine.height, mine['border-radius']], ['38px', '38px', 'var(--r)']); // 4px (index.html :root --r, 2026-11-28)
+    assert.deepEqual([mine.width, mine.height, mine['border-radius']], ['38px', '38px', '50%']); // a circle (D1, 2026-11-28)
     // Same colours: the plaza's own tokens, with their values of today behind them.
     const same = (got, want) => { assert.equal(got.replace(/var\((--[\w-]+),#[0-9a-f]{6}\)/g, 'var($1)'), want); for (const m of got.matchAll(/var\((--[\w-]+),(#[0-9a-f]{6})\)/g)) assert.equal(m[2], root(m[1]), m[1]); };
     same(mine.color, sheet.color); same(mine.background, sheet.background); same(mine.border, sheet.border);

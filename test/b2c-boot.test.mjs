@@ -22,7 +22,7 @@ describe('the boot card', () => {
     const h1 = /<h1>([\s\S]*?)<\/h1>/.exec(boot)?.[1] || '';
     assert.equal(h1, '누구나 무료로 전광판을 만들고 공유할 수 있어요');
     assert.ok(boot.indexOf('<h1>') < boot.indexOf('class="bootcta"'), 'the headline comes before the buttons');
-    assert.match(html, /#boot h1 \{ margin: 16px 0 6px; font: 900 26px\/1\.25 var\(--font\);/);
+    assert.match(html, /#boot h1 \{ margin: 16px 0 6px; font: 800 26px\/1\.25 var\(--font\);/); // D1 (2026-11-28): 800, not 900
     assert.equal((boot.match(/href="\/discover#soon"/g) || []).length, 1, 'one link to the coming-soon list');
     assert.match(boot, /<a class="bootsoon" href="\/discover#soon">준비 중인 기능<\/a>/);
     assert.equal(/출시 예정|관심 있어요|[0-9],[0-9]{3}원|결제|구매|유료/.test(boot), false, 'no card, price or pay word on the boot card');
@@ -39,7 +39,7 @@ describe('the boot card', () => {
   });
   it('the makers stay side by side on a phone (one row, 44px or more to press), so the 3D entry stays on the first screen', () => {
     assert.equal(/#boot \.bootcta \{ grid-template-columns: 1fr; \}/.test(html), false, 'never stacked');
-    assert.match(html, /#boot \.bootbtn \{[^}]*min-height: 48px/);
+    assert.match(html, /#boot \.bootbtn \{[^}]*min-height: 52px/);
   });
   it('a short screen tightens the title so 3D 광장 둘러보기 is not pushed below the fold; no app mark or English badge on the card', () => {
     assert.match(html, /@media \(max-height: 760px\) \{ #boot h1 \{ font-size: 24px; margin: 10px 0 4px; \} #boot \.bootcta \{ margin-top: 10px; \} \}/); // the free-first headline is two lines (2026-11-28)

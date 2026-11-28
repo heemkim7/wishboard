@@ -619,6 +619,9 @@ world = createTimesSquare(document.getElementById('view'), {
 window.G.world = world;
 window.G.ui = ui;
 errlogCtx({ tier: String(world?.quality || '') });
+// D1 (2026-11-28): the 'low' graphics tier (timesSquare3d.js detectQuality: every phone and small screen) draws the HUD, sheets and toasts
+// solid, with no live blur over the 3D view (index.html html.lowfx).
+document.documentElement.classList.toggle('lowfx', world?.quality === 'low');
 giftUi = mountGift({ world, ui, whenBuilt, introDone: () => introDone(), budgetDown: () => !!net.budgetHard, netDown: () => !!net.gateDown, towerAdd: (e) => towerPush(e) }); // 선물 전광판: the 🎁 button, ?gb= links (and the 점등식), the 15-second video (gift.js)
 
 // ---- 환영 전광판: the newcomer's first seconds --------------------------------------------------------------------------
