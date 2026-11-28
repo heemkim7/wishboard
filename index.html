@@ -456,7 +456,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .act { pointer-events: auto; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; color: var(--text); background: var(--surface-hud); border: 1px solid var(--line); touch-action: manipulation; }
   .act.big { width: 84px; height: 84px; font-size: 15px; font-weight: 800; line-height: 1.1; text-align: center; color: var(--on-accent); background: var(--accent); border-color: transparent; }
   .act.jump { font-size: 28px; font-weight: 700; color: var(--text); background: var(--surface-hud); }
-  /* Floating stick (ui.js joyZone, interact.js STICK_*): the lower-left area takes the touch and sits under the rest of
+  /* Floating stick (ui.js joyZone, interact.js stickRect): the lower-left corner takes the touch and sits under the rest of
      the HUD; the stick is only a picture, resting faint until a thumb drags, then centred where it went down. */
   #ui > .joyzone { position: absolute; left: 0; bottom: 0; z-index: 0; pointer-events: auto; touch-action: none; }
   /* At rest the stick is drawn where the thumb goes (its corner is the only place a drag walks; elsewhere it turns the view). */
@@ -996,7 +996,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   html.touch .dock > .pouchgo[hidden] { display: none; }
   html.touch .dock > .pouchgo svg.ico { width: 22px; height: 22px; }
   html.touch .dock > .pouchgo .l { font: 700 12px/1 var(--font); letter-spacing: -.03em; color: var(--text-2); white-space: nowrap; }
-  html.touch .dock > .pouchgo .bn { position: absolute; top: -8px; left: 50%; translate: -50% 0; min-width: 24px; height: 18px; padding: 0 5px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font: 800 11px/18px var(--font); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  html.touch .dock > .pouchgo .bn { position: absolute; top: -8px; left: 50%; translate: -50% 0; min-width: 24px; height: 18px; padding: 0 5px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font: 800 12px/18px var(--font); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
   html.touch #ui:is(.newbie, .lounging, .viewonly, :has(.bake.show)) .dock > .pouchgo { display: none; }
   html.touch .toasts { bottom: calc(190px + var(--safe-b)); left: calc(72px + var(--safe-l)); right: calc(72px + var(--safe-r)); transform: none; }
   /* A desktop window lifts the toasts over the board's card; on touch the card is in the toasts' own column. */

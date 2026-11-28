@@ -686,7 +686,9 @@ describe('account: nickname, sign-out, settings, handover, withdrawal', () => {
   it('gives a guest and a linked account a visible way in and out', () => {
     assert.match(ui, /h\('button', \{ class: 'btn gold', type: 'button', text: '계정 연결 \+300', onclick/); // the guest banner, same class
     assert.match(ui, /text: '이미 계정이 있어요 · 로그인'/); // the boot card
-    assert.match(ui, /if \(bootLogin\) bootLogin\.hidden = guestWarn\.hidden;/);
+    // the boot card's login shows for any guest; the HUD's amber pill waits 90 s on a phone (first-entry audit 2026-11-28)
+    assert.match(ui, /const guestNeed = !!\(accountView\.ready && accountView\.guest && !accountView\.linked\);\s+guestWarn\.hidden = !guestNeed \|\| \(compactNow\(\) && !guestWarnDue\);\s+if \(bootLogin\) bootLogin\.hidden = !guestNeed;/);
+    assert.match(ui, /setTimeout\(\(\) => \{ guestWarnDue = true; renderAccount\(\); \}, GUEST_WARN_MS\);/);
     const set = between(ui, '  function openSettings() {', '  function openWithdraw() {');
     assert.match(set, /text: '계정 연결 · 로그인 \(\+300\)', onclick: \(\) => openLogin\(\)/);
     assert.match(set, /accountLabel\(hooks\.email\?\.\(\)\)/);

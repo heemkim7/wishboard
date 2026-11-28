@@ -647,6 +647,9 @@ describe('tap to walk (2026-11-28, the owner: "길거리를 터치해서 이동�
     assert.match(w, /if \(autoWalk\.tap\) fadeTapMark\(\);\n\s+autoWalk = null;/);
     // the follow camera does not swing round behind a tap walk
     assert.match(w, /travel\.on = moving && \(input\.joy \|\| \(!!auto && !auto\.tap\)\);/);
+    // a tap's length is read from the events' own clocks, so a busy frame does not make a quick tap a long press
+    assert.match(w, /const evTime = \(ev\) => \(ev\.timeStamp > 0 \? ev\.timeStamp : performance\.now\(\)\);/);
+    assert.match(w, /const held = evTime\(ev\) - down\.t, quick = held < 450;/);
     // the position is still local only: nothing new on the wire
     assert.equal(/tapWalk[^\n]*send/.test(w), false);
   });

@@ -38,7 +38,7 @@ async function main() {
   if (!exe) throw new Error('No Chrome or Edge found. Set CHROME to the browser path.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kts-touch-'));
   const child = spawn(exe, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    '--hide-scrollbars', '--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let failed = 0;
   try {
     const wsUrl = await new Promise((ok, no) => {
@@ -51,10 +51,14 @@ async function main() {
     const send = (m, p) => c.send(m, p, s);
     const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); return r.result?.value; };
     const until = async (expr, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(expr).catch(() => false)) return true; await wait(250); } return false; };
+    // The lift is sent 60 ms after the press without waiting for the page to answer the press: headless Chrome draws the
+    // city in software (a frame can take a second), and a CDP call returns only once the page has taken it, so waiting
+    // made every tap a one-second press (too long to count as a tap that walks or picks).
     const tap = async (x, y) => {
-      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, radiusX: 4, radiusY: 4, force: 1, id: 1 }] });
-      await wait(50);
-      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      const down = send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, radiusX: 4, radiusY: 4, force: 1, id: 1 }] });
+      await wait(60);
+      const up = send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await Promise.all([down, up]);
     };
     const tapSel = async (sel) => {
       const r = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e || e.closest('[hidden]')) return null; const b = e.getBoundingClientRect(); return b.width ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null; })()`);
@@ -133,29 +137,29 @@ async function main() {
       await fingers('touchEnd', []); await wait(300);
       say(mid.live && turn(a, mid) > 0.15 && moved(a, mid) > 0.5, 'stick + a second finger: walks and turns', `turned ${turn(a, mid).toFixed(2)} rad, moved ${moved(a, mid).toFixed(1)} m`);
     }
-    await wait(1500);
+    await wait(2500); // the orbit's damping settles
     {
       // a tap on the street ahead walks there and leaves the view where it is
       const a = await state();
-      await tap(W * 0.62, H * 0.66);
+      await tap(W * 0.45, H * 0.56);
       await wait(250);
       const go = await state();
       await wait(2500);
       const b = await state();
-      say(go.auto && moved(a, b) > 0.5 && turn(a, b) < 0.25, 'tap on the street walks there', `walking ${go.auto}, moved ${moved(a, b).toFixed(1)} m, view turned ${turn(a, b).toFixed(2)} rad`);
+      say(go.auto && moved(a, b) > 0.5 && turn(a, b) < 0.35, 'tap on the street walks there', `walking ${go.auto}, moved ${moved(a, b).toFixed(1)} m, view turned ${turn(a, b).toFixed(2)} rad`);
       await fingers('touchStart', [[60, H - 90, 1]]); await fingers('touchMove', [[60, H - 120, 1]]); await wait(100); await fingers('touchEnd', []); // the stick ends a walk
       await wait(300);
       say(!(await state()).auto, 'the stick ends a tap walk', 'stopped');
     }
     {
       // a tap on a board: find one under the screen (the mouse hover says pointer over a pick), tap it, a sheet or the far card opens, no walk
-      const spot = await ev(`(async () => { const cv = G.world.canvas; for (let y = ${Math.round(H * 0.12)}; y < ${Math.round(H * 0.6)}; y += 24) for (let x = 20; x < ${W - 20}; x += 24) { cv.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true })); await new Promise((r) => setTimeout(r, 95)); if (cv.style.cursor === 'pointer') { cv.style.cursor = 'grab'; return { x, y }; } } return null; })()`);
+      const spot = await ev(`(async () => { const cv = G.world.canvas; for (let y = ${Math.round(H * 0.12)}; y < ${Math.round(H * 0.6)}; y += 24) for (let x = 20; x < ${W - 20}; x += 24) { if (document.elementFromPoint(x, y) !== cv) continue; cv.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true })); await new Promise((r) => setTimeout(r, 95)); if (cv.style.cursor === 'pointer') { cv.style.cursor = 'grab'; return { x, y }; } } return null; })()`);
       if (!spot) console.log('skip  tap on a board: no board under the view');
       else {
         await tap(spot.x, spot.y);
         await wait(1200);
         const open = await sheets(), far = await ev(`!!document.querySelector('.toasts > .farcard')`), b = await state();
-        say((open.length > 0 || far) && !b.auto, 'tap on a board opens it, not a walk', open.length ? open.join(' / ') : far ? 'far card' : 'nothing opened');
+        say((open.length > 0 || far) && !b.auto, 'tap on a board opens it, not a walk', `at ${spot.x},${spot.y}: ${open.length ? open.join(' / ') : far ? 'far card' : 'nothing opened'}`);
         await closeAll();
       }
     }

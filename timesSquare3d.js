@@ -416,11 +416,14 @@ void main(){
   };
   // The touch stick's area (ui.js) lies over the canvas and hands its taps here (tapDown / tapUp), so a board or a plot
   // under it still opens; these two are the canvas's own pointerdown / pointerup.
+  // When the finger went down and came up: the events' own clocks (the same base as performance.now), not the time the
+  // handler runs, so a busy frame does not turn a quick tap into a long press. The stick's area hands plain points (now).
+  const evTime = (ev) => (ev.timeStamp > 0 ? ev.timeStamp : performance.now());
   const onDown = (ev) => {
     // A touch that ends a scripted camera is spent on that: it does not also pick what is under it (see pointerup).
     const cut = !!(cine && !cine.back && !cine.pin);
     if (cut) endCine();
-    down = { x: ev.clientX, y: ev.clientY, t: performance.now(), cut }; canvas.style.cursor = 'grabbing';
+    down = { x: ev.clientX, y: ev.clientY, t: evTime(ev), cut }; canvas.style.cursor = 'grabbing';
   };
   canvas.addEventListener('pointerdown', onDown, { signal });
   canvas.addEventListener('pointerup', (ev) => onUp(ev), { signal });
@@ -428,7 +431,7 @@ void main(){
     canvas.style.cursor = 'grab';
     if (!down) return;
     const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
-    const held = performance.now() - down.t, quick = held < 450;
+    const held = evTime(ev) - down.t, quick = held < 450;
     const cut = down.cut;
     down = null;
     if (moved > 7 || !quick || !inputEnabled || cut) return;
