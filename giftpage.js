@@ -346,7 +346,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   const f = { to: nick, from: '', occ: ME ? 'me' : 'bday', msg: '', th: '', day: today, at: 'now', ...prefill };
   let kind = ''; // 내 전광판: the kind chip last pressed (only seeds the line)
   const cv = h('canvas', { class: 'preview', width: 1024, height: 576, 'aria-label': '가상 타임스퀘어 거리 전광판에 걸린 모습 미리보기' });
-  let raf = 0; const repaint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paintStreet(cv, { id: 'preview', ...f, th: f.th || OCCASIONS[f.occ].th, cs: styleOf(f) }, streetImg(repaint)); if (step === LAST) paintThumbs(); }); };
+  let raf = 0; const repaint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paintStreet(cv, { id: 'preview', ...f, th: f.th || OCCASIONS[f.occ].th, cs: styleOf(f) }, streetImg(repaint)); if (step === STYLE_STEP) paintThumbs(); }); };
   repaintOn(cv, repaint);
   // A refused field: its line is read out (role alert), the field says it is wrong and points at the line, until it is typed in again.
   const errs = {}; const err = (k) => (errs[k] = h('p', { class: 'err', id: 'err-' + k, role: 'alert' }));
@@ -370,9 +370,10 @@ function maker({ re: answers = '', ...prefill } = {}) {
     paintKind(); repaint(); onOn();
   } }, x.name)));
   const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = OCCASIONS[k].hint; paintOcc(); repaint(); onOn(); } }, icon(OCCASIONS[k].icon), OCCASIONS[k].name))); };
-  // 카드 스타일 (2026-11-28, the owner: "다양한 스타일을 선택할수있게"): on the last step, one card a style, each a small picture of this board
-  // (what was typed) in that style, its name under it; 친구들 is chosen already. A press shows it on the street above at once. The board's
-  // colour (th) is the day's own (the real video still reads it); there is no colour to pick any more.
+  // 카드 스타일 (2026-11-28, the owner: "다양한 스타일을 선택할수있게"): on the second step, under the name and the line (D1, 2026-11-28: the
+  // style is part of what the board says, so it sits with the words, not with the time), one card a style in CARD_STYLES order, each a small
+  // picture of this board (what was typed) in that style, its name under it; 친구들 is chosen already. A press shows it on the street above
+  // at once. The board's colour (th) is the day's own (the real video still reads it); there is no colour to pick any more.
   const styleRow = h('div', { class: 'styles', role: 'group', 'aria-label': '카드 스타일' });
   const thumbs = STYLE_KEYS.map((k) => {
     const c = h('canvas', { width: 240, height: 135, 'aria-hidden': 'true' });
@@ -396,7 +397,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
     whenLine.textContent = w ? windowText(w.a, w.b) + ' · ' + GIFT.hours + '시간' : '그날은 고를 수 있는 시간이 없어요';
   };
   // ---- the steps ----
-  const LAST = 3;
+  const LAST = 3, STYLE_STEP = 2;
   let step = 1;
   const label = (text, small = null, forId = '') => h(forId ? 'label' : 'div', forId ? { for: forId, class: 'qlabel' } : { class: 'label' }, text, small);
   const steps = [null,
@@ -406,10 +407,10 @@ function maker({ re: answers = '', ...prefill } = {}) {
       re ? h('p', { class: 'fine hint', text: f.to ? '받는 사람과 한마디를 채워 두었어요. 고쳐 써도 되고, 그대로 걸어도 돼요.' : '한마디를 채워 두었어요. 받는 사람 이름만 적으면 돼요.' }) : null,
       h('div', { class: 'field' }, h('label', { for: 'to' }, ME ? h('span', {}, '이름 ', h('small', { text: '(전광판에 보일 이름)' })) : '누구에게 걸까요?', count(toIn, GIFT.toMax)), toIn, err('to')),
       h('div', { class: 'field' }, h('label', { for: 'msg' }, '한마디', count(msgIn, GIFT.msgMax)), msgIn, err('msg')),
-      ME ? null : h('div', { class: 'field' }, h('label', { for: 'from' }, '보내는 사람', h('small', { text: '선택' })), fromIn, err('from'))),
-    h('div', { class: 'step', hidden: true },
-      h('div', { class: 'field' }, label('언제 걸까요?', h('small', { text: '한국 시간' })), dayRow, dateIn, h('div', { style: 'height:6px' }), atRow, whenLine, err('day'), err('at')),
+      ME ? null : h('div', { class: 'field' }, h('label', { for: 'from' }, '보내는 사람', h('small', { text: '선택' })), fromIn, err('from')),
       h('div', { class: 'field' }, label('카드 스타일', h('small', { text: '선택' })), styleRow)),
+    h('div', { class: 'step', hidden: true },
+      h('div', { class: 'field' }, label('언제 걸까요?', h('small', { text: '한국 시간' })), dayRow, dateIn, h('div', { style: 'height:6px' }), atRow, whenLine, err('day'), err('at'))),
   ];
   const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
   const stepNo = h('span', { class: 'stepno' });
@@ -429,7 +430,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
     for (let i = 1; i <= LAST; i++) steps[i].hidden = i !== step;
     [...(dots.children || dots.kids || [])].forEach((d, i) => { d.className = i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''; });
     stepNo.textContent = step + ' / ' + LAST;
-    if (step === LAST) paintThumbs(); // the styles' pictures, of what was typed
+    if (step === STYLE_STEP) paintThumbs(); // the styles' pictures, of what was typed
     back.hidden = step === 1; next.hidden = step === LAST; send.hidden = step !== LAST; fine.hidden = step !== LAST; rules.hidden = step !== LAST;
     if (step !== LAST) { say(sendErr, ''); nextBtn.hidden = true; }
     if (focus && step === 2 && FINE) setTimeout(() => { try { toIn.focus({ preventScroll: true }); } catch { toIn.focus(); } }, 50);

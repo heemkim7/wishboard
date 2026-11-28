@@ -1181,6 +1181,8 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
       // 카드 스타일 (2026-11-28) where the colours were: one card a style, its name under a picture of this board in it; 친구들 chosen.
       const styles = P.all('div').find((n) => n.attrs['aria-label'] === '카드 스타일'), cards = styles.kids.filter((n) => n.tag === 'button');
       assert.equal(styles.className, 'styles'); assert.equal(P.all('div').some((n) => n.attrs['aria-label'] === '색'), false, 'no colour to pick');
+      const inside = (n, x) => n === x || (n.kids || []).some((k) => inside(k, x)); // D1 (2026-11-28): the styles sit with the name and the line
+      assert.ok(inside(steps[1], styles), 'the styles on step 2'); assert.equal(inside(steps[2], styles), false, 'not with the time');
       assert.deepEqual(cards.map((n) => n.textContent), STYLE_KEYS.map((k) => CARD_STYLES[k].name));
       const on = (i) => STYLE_KEYS.map((_, j) => String(i === j));
       assert.deepEqual(cards.map((n) => n.attrs['aria-pressed']), on(0));
