@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { COMPACT_HUD_Q, STICK_H } from '../interact.js';
+import { COMPACT_HUD_Q, stickRect } from '../interact.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const html = read('index.html');
@@ -72,7 +72,7 @@ describe('touch: the right thumb column is three round buttons', () => {
   const acts = rule(css, 'html.touch .acts');
   it('from the bottom: the action, jump, 동작; 멍때리기 and the pouch are no longer in it', () => {
     // ui.js: on touch 멍때리기 goes to the row under the map and the pouch into the 동작 panel; a desktop window keeps both where they were
-    assert.match(ui, /if \(coarse\) \{\n\s+viewRow\.prepend\(loungeBtn\);\n\s+reactPanel\.prepend\(balloonEl\);\n\s+\} else \{\n\s+dock\.prepend\(loungeBtn\);\n(\s*\/\/[^\n]*\n)*\s+loungeBtn\.after\(danceGo\);\n\s+root\.querySelector\('\.hud-r'\)\?\.append\(balloonEl\);\n\s+\}/);
+    assert.match(ui, /if \(coarse\) \{\n\s+viewRow\.prepend\(loungeBtn\);\n\s+reactPanel\.prepend\(balloonEl\);\n\s+toolsEl\?\.querySelector\('\.tool-fold'\)\?\.before\([^]*?\n\s+\);\n\s+\} else \{\n\s+dock\.prepend\(loungeBtn\);\n(\s*\/\/[^\n]*\n)*\s+loungeBtn\.after\(danceGo\);\n\s+root\.querySelector\('\.hud-r'\)\?\.append\(balloonEl\);\n\s+\}/);
     assert.match(ui, /root\.append\(joy, h\('div', \{ class: 'acts' \}, boostBtn, actBtn, jumpBtn\)\);/);
     // every button of the column is a 52px circle, 12px from the right edge
     assert.match(css, /html\.touch \.act,\n\s*html\.touch \.act\.big,\n\s*html\.touch \.dock \.emote \{ width: 52px; height: 52px; min-width: 52px; border-radius: 50%;/);
@@ -169,7 +169,7 @@ describe('touch: 멍때리기 and the eye are two named tiles under the map', ()
     assert.match(ui, /const viewLabel = h\('span', \{ class: 'l', text: '화면만' \}\);/);
     assert.match(ui, /viewLabel\.textContent = on \? '돌아가기' : '화면만';/);
     // the first press of a session says what the eye does (nothing said it before the HUD was already gone)
-    assert.match(ui, /if \(on && byTap && !viewTold\) \{ viewTold = true; note\('화면만 보기 · 다시 누르면 돌아와요'\); \}/);
+    assert.match(ui, /if \(on && byTap && !viewTold\) \{ viewTold = true; note\('화면만 보기 · 오른쪽 위 돌아가기로 돌아와요'\); \}/);
     assert.match(ui, /loungeBtn\.setAttribute\('aria-pressed', String\(!!on\)\);/);
     // 멍때리기 is refused in a taxi: its tile steps aside for the ride
     assert.match(ui, /loungeBtn\.hidden = coarse && driving;/);
@@ -422,7 +422,7 @@ describe('the floating stack: the hint, a far-board card, 홈 화면 추가, a b
     const coach = rule(css, '.coach');
     assert.match(coach, /white-space: nowrap;/);
     assert.match(coach, /font: 700 12px\/1\.35 var\(--font\);/);
-    assert.match(ui, /h\('div', \{ class: 'coach', role: 'status', hidden: true \}, h\('span', \{ text: '끌어서 둘러보기' \}\), h\('span', \{ class: 'sep', text: ' · ' \}\), h\('span', \{ text: '두 손가락으로 확대' \}\)\)/);
+    assert.match(ui, /h\('div', \{ class: 'coach', role: 'status', hidden: true \}, h\('span', \{ text: '끌어서 둘러보기' \}\), h\('span', \{ class: 'sep', text: ' · ' \}\), h\('span', \{ text: '길을 누르면 걸어가요' \}\)\)/);
     assert.match(ui, /coachTimer = setTimeout\(coachDone, 8000\);/); // it was 15 s on every visit until the first drag
     assert.equal(css.includes('html.touch .coach'), false); // no two-line version: every stack is wide enough for the one line
     assert.match(css, /\.toasts:has\(> \.farcard, > \.a2hs:not\(\[hidden\]\), > \.sponsor:not\(\[hidden\]\)\) > \.coach \{ display: none; \}/);
@@ -740,10 +740,13 @@ describe('compact phone HUD (a touch phone upright or on its side)', () => {
     assert.equal(Math.round(colW(360, 780)), 223);
     assert.equal(colW(390, 844), 240);
     const gap = px(col, 'gap');
-    // identity row: the avatar (30px on touch) + 7px padding above and below + the card's 1px border each side: its two
-    // buttons are 44px tall
-    assert.match(rule(box, 'html.touch .ident .profile'), /padding: 7px 7px 7px 6px;/);
-    const ident = px(rule(css, 'html.touch .avatar'), 'height') + 2 * 7 + 2;
+    // identity row: one 44px line (the name, or the avatar beside it, centred in it) + the card's 1px border each side: its
+    // two buttons are 44px tall. The name has a fixed slot, so a long name never moves the coin (2026-11-28).
+    const prof = rule(box, 'html.touch .ident .profile');
+    assert.match(prof, /flex: 0 1 clamp\(92px, 30vw, 132px\); min-width: 64px; min-height: 44px;/);
+    assert.match(prof, /padding: 0 7px 0 6px;/);
+    assert.ok(px(rule(css, 'html.touch .avatar'), 'height') <= 44);
+    const ident = px(prof, 'min-height') + 2;
     assert.ok(ident - 2 >= 44);
     // goal pill: one 22px line, 6px padding, 1px border; guest pill: the 36px button alone
     const goal = rule(box, 'html.touch .hud-l > .nextgoal:not(.task)');
@@ -765,10 +768,10 @@ describe('compact phone HUD (a touch phone upright or on its side)', () => {
     assert.match(rule(box, 'html.touch .hud-l > .wallet, html.touch .hud-l > .liveboard'), /display: none;/);
   });
   it('the column ends well above the floating stick\'s zone, and its top row stops 8px left of the tool row', () => {
-    // 360 x 780 before: the column reached 10 + 418 = 428px, into the stick zone (from 351px down)
-    assert.ok(10 + 418 > 780 * (1 - STICK_H));
+    // 360 x 780 before: the column reached 10 + 418 = 428px, into the stick zone (then from 351px down)
+    assert.ok(10 + 418 > 780 - stickRect(360, 780).h - 80);
     // the column (to 144px), the 속보 slot and one three-line notice (to about 260px) end above the stick zone on a 640px phone
-    for (const vh of [640, 780, 844]) assert.ok(10 + 134 + 46 + 70 <= vh * (1 - STICK_H), String(vh));
+    for (const vh of [640, 780, 844]) assert.ok(10 + 134 + 46 + 70 <= vh - stickRect(375, vh).h, String(vh));
     // tool row: 40px buttons 4px apart, 3px padding and a 1px border each side, 8px from the right; four buttons, five with
     // 받은 소식 (they were 36px with no gap between them)
     const tools = rule(css, 'html.touch .tools'), btn = rule(css, 'html.touch .tools .btn');

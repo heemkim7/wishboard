@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import {
   taxiExit, EXIT_SLOW, EXIT_CONFIRM_MS, nextOfferDelay, fareWait, FARE_GAP_S, OFFER_MIN_S, OFFER_RIDE_S,
-  stickZone, stickVec, isTouchUI, STICK_W, STICK_H, STICK_THROW, STICK_ENGAGE,
+  stickZone, stickRect, stickVec, isTouchUI, STICK_ZONE, STICK_THROW, STICK_ENGAGE, TAP_MOVE, tapWalks, groundHit,
   AUTO_WALK, gridPath, walkSteer, walkStall, walkPace, autoWalkEnds,
   bakeFlip, bakeBest, BAKE_FLIPS, BAKE_ROUND_MS,
 } from '../interact.js';
@@ -103,14 +103,32 @@ describe('taxi: leaving, offers and the fare gap', () => {
 });
 
 describe('touch controls', () => {
-  it('the stick area is the lower-left 45% x 55%, with a 56 px throw', () => {
-    assert.equal(STICK_W, 0.45);
-    assert.equal(STICK_H, 0.55);
+  it('the stick area is a small bottom-left corner round the stick; a drag anywhere else turns the view; 56 px throw', () => {
+    // 2026-11-28 (the owner: "좌측 1/4 영역은 모두 조이스틱 … 카메라 돌릴려고 시점을 이동하고싶은데 방향이동이 되어버리네"):
+    // it was the lower-left 45% x 55%. Now 38% x 40%, 150-300 px wide, 190-340 px tall, never over 55% of the height.
+    assert.deepEqual(STICK_ZONE, { w: 0.38, h: 0.4, minW: 150, maxW: 300, minH: 190, maxH: 340, cap: 0.55 });
     assert.equal(STICK_THROW, 56);
-    assert.equal(stickZone(10, 790, 400, 800), true);
-    assert.equal(stickZone(180, 360, 400, 800), true);
-    assert.equal(stickZone(181, 700, 400, 800), false); // right of 45%
-    assert.equal(stickZone(50, 359, 400, 800), false); // above the lower 55%
+    assert.deepEqual(stickRect(375, 812), { w: 150, h: 325 });
+    assert.deepEqual(stickRect(390, 844), { w: 150, h: 338 });
+    assert.deepEqual(stickRect(412, 915), { w: 157, h: 340 });
+    assert.deepEqual(stickRect(812, 375), { w: 300, h: 190 });
+    assert.deepEqual(stickRect(740, 360), { w: 281, h: 190 });
+    assert.deepEqual(stickRect(568, 320), { w: 216, h: 176 }); // a short phone on its side: 55% of the height at most
+    assert.deepEqual(stickRect(0, 800), { w: 0, h: 0 });
+    for (const [w, hgt] of [[375, 812], [390, 844], [412, 915], [812, 375]]) {
+      const r = stickRect(w, hgt);
+      // the drawn stick (10px in, 104px, 36px up; 88px on its side) is inside the area with room round it
+      const joy = w > hgt ? 88 : 104, up = w > hgt ? 36 : 36;
+      assert.ok(r.w >= 10 + joy + 30 && r.h >= up + joy + 40, `${w}x${hgt}: room round the stick`);
+      // the upper left (the HUD's left column, the goal and the notices: to about 260px upright, 140px on its side) turns the view
+      assert.ok(hgt - r.h > (w > hgt ? 140 : 260), `${w}x${hgt}: clear of the left column`);
+      assert.equal(stickZone(20, hgt - 20, w, hgt), true);
+      assert.equal(stickZone(20, hgt - r.h - 10, w, hgt), false); // above it, on the left, turns the view
+      assert.equal(stickZone(w / 2, hgt - 20, w, hgt), false); // the bottom middle turns the view
+    }
+    assert.equal(stickZone(150, 812 - 325, 375, 812), true); // its corner
+    assert.equal(stickZone(151, 800, 375, 812), false);
+    assert.equal(stickZone(50, 812 - 326, 375, 812), false);
     assert.equal(stickZone(NaN, 1, 400, 800), false);
     const v = stickVec(112, 0);
     assert.deepEqual([v.ox, v.oy, v.x, v.y], [56, 0, 1, 0]);
@@ -120,7 +138,8 @@ describe('touch controls', () => {
   });
   it('ui.js sizes the area from the same numbers and hands its taps to the world', () => {
     const ui = read('ui.js');
-    assert.match(ui, /style: \{ width: `\$\{STICK_W \* 100\}%`, height: `\$\{STICK_H \* 100\}%` \}/);
+    assert.match(ui, /const sizeZone = \(\) => \{ const r = stickRect\(innerWidth, innerHeight\); joyZone\.style\.width = `\$\{r\.w\}px`; joyZone\.style\.height = `\$\{r\.h\}px`; \};/);
+    assert.match(ui, /addEventListener\('resize', sizeZone\);/);
     assert.match(ui, /root\.prepend\(joyZone\);/);
     assert.match(ui, /hooks\.tapDown\?\.\(ev\.clientX, ev\.clientY\);/);
     assert.match(ui, /else hooks\.tapUp\?\.\(ev\.clientX, ev\.clientY\);/);
@@ -384,9 +403,10 @@ describe('auto-walk in the world and on the pill', () => {
   const w = read('timesSquare3d.js');
   it('the pill asks through setWaypoint: { auto: true } walks, the same point without it stops, and the HUD hears which', () => {
     const set = between(w, '  function setWaypoint(p) {', '\n  }\n');
-    assert.match(set, /const go = !!\(p && p\.auto\);\n\s+autoWalk = null;/);
+    assert.match(set, /const go = !!\(p && p\.auto\);\n\s+if \(autoWalk\?\.tap\) fadeTapMark\(\);\n\s+autoWalk = null;/);
     assert.match(set, /if \(go && waypoint\) beginAutoWalk\(\);\n\s+sayGuide\(\);/);
-    assert.match(w, /const sayGuide = \(\) => opts\.onWaypoint\?\.\(waypoint && \{ x: waypoint\.x, z: waypoint\.z, name: waypoint\.name, auto: !!autoWalk \}\);/);
+    // a tap walk (tapWalk) is not the pill's 자동으로 가기
+    assert.match(w, /const sayGuide = \(\) => opts\.onWaypoint\?\.\(waypoint && \{ x: waypoint\.x, z: waypoint\.z, name: waypoint\.name, auto: !!autoWalk && !autoWalk\.tap \}\);/);
     assert.match(w, /bearing: bearingTo\(waypoint\.x, waypoint\.z\), auto: !!autoWalk \};/);
     // main.js is as it was: one hook each way
     const main = read('main.js');
@@ -433,13 +453,13 @@ describe('auto-walk in the world and on the pill', () => {
     assert.match(blocked, /nyc\.collide\(cx, cz, AUTO_WALK\.clear\)/);
     assert.equal(/traffic/.test(blocked), false, 'cars come and go: the walk steers round them');
     assert.match(w, /const walkFree = \(x, z\) => \{ const \[cx, cz\] = collide\(x, z, RADIUS, false\); return Math\.hypot\(cx - x, cz - z\) < 0\.06; \};/);
-    assert.match(w, /if \(autoWalkEnds\(\{ joy: Math\.hypot\(joy\.x, joy\.y\), keys: keys\.size, locked: !inputEnabled, driving: !!drive, guide: !!waypoint \}\)\) endAutoWalk\(\);\n\s+else auto = stepAutoWalk\(dt\);/);
+    assert.match(w, /if \(autoWalkEnds\(\{ joy: Math\.hypot\(joy\.x, joy\.y\), keys: keys\.size, locked: !inputEnabled, driving: !!drive, guide: !!waypoint \|\| autoWalk\.tap \}\)\) endAutoWalk\(\);\n\s+else auto = stepAutoWalk\(dt\);/);
     assert.match(w, /else sitting = stepWalk\(dt, input, auto\);/);
     for (const [a, b] of [['  function enterTaxi(i) {', '\n  }\n'], ['    teleport(x, z) {', '\n    },\n'], ['  function focusSlot(', '\n  }\n'], ['  function frameBillboard(', '\n  }\n'], ['  function giftShow(', '\n  }\n'], ['    startLounge() {', '\n    },\n']]) {
       assert.match(between(w, a, b), /endAutoWalk\(\);/, a);
     }
     const step = between(w, '  function stepAutoWalk(dt) {', '\n  }\n');
-    assert.match(step, /if \(t >= AUTO_WALK\.stuck\) \{ endAutoWalk\('길이 막혀서 자동으로 가기를 멈췄어요', 'err'\); return null; \}/);
+    assert.match(step, /if \(t >= AUTO_WALK\.stuck\) \{ endAutoWalk\(a\.tap \? '' : '길이 막혀서 자동으로 가기를 멈췄어요', 'err'\); return null; \}/);
     assert.match(step, /else if \(t >= AUTO_WALK\.replan && !a\.replanned\) \{/);
     assert.match(w, /tell\('자동으로 가는 중 · 직접 움직이면 멈춰요', 'ok'\);/);
   });
@@ -584,5 +604,50 @@ describe('audio follows the sound setting and remembers missing files', () => {
     assert.match(ui, /setSound\(soundOn\); \/\/ music and vibration follow/);
     assert.match(ui, /store\('kts_sound', soundOn\);\n\s+setSound\(soundOn\);/);
     assert.match(ui, /if \(hidden\) audio\.ctx\.suspend/);
+  });
+});
+
+describe('tap to walk (2026-11-28, the owner: "길거리를 터치해서 이동할 수도 있도록")', () => {
+  it('only a real tap walks: at most 10 px of movement and under 350 ms (a drag turns the view)', () => {
+    assert.deepEqual(TAP_MOVE, { px: 10, ms: 350, near: 1.5, far: 90 });
+    assert.equal(tapWalks(0, 80), true);
+    assert.equal(tapWalks(10, 349), true);
+    assert.equal(tapWalks(11, 100), false);
+    assert.equal(tapWalks(3, 350), false); // a press held still is not a tap
+    assert.equal(tapWalks(NaN, 10), false);
+    assert.equal(tapWalks(-1, 10), false);
+  });
+  it('groundHit: where a ray from the lens meets the ground, following steps; null for the sky', () => {
+    const flat = () => 0;
+    assert.deepEqual(groundHit({ x: 0, y: 10, z: 0 }, { x: 0, y: -1, z: 0 }, flat), { x: 0, y: 0, z: 0 });
+    const p = groundHit({ x: 0, y: 4, z: 0 }, { x: 0, y: -0.5, z: -0.8660254 }, flat);
+    assert.ok(Math.abs(p.z + 6.928) < 0.01 && p.y === 0);
+    assert.equal(groundHit({ x: 0, y: 4, z: 0 }, { x: 0, y: 0.2, z: -1 }, flat), null); // up: the sky
+    assert.equal(groundHit({ x: 0, y: 4, z: 0 }, { x: 0, y: -0.01, z: -1 }, flat), null); // the horizon
+    assert.equal(groundHit({ x: 0, y: 4, z: 0 }, { x: 0, y: -0.02 - 1e-6, z: -1 }, flat, 100), null); // too far
+    // a raised step from z < -5: the second pass lands on it
+    const step = (x, z) => (z < -5 ? 0.5 : 0);
+    const q = groundHit({ x: 0, y: 4, z: 0 }, { x: 0, y: -0.5, z: -0.8660254 }, step);
+    assert.equal(q.y, 0.5);
+    assert.ok(q.z < -5);
+    assert.equal(groundHit(null, { x: 0, y: -1, z: 0 }, flat), null);
+  });
+  it('the world walks there over the auto-walk route, quietly, with a ring that fades, and keeps the view where it is', () => {
+    const w = read('timesSquare3d.js');
+    // a pick (a board, a plot, the ATM …) keeps its own tap; only "nothing to pick" walks, left button or touch only
+    assert.match(w, /if \(!info\) \{ if \(!\(ev\.button > 0\) && tapWalks\(moved, held\)\) tapWalk\(\); return; \}/);
+    const fn = w.slice(w.indexOf('  function tapWalk() {'), w.indexOf('  const sayGuide = '));
+    assert.match(fn, /const p = groundHit\(o, ray\.ray\.direction, groundHeight\);/);
+    assert.match(fn, /if \(d < TAP_MOVE\.near \|\| d > TAP_MOVE\.far \|\| !insideLoop\(p\.x, p\.z, 0\)\) return false;/);
+    assert.match(fn, /nyc\.buildingAt\(p\.x, p\.z\) >= 0 \|\| nyc\.rayBlock\(o\.x, o\.y, o\.z, p\.x, p\.y \+ 0\.3, p\.z\) < 0\.97/);
+    assert.match(fn, /autoWalk = \{ route: plan\.points, st: \{ i: 1, side: 0 \}, stall: \{ best: Infinity, t: 0 \}, replanned: false, to, tap: true \};/);
+    assert.equal(/tell\(/.test(fn), false); // no notice for a tap walk
+    // the stick, a key, a sheet or a taxi ends it (a tap walk counts as having a target), and the ring fades
+    assert.match(w, /guide: !!waypoint \|\| autoWalk\.tap \}\)\) endAutoWalk\(\);/);
+    assert.match(w, /if \(autoWalk\.tap\) fadeTapMark\(\);\n\s+autoWalk = null;/);
+    // the follow camera does not swing round behind a tap walk
+    assert.match(w, /travel\.on = moving && \(input\.joy \|\| \(!!auto && !auto\.tap\)\);/);
+    // the position is still local only: nothing new on the wire
+    assert.equal(/tapWalk[^\n]*send/.test(w), false);
   });
 });

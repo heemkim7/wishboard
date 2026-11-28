@@ -30,7 +30,7 @@ import { THROW, throwSize } from './ts3d/gestures.js?v=202611281741';
 import { seesAvatar, prefetchDelay, prefetchIds } from './ts3d/loadplan.js?v=202611281741';
 import { THEMES, paintBillboard, makeCanvas, paintGlow, paintBeam, paintMarker, paintLabel, fontsReady, chars, hashStr, FRAME_FX } from './ts3d/art.js?v=202611281741';
 import { taxiTrainMult, applyTaxiHardHit } from './taxiTrain.js?v=202611281741';
-import { taxiExit, EXIT_SLOW, nextOfferDelay, fareWait, isTouchUI, AUTO_WALK, gridPath, walkSteer, walkStall, walkPace, autoWalkEnds } from './interact.js?v=202611281741';
+import { taxiExit, EXIT_SLOW, nextOfferDelay, fareWait, isTouchUI, AUTO_WALK, gridPath, walkSteer, walkStall, walkPace, autoWalkEnds, TAP_MOVE, tapWalks, groundHit } from './interact.js?v=202611281741';
 import { WELCOME } from './ftue.js?v=202611281741';
 import { freeFrame } from './ts3d/freeframe.js?v=202611281741';
 import { radioAt, seenDancer, isDancing, isSustained, nearDancers, resendDue, NEAR_M } from './dance.js?v=202611281741';
@@ -428,14 +428,15 @@ void main(){
     canvas.style.cursor = 'grab';
     if (!down) return;
     const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
-    const quick = performance.now() - down.t < 450;
+    const held = performance.now() - down.t, quick = held < 450;
     const cut = down.cut;
     down = null;
     if (moved > 7 || !quick || !inputEnabled || cut) return;
     // During the photo countdown (ui.js countShot) a tap is part of posing, not a pick.
     if (document.body.classList.contains('posing')) return;
     const info = pickAt(ev);
-    if (!info) return;
+    // Nothing to pick: a quick tap (or a left click) on open ground walks there (tapWalk). A drag never gets here as a tap.
+    if (!info) { if (!(ev.button > 0) && tapWalks(moved, held)) tapWalk(); return; }
     // Far boards (and any board from a taxi) get a small card instead of a sheet; a far ATM gets a waypoint.
     const dist = pickPoint.distanceTo(tmp.set(pos.x, pos.y + 1, pos.z));
     const route = tapRoute({ kind: info.kind, dist, driving: !!drive, near: near?.kind === info.kind });
@@ -682,7 +683,7 @@ void main(){
   // simulation only, and nothing new goes on the wire: the position packets are what they always were.
   // autoWalk: { route, st: { i, side }, stall: { best, t }, replanned } while it is on, else null.
   let autoWalk = null;
-  const walkOut = { dx: 0, dz: 0, left: 0, done: false }, walkGo = { dx: 0, dz: 0, top: RUN };
+  const walkOut = { dx: 0, dz: 0, left: 0, done: false }, walkGo = { dx: 0, dz: 0, top: RUN, tap: false };
   const WALK_BOUNDS = { x0: LOOP.x0 + 1.4, x1: LOOP.x1 - 1.4, z0: LOOP.z0 + 1.4, z1: LOOP.z1 - 1.4 }; // where collide() keeps a walker
   /** Nobody can stand here: inside a building, or within AUTO_WALK.clear of a wall, a landmark or a street prop (cars come and go: walkSteer goes round them). */
   function walkBlocked(x, z) {
@@ -694,10 +695,10 @@ void main(){
   }
   /** The avatar can stand here right now: walls, landmarks, props and the cars as they are this frame. */
   const walkFree = (x, z) => { const [cx, cz] = collide(x, z, RADIUS, false); return Math.hypot(cx - x, cz - z) < 0.06; };
-  function planWalk() {
-    if (!nyc || !waypoint) return null;
+  function planWalk(to = waypoint) {
+    if (!nyc || !to) return null;
     nyc.ensureSolid(pos.x, pos.z); // from anywhere inside the fence this loads the walls of the whole fenced square
-    return gridPath({ from: { x: pos.x, z: pos.z }, to: waypoint, bounds: WALK_BOUNDS, blocked: walkBlocked });
+    return gridPath({ from: { x: pos.x, z: pos.z }, to, bounds: WALK_BOUNDS, blocked: walkBlocked });
   }
   function beginAutoWalk() {
     if (drive) { tell('택시에서 내린 뒤에 자동으로 갈 수 있어요'); return false; }
@@ -708,15 +709,64 @@ void main(){
     if (!plan) { tell('여기서는 걸어서 더 가까이 갈 길이 없어요', 'err'); return false; }
     // A board focus or the lounge tour ends: the walk is watched from behind the avatar.
     if (lounge || (cine && !cine.back)) endCine();
-    autoWalk = { route: plan.points, st: { i: 1, side: 0 }, stall: { best: Infinity, t: 0 }, replanned: false };
+    fadeTapMark();
+    autoWalk = { route: plan.points, st: { i: 1, side: 0 }, stall: { best: Infinity, t: 0 }, replanned: false, to: waypoint, tap: false };
     tell('자동으로 가는 중 · 직접 움직이면 멈춰요', 'ok');
     return true;
   }
+  // ---- tap to walk (interact.js TAP_MOVE) ---------------------------------------------------------------------------------
+  // A tap on open ground (nothing to pick there) walks the avatar to that spot over the auto-walk's route, with a ring on the
+  // ground that fades when it gets there. The stick, a key, a sheet or a taxi ends it, and a new tap takes its place. It
+  // says nothing (no notice) and leaves the view where it is: the camera does not swing round behind the walk, as it does
+  // for the stick and the guide's 자동으로 가기. Local movement only: the position packets are what they always were.
+  const TAP_FADE = 0.45;
+  const tapRing = thinRing(0.8, GO_HERE, 0.9);
+  tapRing.layers.set(1);
+  tapRing.visible = false;
+  scene.add(tapRing);
+  let tapFade = 0;
+  function showTapMark(p) {
+    tapRing.position.set(p.x, groundHeight(p.x, p.z) + 0.06, p.z);
+    tapRing.material.opacity = 0.9;
+    tapRing.scale.setScalar(1);
+    tapRing.visible = true;
+    tapFade = 0;
+  }
+  function fadeTapMark() { if (tapRing.visible && !tapFade) tapFade = TAP_FADE; }
+  function stepTapMark(dt, t) {
+    if (!tapRing.visible) return;
+    if (!tapFade) { tapRing.scale.setScalar(1 + Math.sin(t * 6) * 0.07); return; }
+    tapFade = Math.max(0, tapFade - dt);
+    const k = tapFade / TAP_FADE;
+    tapRing.material.opacity = 0.9 * k;
+    tapRing.scale.setScalar(1 + (1 - k) * 0.6);
+    if (!tapFade) tapRing.visible = false;
+  }
+  /** The ray pickAt just cast (the tap's): walk to where it meets the ground, if the lens sees that spot and it is in reach. */
+  function tapWalk() {
+    if (drive || !nyc || !inputEnabled || (cine && cine.pin && !cine.back)) return false;
+    const o = ray.ray.origin;
+    const p = groundHit(o, ray.ray.direction, groundHeight);
+    if (!p) return false;
+    const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+    if (d < TAP_MOVE.near || d > TAP_MOVE.far || !insideLoop(p.x, p.z, 0)) return false;
+    // A tap on a wall is not a tap on the street behind it, nor on a roof's footprint.
+    if (nyc.buildingAt(p.x, p.z) >= 0 || nyc.rayBlock(o.x, o.y, o.z, p.x, p.y + 0.3, p.z) < 0.97) return false;
+    const to = { x: p.x, z: p.z };
+    const plan = planWalk(to);
+    if (!plan) return false;
+    if (lounge || (cine && !cine.back)) endCine();
+    autoWalk = { route: plan.points, st: { i: 1, side: 0 }, stall: { best: Infinity, t: 0 }, replanned: false, to, tap: true };
+    showTapMark(plan.points[plan.points.length - 1]);
+    if (waypoint) sayGuide(); // the guide pill's 자동으로 가기 is not what is walking now
+    return true;
+  }
   /** What the HUD's guide pill hears: where the guide points, the place's name if the caller gave one, and whether the avatar is walking there by itself. */
-  const sayGuide = () => opts.onWaypoint?.(waypoint && { x: waypoint.x, z: waypoint.z, name: waypoint.name, auto: !!autoWalk });
+  const sayGuide = () => opts.onWaypoint?.(waypoint && { x: waypoint.x, z: waypoint.z, name: waypoint.name, auto: !!autoWalk && !autoWalk.tap });
   /** Ends the auto-walk (the guide stays on) and tells the HUD; `line`: what to say about it, if anything. */
   function endAutoWalk(line = '', tone = '') {
     if (!autoWalk) return;
+    if (autoWalk.tap) fadeTapMark();
     autoWalk = null;
     if (line) tell(line, tone);
     if (waypoint) sayGuide();
@@ -730,7 +780,7 @@ void main(){
     else if (t >= AUTO_WALK.replan && !a.replanned) {
       // Not getting nearer: plan again from here once (a prop that streamed in, a lot that was built), the clock running on.
       a.replanned = true;
-      const plan = planWalk();
+      const plan = planWalk(a.to);
       if (plan) {
         a.route = plan.points; a.st.i = 1; a.st.side = 0;
         walkSteer(pos, a.route, a.st, walkFree, walkOut);
@@ -738,13 +788,14 @@ void main(){
       }
     }
     // The end of the route, or as near to it as the avatar gets (the last steps of a target that stands against something).
+    // A tap walk ends without a word: the ring fading is the answer.
     if (walkOut.done || (t >= AUTO_WALK.stuck && walkOut.left < 3)) {
-      const short = Math.hypot(pos.x - waypoint.x, pos.z - waypoint.z) >= 7;
+      const short = !a.tap && Math.hypot(pos.x - a.to.x, pos.z - a.to.z) >= 7;
       endAutoWalk(short ? '가장 가까운 곳까지 왔어요 · 목적지는 걸어서 들어갈 수 없어요' : '');
       return null;
     }
-    if (t >= AUTO_WALK.stuck) { endAutoWalk('길이 막혀서 자동으로 가기를 멈췄어요', 'err'); return null; }
-    walkGo.dx = walkOut.dx; walkGo.dz = walkOut.dz; walkGo.top = walkPace(walkOut.left, WALK, RUN);
+    if (t >= AUTO_WALK.stuck) { endAutoWalk(a.tap ? '' : '길이 막혀서 자동으로 가기를 멈췄어요', 'err'); return null; }
+    walkGo.dx = walkOut.dx; walkGo.dz = walkOut.dz; walkGo.top = walkPace(walkOut.left, WALK, RUN); walkGo.tap = !!a.tap;
     return walkGo;
   }
   const job = { phase: 'none', target: null, dest: null, t0: 0, limit: 0, nextAt: 0, startX: 0, startZ: 0, riders: 0, extra: null, extraAt: 0, extraReach: 0, detachAt: 0, wait: 0 };
@@ -1377,7 +1428,7 @@ void main(){
     if (mag > 1e-4) wish.normalize();
     const top = auto ? auto.top : input.walk ? WALK : input.joy ? WALK + (RUN - WALK) * clamp((mag - 0.45) / 0.45, 0, 1) : RUN;
     const moving = mag > 0.08;
-    travel.on = moving && (input.joy || !!auto);
+    travel.on = moving && (input.joy || (!!auto && !auto.tap)); // a tap walk leaves the view where it is (tapWalk)
     if (travel.on) travel.yaw = Math.atan2(wish.x, wish.z);
     const k = 1 - Math.exp(-dt * (moving ? 10 : 13));
     vel.x += ((moving ? wish.x * top : 0) - vel.x) * k;
@@ -2148,7 +2199,7 @@ void main(){
     // The auto-walk: the player's own input (the stick, a movement key, a sheet, a taxi) ends it before this frame's step.
     let auto = null;
     if (autoWalk) {
-      if (autoWalkEnds({ joy: Math.hypot(joy.x, joy.y), keys: keys.size, locked: !inputEnabled, driving: !!drive, guide: !!waypoint })) endAutoWalk();
+      if (autoWalkEnds({ joy: Math.hypot(joy.x, joy.y), keys: keys.size, locked: !inputEnabled, driving: !!drive, guide: !!waypoint || autoWalk.tap })) endAutoWalk();
       else auto = stepAutoWalk(dt);
     }
     let sitting = false;
@@ -2396,6 +2447,7 @@ void main(){
     marks?.stage.setNear(near?.kind === 'stage', t);
     // Reached: the guide goes out. The auto-walk goes on to the end of its route first (an ATM or a lot opens from closer than 7 m).
     if (waypoint && !autoWalk && Math.hypot(pos.x - waypoint.x, pos.z - waypoint.z) < 7) setWaypoint(null);
+    stepTapMark(dt, t);
     for (const m of markerList) if (m.g.visible) { m.icon.position.y = 6 + Math.sin(t * 2.4) * 0.4; m.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06); }
 
     syncRemotes(dt, t);
@@ -2580,6 +2632,7 @@ void main(){
   function setWaypoint(p) {
     if (p && Number.isFinite(p.x) && Number.isFinite(p.z) && !insideLoop(p.x, p.z, 0)) p = null;
     const go = !!(p && p.auto);
+    if (autoWalk?.tap) fadeTapMark();
     autoWalk = null; // a new target, a cleared one and 멈추기 all end the walk under way
     waypoint = p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z, name: chars(typeof p.name === 'string' ? p.name : '', 16) } : null;
     markers.way.set(waypoint);

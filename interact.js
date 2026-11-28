@@ -30,13 +30,54 @@ export function fareWait(since, gap = FARE_GAP_S) {
 }
 
 // ---- touch controls --------------------------------------------------------------------------------------------
-// The stick floats: a touch in the lower-left STICK_W x STICK_H of the screen becomes the stick's centre once it moves
-// STICK_ENGAGE px; a touch that stays put is a tap and goes on to the world (a board, a plot, the ATM).
-export const STICK_W = 0.45, STICK_H = 0.55, STICK_THROW = 56, STICK_ENGAGE = 10;
+// The stick floats inside a small corner around the drawn stick (bottom left), the way Roblox's dynamic thumbstick, ZEPETO
+// and Genshin do it: a touch there becomes the stick's centre once it moves STICK_ENGAGE px; a touch that stays put is a
+// tap and goes on to the world (a board, a plot, the ATM, the ground). A drag anywhere else turns the view, and so does a
+// second finger while the thumb is on the stick. (2026-11-28: the area was the lower-left 45% x 55%, and a drag meant to
+// turn the view from the left half walked instead.)
+//   w, h        its share of the screen's width and height
+//   minW … maxH  its size in px, whatever the screen: never narrower than a thumb's reach round the stick, never up into
+//                the HUD's left column (which ends about 140 px down in landscape, 260 px with a notice in portrait)
+//   cap         never more than this share of the height (a landscape phone is 360-430 px tall)
+export const STICK_ZONE = { w: 0.38, h: 0.4, minW: 150, maxW: 300, minH: 190, maxH: 340, cap: 0.55 };
+export const STICK_THROW = 56, STICK_ENGAGE = 10;
+/** The stick's area on a w x h screen: { w, h } in px, from the bottom-left corner. */
+export function stickRect(w, h) {
+  if (!(w > 0) || !(h > 0)) return { w: 0, h: 0 };
+  const Z = STICK_ZONE, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  return { w: Math.round(Math.min(w, cl(w * Z.w, Z.minW, Z.maxW))), h: Math.round(Math.min(h * Z.cap, cl(h * Z.h, Z.minH, Z.maxH))) };
+}
 /** true when a touch at (x, y) on a w x h screen starts in the stick's area. */
 export function stickZone(x, y, w, h) {
   if (!(w > 0) || !(h > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-  return x >= 0 && x <= w * STICK_W && y >= h * (1 - STICK_H) && y <= h;
+  const r = stickRect(w, h);
+  return x >= 0 && x <= r.w && y >= h - r.h && y <= h;
+}
+// A tap on open ground walks there (tapWalk in timesSquare3d.js, the auto-walk's planner). Only a real tap: the finger or
+// the mouse moved at most TAP_MOVE.px and was down under TAP_MOVE.ms (a drag turns the view and never walks), the spot is
+// at least TAP_MOVE.near m away and at most TAP_MOVE.far m (a tap on the skyline or a far street does nothing), and the
+// lens can see it (not a point behind a wall). A board, a plot, the ATM and the rest keep their own tap first.
+export const TAP_MOVE = { px: 10, ms: 350, near: 1.5, far: 90 };
+/** Does a press of `moved` px lasting `ms` count as a tap that may walk? */
+export function tapWalks(moved, ms) {
+  return Number.isFinite(moved) && Number.isFinite(ms) && moved >= 0 && moved <= TAP_MOVE.px && ms >= 0 && ms < TAP_MOVE.ms;
+}
+/**
+ * Where a tap's ray meets the ground: origin o and direction d ({ x, y, z }), ground(x, z) the ground's height. Two passes
+ * (the square has steps and a slope), null when the ray does not go down to the ground (the sky, the horizon).
+ */
+export function groundHit(o, d, ground, maxT = 400) {
+  if (!o || !d || typeof ground !== 'function' || !(d.y < -0.02)) return null;
+  let gy = ground(o.x, o.z), p = null;
+  for (let i = 0; i < 3; i++) {
+    const t = (gy - o.y) / d.y;
+    if (!(t > 0) || t > maxT) return null;
+    p = { x: o.x + d.x * t, y: gy, z: o.z + d.z * t };
+    const next = ground(p.x, p.z);
+    if (Math.abs(next - gy) < 0.02) break;
+    gy = next;
+  }
+  return p;
 }
 /** The knob offset (px, at most `max` from the centre) and the stick value (-1..1) for a drag of (dx, dy) px. */
 export function stickVec(dx, dy, max = STICK_THROW) {
