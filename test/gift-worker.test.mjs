@@ -346,8 +346,33 @@ describe('선물 전광판 on the Worker', { concurrency: false }, () => {
       clock.add(61000);
       w = await (await H.get('/rt/world')).json();
       assert.deepEqual(w.gifts.map((g) => g.id), [now.id]);
-      assert.deepEqual(Object.keys(w.gifts[0]).sort(), ['a', 'b', 'from', 'id', 'msg', 'n', 'occ', 'scr', 'th', 'to']);
+      assert.deepEqual(Object.keys(w.gifts[0]).sort(), ['a', 'b', 'cs', 'from', 'id', 'msg', 'n', 'occ', 'scr', 'th', 'to']);
       void later;
+    } finally { done(); }
+  });
+
+  // 카드 스타일 (2026-11-28): a board's cs is one of giftrules.js STYLE_KEYS, stored with its words and read back by every read; anything
+  // else (none, an unknown key, markup) is the default, and a board stored before styles (no cs in its j) reads as the default too.
+  it('keeps a board\'s card style: a known key as sent, anything else the default, an old board the default', async () => {
+    const { clock, done } = setup();
+    try {
+      const env = makeEnv(), H = harness(env), A = await H.guest(), B = await H.guest();
+      const paper = await (await H.post('/rt/gift', FORM({ cs: 'paper' }), A.token)).json();
+      assert.equal(paper.ok, true); assert.equal(paper.gift.cs, 'paper', 'the maker\'s answer');
+      const odd = await (await H.post('/rt/gift', FORM({ to: '수아', cs: '<b>poster</b>' }), B.token)).json();
+      assert.equal(odd.ok, true, 'an unknown style is not a refusal'); assert.equal(odd.gift.cs, 'friends');
+      const none = await (await H.post('/rt/gift', FORM({ to: '하늘' }), (await H.guest()).token)).json();
+      assert.equal(none.gift.cs, 'friends', 'an old page that sends none');
+      const stored = (id) => JSON.parse(env.meter('gift').sql.db.prepare('select j from gb where id = ?').get(id).j);
+      assert.equal(stored(paper.id).cs, 'paper'); assert.equal(stored(odd.id).cs, 'friends', 'only a key there is is stored');
+      assert.equal((await (await H.get('/rt/gift/' + paper.id)).json()).gift.cs, 'paper', 'the public read');
+      // a board from before styles: its j has no cs
+      const j = stored(none.id); delete j.cs; env.meter('gift').sql.db.prepare('update gb set j = ? where id = ?').run(JSON.stringify(j), none.id);
+      clock.add(61000);
+      const w = await (await H.get('/rt/world')).json();
+      assert.deepEqual(Object.fromEntries(w.gifts.map((g) => [g.id, g.cs])), { [paper.id]: 'paper', [odd.id]: 'friends', [none.id]: 'friends' });
+      const page = await (await H.get('/g/' + paper.id)).text();
+      assert.match(page, /"cs":"paper"/, 'the recipient page\'s inline JSON');
     } finally { done(); }
   });
 
@@ -480,7 +505,7 @@ describe('답장 전광판 on the Worker', { concurrency: false }, () => {
       assert.equal(JSON.stringify(theirs).includes(first.id), false, 'a reply\'s public view does not say what it answers');
       clock.add(61000);
       const w = await (await H.get('/rt/world')).json();
-      assert.deepEqual(Object.keys(w.gifts.find((g) => g.id === first.id)).sort(), ['a', 'b', 'from', 'id', 'msg', 'n', 'occ', 'scr', 'th', 'to']);
+      assert.deepEqual(Object.keys(w.gifts.find((g) => g.id === first.id)).sort(), ['a', 'b', 'cs', 'from', 'id', 'msg', 'n', 'occ', 'scr', 'th', 'to']);
       // Taken down by its maker: the mark goes with it, at once for the owner.
       assert.equal((await H.post('/rt/gift/' + reply.id + '/delete', {}, B.token, '2.2.2.2')).status, 200);
       assert.equal(reOf(env, first.id), '');

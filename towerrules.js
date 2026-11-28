@@ -6,7 +6,7 @@
 // day, first come first served: (A) once 10 different networks reacted on its page (a 💖 with the human check, or a 롤링페이퍼 line), the
 // maker's own network never counting, or (B) for 2,000 응원 포인트 (accounts only, once in 30 days). Never on the hour (the anniversary
 // teams' minute), never in the 21 o'clock hour (the 9 pm team), never within 5 minutes. Nothing about how a minute was won is ever shown.
-import { OCC_KEYS, kstDay, giftPhase } from './giftrules.js';
+import { OCC_KEYS, kstDay, giftPhase, styleOf } from './giftrules.js';
 
 export const TOWER = Object.freeze({
   perDay: 30,             // minutes a KST day (the day of the minute)
@@ -131,7 +131,7 @@ export function reactCounts(g, { net = '', uid = '', human = true } = {}) {
   return !!g && !!g.ip && !!human && !!net && String(net) !== String(g.ip) && (!uid || String(uid) !== String(g.uid));
 }
 /** What the plaza gets of a booking: the board's own words (no owner, no network, no how). */
-export const towerEntry = (g, m) => ({ id: String(g.id), m: Number(m), to: cut(g.to, 12), from: cut(g.from, 12), occ: OCC_KEYS.includes(String(g.occ)) ? String(g.occ) : 'bday', msg: cut(g.msg, 40), th: cut(g.th, 12) });
+export const towerEntry = (g, m) => ({ id: String(g.id), m: Number(m), to: cut(g.to, 12), from: cut(g.from, 12), occ: OCC_KEYS.includes(String(g.occ)) ? String(g.occ) : 'bday', msg: cut(g.msg, 40), th: cut(g.th, 12), cs: styleOf(g) });
 /** A TOWER push or a /rt/world row, cleaned (rooms and browsers both use it): an entry, { id, m, off: 1 }, or null. */
 export function towerWire(d) {
   if (!d || typeof d !== 'object' || !/^[0-9a-z]{8}$/.test(String(d.id || '')) || !(Number(d.m) > 0)) return null;

@@ -1,11 +1,17 @@
 // 선물 전광판 artwork on a 2D canvas: the plaza screen (ts3d/screens.js), the light pages' live preview and film (giftpage.js,
 // giftfilm.js) and the link-preview card (1200 x 630). Browser only (no three.js, no fonts of its own: the system stack is enough on a
 // phone and the plaza's Pretendard is used when it is there). Text is only ever drawn with fillText.
-// 2026-11-28 (A. LED 전광판, the owner: no LED dot texture): a board is one flat colour (giftrules.js GIFT_THEMES f) in a black frame,
+// 2026-11-28 (카드 스타일): paintGift draws a board in its card style (giftrules.js CARD_STYLES, the board's cs; boards/index.js holds the
+// painters, the artists' card designs). The A. LED board below (paintLed) is what it draws until the style's module has come, and it
+// stays the ground of the welcome and teaser cards (paintWelcome, paintTeaser). A painter that keeps a board on screen listens to onBoards
+// and paints again when a style or its fonts arrive; one that draws once for good (the link card, giftCardJpeg) waits for cardReady.
+// The LED board (A. LED 전광판, the owner: no LED dot texture): one flat colour (giftrules.js GIFT_THEMES f) in a black frame,
 // its words left-aligned in the theme's two inks (k, t), the day's line icon (uiicons.js, the same set as the pages) and a black ticker
 // band along the foot with the amber words (From · 친구 메시지 · WISH BOARD). No gradient, light, vignette, confetti or emoji.
 import { OCCASIONS, GIFT_THEMES, CER_TEXT, toLine, isMe } from './giftrules.js';
 import { ICONS } from './uiicons.js?v=202611281741';
+import { drawCard, cardReady, onBoards, loadBoard } from './boards/index.js?v=202611281741';
+export { cardReady, onBoards, loadBoard };
 
 export const GIFT_SANS = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
 export const TICKER = Object.freeze({ bg: '#000000', ink: '#ffb020' }); // the band along a board's foot: black, the marquee amber
@@ -92,9 +98,16 @@ function paintBand(c, W, H, k, pad, words) {
   return top;
 }
 
-// g: { id, to, from, occ, msg, th, n, lk }. opts: { strip: the band's words in place of From and the count, chip: false to drop the
-// "선물 전광판" label, brand: the link card's band (adds the virtual plaza's name), glow: kept for old callers, draws nothing }.
+// A board in its card style (g.cs, boards/index.js), or the LED board while that style is still on its way. g: { id, to, from, occ, msg,
+// th, cs, n, day }. opts: { brand: the link card (the virtual plaza's name on it) }; the LED board's own options (strip, chip) are
+// paintLed's.
 export function paintGift(canvas, g = {}, opts = {}) {
+  if (drawCard(canvas, g, opts)) return;
+  paintLed(canvas, g, opts);
+}
+// The LED board. g: { id, to, from, occ, msg, th, n, lk }. opts: { strip: the band's words in place of From and the count, chip: false to
+// drop the "선물 전광판" label, brand: the link card's band (adds the virtual plaza's name), glow: kept for old callers, draws nothing }.
+export function paintLed(canvas, g = {}, opts = {}) {
   const T = themeOf(g), O = OCCASIONS[g.occ] || OCCASIONS.bday;
   const { c, W, H, k, pad, x0, x1 } = paintGround(canvas, T);
   const top = pad * 0.5 + 52 * k;
@@ -199,9 +212,11 @@ export function paintTeaser(canvas, t = {}) {
   c.restore();
 }
 
-// The link-preview card (og:image): 1200 x 630 JPEG, under 300 KB. -> Blob | null.
+// The link-preview card (og:image): 1200 x 630 JPEG, under 300 KB, in the board's card style with its fonts (waited for, up to a few
+// seconds: the card is uploaded once and kept). -> Blob | null.
 export async function giftCardJpeg(g) {
   if (typeof document === 'undefined') return null;
+  await cardReady(g, 5000);
   const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 630;
   paintGift(cv, g, { brand: true });
   for (const q of [0.86, 0.76, 0.66]) {

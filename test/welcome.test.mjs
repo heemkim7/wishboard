@@ -8,11 +8,16 @@ import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { posix } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { paintGift, paintWelcome } from '../giftart.js';
+import { paintGift, paintLed, paintWelcome, loadBoard } from '../giftart.js';
 import { WELCOME } from '../ftue.js';
 import { cineCancels } from '../camrig.js';
 
 register(new URL('./nine-three-hook.mjs', import.meta.url)); // 'three' -> the vendored build, so ts3d/screens.js loads in Node
+// 카드 스타일 (2026-11-28): a gift board on a plaza screen is drawn in its card style (the default 친구들 here: the boards below have none)
+// once that style's module has come; here it has come before any screen paints, so the words are its words ('To.' and the name apart).
+// The LED board (paintLed) is still the ground of the welcome and teaser cards and what shows while a style is on its way.
+await loadBoard('friends');
+const named = (ws, name) => ws.includes('To.') && ws.includes(name); // the 친구들 card: 'To.' small, the name big
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 // The text of a function from its first line to the line that closes it at the same indent.
 function body(src, head) {
@@ -73,25 +78,25 @@ describe('the welcome card', () => {
     assert.equal(a.calls.filter((c) => c[0] === 'strokeRect').length, 1, 'the frame');
     // The same number of ground calls as a gift board up to the frame: one helper paints both.
     const g = fakeCanvas();
-    paintGift(g, { ...GIFT, id: '민지', th: 'night' });
+    paintLed(g, { ...GIFT, id: '민지', th: 'night' });
     const upToFrame = (cv) => cv.calls.slice(0, cv.calls.findIndex((c) => c[0] === 'strokeRect') + 1);
     assert.deepEqual(upToFrame(a), upToFrame(g));
   });
 });
 
-describe('the gift board painter is unchanged by sharing its ground', () => {
+describe('the LED board painter is unchanged by sharing its ground', () => {
   it('draws exactly what it drew before (every call and property, in order)', () => {
     const cv = fakeCanvas();
-    paintGift(cv, GIFT);
+    paintLed(cv, GIFT);
     assert.ok(cv.words.includes('To. 민지'));
     assert.ok(cv.words.includes('선물 전광판'));
     // The digests were taken from giftart.js after the A. LED 전광판 restyle (2026-11-28: a flat board, left-aligned words, the band).
     assert.equal(digest(cv), '354ddab523e89ff12123b734dc34acb18fd78a9b');
     const card = fakeCanvas(1200, 630);
-    paintGift(card, { ...GIFT, from: '' }, { brand: true, glow: 0.5 });
+    paintLed(card, { ...GIFT, from: '' }, { brand: true, glow: 0.5 });
     assert.equal(digest(card), '30c1ffa5ac64c77f98734ce4b1bdc536474d1b95');
     const strip = fakeCanvas(384, 216);
-    paintGift(strip, { ...GIFT, msg: '' }, { strip: '그날 공개돼요', chip: false });
+    paintLed(strip, { ...GIFT, msg: '' }, { strip: '그날 공개돼요', chip: false });
     assert.equal(digest(strip), '9e14228529f0677383fb0a6f2f56068a4fefbc31');
   });
 });
@@ -212,7 +217,7 @@ describe('the welcome pin on the plaza screens', () => {
     one.boards.setGifts([gift('aaaaaaa2', 'STREET_1')]);
     assert.equal(one.boards.pinWelcome('민지', 8000, { x: 0, z: 12 }), 'STREET_1');
     assert.equal(one.shows('STREET_1'), true);
-    await later(9000, () => { one.tick(new one.THREE.Vector3(0, 5, 12)); assert.equal(one.boards.get('STREET_1').giftKey, 'aaaaaaa2', 'the gift is back after the card'); assert.ok(one.words('STREET_1').includes('To. 민지')); });
+    await later(9000, () => { one.tick(new one.THREE.Vector3(0, 5, 12)); assert.equal(one.boards.get('STREET_1').giftKey, 'aaaaaaa2', 'the gift is back after the card'); assert.ok(named(one.words('STREET_1'), '민지')); });
   });
   it('is never in the server list and never takes a gift pin\'s place; a gift pin takes its place', async () => {
     const p = await plaza();
@@ -247,7 +252,7 @@ describe('a gift board alone on its screen follows the list', () => {
     p.boards.setGifts([gift('eeeeeee1', 'STREET_3')]);
     p.tick(cam);
     assert.equal(p.boards.giftSlot('eeeeeee1'), 'STREET_3');
-    assert.ok(p.words('STREET_3').includes('To. 민지'));
+    assert.ok(named(p.words('STREET_3'), '민지'));
     assert.equal(p.words('STREET_3').some((w) => /친구 메시지/.test(w)), false);
     p.boards.setGifts([{ ...gift('eeeeeee1', 'STREET_3'), n: 3, msg: '다시 축하해' }]);
     p.tick(cam);
@@ -490,7 +495,7 @@ describe('the ceremony teaser card', () => {
   it('shares the gift board\'s ground in the board\'s theme', () => {
     const a = fakeCanvas(), g = fakeCanvas();
     paintTeaser(a, cerTeaser(board({ th: 'sky' }), S - 1000));
-    paintGift(g, { ...GIFT, id: 'abcd1234', th: 'sky' });
+    paintLed(g, { ...GIFT, id: 'abcd1234', th: 'sky' });
     const upToFrame = (cv) => cv.calls.slice(0, cv.calls.findIndex((c) => c[0] === 'strokeRect') + 1);
     assert.deepEqual(upToFrame(a), upToFrame(g)); assert.ok(upToFrame(a).some((c) => c[0] === '=' && c[2] === '#0050d8'), 'the 하늘 board colour');
   });
@@ -518,7 +523,7 @@ describe('the ceremony pin: the teaser before the start, the gift card from it, 
     const before = w().length;
     await later(2600, () => p.tick(cam));
     const after = w().slice(before);
-    assert.ok(after.includes('선물 전광판') && after.includes('To. 민지') && after.includes('비밀 문구 🤫'), 'the gift card: ' + after.join(' | '));
+    assert.ok(named(after, '민지') && after.includes('비밀 문구 🤫') && after.includes('From. 지수'), 'the gift card: ' + after.join(' | '));
     assert.equal(after.includes('곧 켜져요'), false);
     assert.equal(p.boards.giftSlot('fffffff1'), slot, 'the same screen');
     assert.equal(p.boards.get(slot).gifts, placed, 'not placed again');

@@ -5,7 +5,7 @@
 // A tab with fewer real items than DISCOVER.min also shows seasonal samples in their own section (SAMPLE_LABEL), never counted or mixed in.
 // Text people wrote is only ever set with textContent.
 import { TABS, DISCOVER, discoverItems, discoverTab, samplesFor, SAMPLE_LABEL, refreshDue } from './discoverrules.js?v=202611281741';
-import { paintGift } from './giftart.js?v=202611281741';
+import { paintGift, cardReady } from './giftart.js?v=202611281741';
 import { icon } from './uiicons.js?v=202611281741';
 import { soonBlock } from './soon.js?v=202611281741';
 
@@ -92,7 +92,8 @@ async function share(it, note) {
 function face(it) {
   if (it.art) { // a gift or a sample: its plaza card, drawn here
     const cv = h('canvas', { width: 640, height: 360, role: 'img', 'aria-label': [it.big, it.line, it.by].filter(Boolean).join(' · ') });
-    try { paintGift(cv, it.art, it.sample ? { chip: false } : {}); } catch { /* the label still reads */ } // a sample never says 선물 전광판
+    const paint = () => { try { paintGift(cv, it.art, it.sample ? { chip: false } : {}); } catch { /* the label still reads */ } }; // a sample never says 선물 전광판
+    paint(); cardReady(it.art).then(paint); // again in its card style with its fonts, once they are here (giftart.js)
     return cv;
   }
   return h('div', { class: 'face' + (it.kind === 'wish' ? ' wish' : '') }, h('span', { class: 'chip', text: it.chip }), h('div', { class: 'mid' }, h('p', { class: 'big', text: it.big }),

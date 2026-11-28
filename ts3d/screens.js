@@ -8,8 +8,8 @@ import { nowMs, kingCovers } from '../live.js';
 import { isPrime, primeAt, primeCard, primeKey, primeNotice } from '../primerules.js';
 import { ADS, adView, adWorld, linkHost } from '../adsale.js';
 import { SEASONS } from '../seasons.js';
-import { GIFT_ID, GIFT_SCREENS, OCCASIONS, GIFT_THEMES, placeGifts, turnOf, giftScreen, cerTeaser, cerClock, toLine, isMe } from '../giftrules.js';
-import { paintGift, paintWelcome, paintTeaser } from '../giftart.js?v=202611281741';
+import { GIFT_ID, GIFT_SCREENS, OCCASIONS, GIFT_THEMES, placeGifts, turnOf, giftScreen, cerTeaser, cerClock, toLine, isMe, styleOf } from '../giftrules.js';
+import { paintGift, paintWelcome, paintTeaser, onBoards } from '../giftart.js?v=202611281741';
 import { WELCOME } from '../ftue.js?v=202611281741';
 import { TOWER, towerAt, towerKey, towerWire } from '../towerrules.js';
 
@@ -311,11 +311,11 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
     // A screen whose gift changed turn, or whose words came new with the list (setGifts blanks giftKey; a board alone on its screen has no turn to wait for).
     for (let i = 0; i < lastNear.length && left > 0; i++) { const b = lastNear[i].b, g = b.gifts ? giftAt(b) : null; if (g && g.id !== b.giftKey) { paint(b); left--; } }
   }
-  const giftClean = (g) => (g && GIFT_ID.test(String(g.id || '')) ? { id: String(g.id), to: chars(g.to, 12), from: chars(g.from, 12), occ: OCCASIONS[g.occ] ? String(g.occ) : 'bday', msg: chars(g.msg, 40), th: GIFT_THEMES[g.th] ? String(g.th) : '', scr: giftScreen(g.scr) ? String(g.scr) : '', a: Number(g.a) || 0, b: Number(g.b) || 0, n: Math.max(0, Math.floor(Number(g.n) || 0)) } : null);
+  const giftClean = (g) => (g && GIFT_ID.test(String(g.id || '')) ? { id: String(g.id), to: chars(g.to, 12), from: chars(g.from, 12), occ: OCCASIONS[g.occ] ? String(g.occ) : 'bday', msg: chars(g.msg, 40), th: GIFT_THEMES[g.th] ? String(g.th) : '', cs: styleOf(g), scr: giftScreen(g.scr) ? String(g.scr) : '', a: Number(g.a) || 0, b: Number(g.b) || 0, n: Math.max(0, Math.floor(Number(g.n) || 0)) } : null);
   /** list: /rt/world's gifts (live now). The same list again does nothing. */
   function setGifts(list) {
     const next = (Array.isArray(list) ? list : []).map(giftClean).filter(Boolean).slice(0, 200);
-    const sig = next.map((g) => [g.id, g.n, g.msg, g.to, g.th].join('\u0001')).join('\u0002');
+    const sig = next.map((g) => [g.id, g.n, g.msg, g.to, g.th, g.cs].join('\u0001')).join('\u0002');
     if (sig === setGifts.sig) return false;
     setGifts.sig = sig;
     gifts.clear(); for (const g of next) gifts.set(g.id, g);
@@ -437,6 +437,9 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
     for (const b of boards.values()) if (isPrime(b.slotId) && !b.shared) paint(b);
     return true;
   }
+  // 카드 스타일 (giftart.js onBoards): a gift or tower board drawn before its style's module or fonts had come is drawn again once they
+  // have (a few times in a session at most: each style once, then its fonts once per new word).
+  onBoards(() => { for (const b of boards.values()) if (b.giftKey || b.towerE) paint(b); });
   function paint(b) {
     const te = towerNow(b);
     if (te) { paintTower(b, te); return; }

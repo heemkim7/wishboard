@@ -16,7 +16,7 @@
 // an account link moves a guest's boards and lines to the account.
 //
 // Tables in instance 'gift' (made on first use):
-//   gb(id, at, uid, ip, day, a, b, scr, st, lk, ref, n, v, vd, kids, rp, vid, j, re, hr, dc, pk)  boards; j: { to, from, occ, msg, th }; re:
+//   gb(id, at, uid, ip, day, a, b, scr, st, lk, ref, n, v, vd, kids, rp, vid, j, re, hr, dc, pk)  boards; j: { to, from, occ, msg, th, cs }; re:
 //                                              the first 답장 전광판 (a board made with re: 1 whose ref is this one), '' when none; hr: 💖 count;
 //                                              pk: the paid perks of its published orders (giftrules.js perksOf, '' when none; perkOn / perkOff).
 //                                              re, hr, dc and pk are added to older stores
@@ -53,7 +53,7 @@
 //   gsi(f, w, at, lg, src)                     who registered interest in a coming feature, once per person and feature: w a keyed hash of
 //                                              the account, the guest id or the browser's random id (soonWho), lg 1 a signed-in account, src
 //                                              where the card was; kept SOON_KEEP.keepDays from the registration
-import { GIFT, GIFT_ID, PAPER_ID, VISITOR_ID, GIFT_ERR, giftFault, paperFault, pickScreen, screenLoad, nextFree, PERK, perksOf, longEnd, giftPhase, paperTakes, lockArm, giftView, giftShareText, refOf, kstDay, addDays, pruneDay, quietNow, AD_LABEL, videoKind, VIDEO_TYPE, rangeOf, windowText, OCCASIONS, TIERS, CER_BEACONS, REAL_BEACONS, MORE_BEACONS, ladderArm, heartsOpen, heartTakes, dayStart, botAgent, revealAt, publicView } from './giftrules.js';
+import { GIFT, GIFT_ID, PAPER_ID, VISITOR_ID, GIFT_ERR, giftFault, paperFault, pickScreen, screenLoad, nextFree, PERK, perksOf, longEnd, giftPhase, paperTakes, lockArm, giftView, giftShareText, refOf, kstDay, addDays, pruneDay, quietNow, AD_LABEL, videoKind, VIDEO_TYPE, rangeOf, windowText, OCCASIONS, TIERS, CER_BEACONS, REAL_BEACONS, MORE_BEACONS, ladderArm, heartsOpen, heartTakes, dayStart, botAgent, revealAt, publicView, styleOf } from './giftrules.js';
 import { TOWER, SHARE, shareAmount, linkFault, TOWER_HOW, SPEND_OLD, TOWER_ERR, reactCounts, towerFault, towerDays, towerEntry, towerMinutes } from './towerrules.js'; // 메인 타워 축하 1분 and the share reward
 import { orderPerks } from './ordersrv.js'; // 메인 타워 주인공: the order ledger says whether a board's paid booking stands
 import { payOn } from './payrules.js';
@@ -80,7 +80,7 @@ const rowOf = (r) => {
   return { id: String(r.id), at: Number(r.at), uid: String(r.uid), ip: String(r.ip), day: String(r.day), a: Number(r.a), b: Number(r.b), scr: String(r.scr), st: String(r.st), lk: Number(r.lk) || 0,
     ref: String(r.ref || ''), re: String(r.re || ''), hr: Number(r.hr) || 0, dc: Number(r.dc) ? 1 : 0, n: Number(r.n) || 0, v: Number(r.v) || 0, vd: Number(r.vd) || 0, kids: Number(r.kids) || 0, rp: Number(r.rp) || 0,
     vid: v && v.t ? { t: String(v.t), n: Number(v.n) || 0, at: Number(v.at) || 0 } : null, pk: String(r.pk || ''),
-    to: String(j.to || ''), from: String(j.from || ''), occ: String(j.occ || 'bday'), msg: String(j.msg || ''), th: String(j.th || '') };
+    to: String(j.to || ''), from: String(j.from || ''), occ: String(j.occ || 'bday'), msg: String(j.msg || ''), th: String(j.th || ''), cs: styleOf(j) }; // cs: the card style (an old board has none: the default)
 };
 const bump = (q, d, k, n = 1) => q.exec('insert into gd(d, k, n) values(?, ?, ?) on conflict(d, k) do update set n = n + excluded.n', d, k, n);
 // 출시 예정 관심: every daily counter key there is (soonKeys over the features, acts, logins and sources), and a call's or an isolate's sums.
@@ -322,7 +322,7 @@ export const giftDb = {
     // against those only). A daily total: nothing new about the maker is stored.
     const again = q.exec('select 1 from gb where uid = ? limit 1', o.uid).toArray().length > 0;
     q.exec("insert into gb(id, at, uid, ip, day, a, b, scr, st, lk, ref, j) values(?, ?, ?, ?, ?, ?, ?, ?, 'live', ?, ?, ?)", id, now, o.uid, o.ip, v.day, v.a, v.b, scr, lockArm(id, !!o.split), ref,
-      JSON.stringify({ to: v.to, from: v.from, occ: v.occ, msg: v.msg, th: v.th }));
+      JSON.stringify({ to: v.to, from: v.from, occ: v.occ, msg: v.msg, th: v.th, cs: v.cs }));
     limAdd(q, 'u:' + o.uid, d); limAdd(q, 'n:' + o.ip, d); this.makerNet(q, o.uid, o.ip, now); // 공유 보상: never a friend of this maker
     bump(q, d, 'made'); if (again) bump(q, d, 'made_again');
     if (ref) { q.exec('update gb set kids = kids + 1 where id = ?', ref); bump(q, d, 'made_ref'); }
@@ -521,7 +521,7 @@ export const giftDb = {
   // turned DISCOVER on (/discover lists only those; the plaza shows every board up now, as before).
   live(q, now = Date.now()) {
     return q.exec("select * from gb where st = 'live' and a <= ? and b > ? order by a asc, id asc limit ?", now, now, GIFT.liveMax).toArray().map(rowOf)
-      .map((g) => ({ id: g.id, to: g.to, from: g.from, occ: g.occ, msg: g.msg, th: g.th, scr: g.scr, a: g.a, b: g.b, n: g.n, ...(g.dc ? { dc: 1 } : {}), ...(perksOf(g.pk).includes(PERK.clean) ? { clean: 1 } : {}) })); // clean: the plaza's 15 s video without the watermark (giftrules.js filmMark)
+      .map((g) => ({ id: g.id, to: g.to, from: g.from, occ: g.occ, msg: g.msg, th: g.th, cs: g.cs, scr: g.scr, a: g.a, b: g.b, n: g.n, ...(g.dc ? { dc: 1 } : {}), ...(perksOf(g.pk).includes(PERK.clean) ? { clean: 1 } : {}) })); // clean: the plaza's 15 s video without the watermark (giftrules.js filmMark)
   },
   // 선물 전광판 응원 (worker.js Room.cheerGift): what a room needs to judge a cheer on board id, server to server only (uid never reaches a
   // page). -> { uid: its maker, a, b: its window, rev: its reveal (revOf) } or null for no such board, a hidden one or one gone.
@@ -1020,7 +1020,7 @@ export async function giftApi(req, env, ctx, u, k) {
   return J({ ok: true, gift: own ? giftView(g, now) : publicView(giftView(g, now), now), own, ...(own ? { mine: ownerExtras(g, env), media: mediaOn(env) } : {}), ...(h ? { hard: true } : {}) });
 }
 
-// POST /rt/gift { to, from, occ, msg, th, day, at, ref, re, ts }: a guest token is enough. Checks, cheapest first: token, the account's
+// POST /rt/gift { to, from, occ, msg, th, cs, day, at, ref, re, ts }: a guest token is enough. Checks, cheapest first: token, the account's
 // minute (ACT_RL misc), the network's minute (OPS_RL), body, budget hard, Turnstile ('gift', only while switched on), the form, then one
 // DO call that counts the day limits and picks the screen.
 // re: 1 marks a 답장 전광판 (ref names the board it answers). It is a board like any other, with the same checks and limits. When it is the

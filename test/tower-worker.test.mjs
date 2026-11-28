@@ -289,7 +289,7 @@ describe('booking a main tower minute', { concurrency: false }, () => {
       res = await book(H, r.id, { m, how: 'friends' }, A.token); assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
       assert.deepEqual((await res.json()).tw, { m, how: 'friends' });
       assert.equal((await (await H.get('/rt/gift/' + r.id)).json()).gift.tw, m, 'the public read has the minute');
-      assert.equal(JSON.stringify(await (await H.get('/rt/gift/' + r.id)).json()).includes('friends'), false, 'never how');
+      assert.equal(JSON.stringify(await (await H.get('/rt/gift/' + r.id)).json()).replace(/"cs":"[a-z]+"/g, '').includes('friends'), false, 'never how (the card style key friends is not it)');
       assert.deepEqual((await (await H.get('/rt/gift/' + r.id, A.token)).json()).mine.tw, { m, how: 'friends' }, 'the owner read has how');
       assert.equal((await (await book(H, r.id, { m: m + 60000, how: 'friends' }, A.token)).json()).code, 'board');
       const r2 = await boardWithFriends(H, env, A, 10, { to: '둘째', netBase: 200 });
@@ -566,7 +566,7 @@ describe('the plaza learns of a booking', { concurrency: false }, () => {
       clock.add(KMIN(today(), '18:00') - Date.now() + 20000); // 18:00:20: the copy is read again at the reveal, not 2 minutes later
       w = await (await H.get('/rt/world')).json();
       assert.deepEqual(w.tower.map((e) => [e.id, e.m]), [[r.id, m]]);
-      assert.deepEqual(Object.keys(w.tower[0]).sort(), ['from', 'id', 'm', 'msg', 'occ', 'th', 'to']);
+      assert.deepEqual(Object.keys(w.tower[0]).sort(), ['cs', 'from', 'id', 'm', 'msg', 'occ', 'th', 'to']);
       await H.admin('/rt/admin/gift/hide', { id: r.id }); clock.add(121000);
       w = await (await H.get('/rt/world')).json(); assert.equal('tower' in w, false);
     } finally { done(); }
@@ -579,7 +579,7 @@ describe('the plaza learns of a booking', { concurrency: false }, () => {
       const told = roomSpy(env);
       assert.equal((await book(H, r.id, { m, how: 'friends' }, A.token)).status, 200);
       assert.ok(told.some(([n, b]) => n === 'chapel:square' && b.kind === 'TOWER'));
-      assert.deepEqual(towerTold(told), [{ id: r.id, m, to: '민지', from: '친구들', occ: 'bday', msg: '생일 축하해!', th: 'party' }]);
+      assert.deepEqual(towerTold(told), [{ id: r.id, m, to: '민지', from: '친구들', occ: 'bday', msg: '생일 축하해!', th: 'party', cs: 'friends' }]);
       const room = env.room('chapel:square').do, post = (data) => room.fetch(new Request('https://room.internal/world', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: 'WORLD_UPDATE', kind: 'TOWER', data }) }));
       assert.equal((await post({ id: 'x', m })).status, 400);
       assert.equal((await post({ id: r.id, m, off: 1 })).status, 200);
@@ -599,7 +599,7 @@ describe('the plaza learns of a booking', { concurrency: false }, () => {
       await dark.do.alarm(); assert.deepEqual(towerTold(told), [], 'not due yet');
       clock.add(KMIN(day, '18:00') - Date.now() + 1000);
       await dark.do.alarm();
-      assert.deepEqual(towerTold(told), [{ id: r.id, m, to: '민지', from: '친구들', occ: 'bday', msg: '생일 축하해!', th: 'party' }]);
+      assert.deepEqual(towerTold(told), [{ id: r.id, m, to: '민지', from: '친구들', occ: 'bday', msg: '생일 축하해!', th: 'party', cs: 'friends' }]);
       assert.equal(dark.sql.db.prepare('select count(*) n from dtw').get().n, 0, 'told once');
       // a points booking on a board not yet revealed, then reported: points back, the rooms hear nothing (they never knew of it)
       const U = await userToken(state, clock, 'tower-priv'), d3 = addDays(today(), 2), m3 = KMIN(d3, '20:30');

@@ -72,7 +72,7 @@ const kindWord = (g) => (isMe(g) ? '전광판' : '선물 전광판');
 export const boardTitle = (g) => { const to = String(g?.to || '').trim() || '당신'; return isMe(g) ? `${to}님의 전광판` : `${to}님을 위한 선물 전광판`; };
 
 // The board colours (2026-11-28, A. LED 전광판): f the board's one flat colour, k the name line's ink, t the other words' ink (every pair
-// 4.5:1 or more: test/style-tokens.test.mjs). giftart.js, the page's colour swatches and the real video (realrules.js realTheme, for
+// 4.5:1 or more: test/style-tokens.test.mjs). giftart.js's LED board (until a card style has come) and the real video (realrules.js realTheme, for
 // realcard.js, realvideo.js and the corner room) draw only these; the old gradient colours (a, b, ink, hi, deep) went 2026-11-28. The keys
 // stay: a board keeps its th.
 export const GIFT_THEMES = Object.freeze({
@@ -84,6 +84,22 @@ export const GIFT_THEMES = Object.freeze({
   night: Object.freeze({ name: '밤하늘', f: '#000000', k: '#ffb020', t: '#f7f5ee' }),
 });
 export const THEME_KEYS = Object.freeze(Object.keys(GIFT_THEMES));
+
+// 카드 스타일 (2026-11-28, the owner: "B가 제일 귀엽고 … A, 나 C 등 다양한 스타일을 선택할수있게"): how a board is drawn (boards/index.js holds
+// the painters, giftart.js paintGift picks one by the board's cs). A board stores its style key as cs (not st: a stored board's st is
+// its state, 'live'); a missing or unknown key reads as STYLE_DEFAULT, so every board made before styles is drawn as 친구들. th stays
+// (the real video's colours, realrules.js realTheme) but no style reads it. A new style: its key and name here (the Worker refuses any
+// other key), its painter in boards/. order: the maker's order.
+export const CARD_STYLES = Object.freeze({
+  friends: Object.freeze({ name: '친구들', note: '쥐·고양이·곰 친구들' }),
+  paper: Object.freeze({ name: '종이 카드', note: '손글씨 카드' }),
+  poster: Object.freeze({ name: '광고 포스터', note: '타임스퀘어 광고' }),
+  ticket: Object.freeze({ name: '티켓', note: '탑승권·입장권' }),
+});
+export const STYLE_KEYS = Object.freeze(Object.keys(CARD_STYLES));
+export const STYLE_DEFAULT = 'friends';
+/** A board's style key: its cs when that is a style there is, else STYLE_DEFAULT (old boards, a key since taken out). */
+export const styleOf = (g) => (STYLE_KEYS.includes(String(g?.cs ?? '')) ? String(g.cs) : STYLE_DEFAULT);
 
 // E1 (유료 관심): the planned price ladder, shown on the owner's page (gift and 내 전광판 alike). No payment exists; a paid tier only asks
 // "열리면 알려 드릴까요?". Prices include VAT. Every line is what the code does now (the free tier) or, under the label '결제가 열리면', a
@@ -245,7 +261,7 @@ export function windowText(a, b) {
 }
 
 // ---- the form ---------------------------------------------------------------------------------------------------------
-// b: { to, from, occ, msg, th, day, at }. -> { ok: true, v } with the cleaned values and the window, or { ok: false, field, code, error }.
+// b: { to, from, occ, msg, th, cs, day, at }. -> { ok: true, v } with the cleaned values and the window, or { ok: false, field, code, error }.
 export function giftFault(b, now = Date.now()) {
   const no = (field, code) => ({ ok: false, field, code, error: GIFT_ERR[code] || GIFT_ERR.down });
   if (!b || typeof b !== 'object') return no('to', 'to');
@@ -255,13 +271,14 @@ export function giftFault(b, now = Date.now()) {
   if (!Object.hasOwn(OCCASIONS, occ)) return no('occ', 'occ');
   k = lineFault(b.msg, GIFT.msgMax); if (k) return no('msg', k);
   const th = THEME_KEYS.includes(String(b.th || '')) ? String(b.th) : OCCASIONS[occ].th;
+  const cs = styleOf(b); // a style there is, or the default: an old page that sends none still makes a board
   const today = kstDay(now), day = String(b.day || today);
   if (!validDay(day) || day < today || day > addDays(today, GIFT.aheadDays)) return no('day', 'day');
   const at = b.at === 'now' ? 'now' : Math.floor(Number(b.at));
   if (at === 'now' ? day !== today : !GIFT.starts.includes(at)) return no('at', 'at');
   const w = windowFor(day, at, now);
   if (at !== 'now' && w.a <= now) return no('at', 'past');
-  return { ok: true, v: { to: cut(b.to, GIFT.toMax), from: me ? '' : cut(b.from, GIFT.fromMax), occ, msg: cut(b.msg, GIFT.msgMax), th, day, a: w.a, b: w.b } };
+  return { ok: true, v: { to: cut(b.to, GIFT.toMax), from: me ? '' : cut(b.from, GIFT.fromMax), occ, msg: cut(b.msg, GIFT.msgMax), th, cs, day, a: w.a, b: w.b } };
 }
 // A 롤링페이퍼 line: { nick (optional, default 친구), txt }. -> { ok, v: { nick, txt } } or { ok: false, field, code, error }.
 export function paperFault(b) {
@@ -418,7 +435,7 @@ export function replyLabel(g) { if (isMe(g)) return `${cut(g?.to, GIFT.toMax) ||
 export function giftView(g, now = Date.now()) {
   const phase = giftPhase(g, now), open = paperOpen(g, now);
   return {
-    id: String(g.id), to: String(g.to || ''), from: String(g.from || ''), occ: String(g.occ || 'bday'), msg: String(g.msg || ''), th: String(g.th || ''),
+    id: String(g.id), to: String(g.to || ''), from: String(g.from || ''), occ: String(g.occ || 'bday'), msg: String(g.msg || ''), th: String(g.th || ''), cs: styleOf(g),
     day: String(g.day || ''), a: Number(g.a) || 0, b: Number(g.b) || 0, scr: String(g.scr || ''), phase, lk: Number(g.lk) ? 1 : 0,
     n: Number(g.n) || 0, v: Number(g.v) || 0, vid: g.vid ? { t: String(g.vid.t || ''), at: Number(g.vid.at) || 0 } : null,
     paper: open ? (Array.isArray(g.paper) ? g.paper : []).map((p) => ({ id: String(p.id), nick: String(p.nick || ''), txt: String(p.txt || '') })) : null,

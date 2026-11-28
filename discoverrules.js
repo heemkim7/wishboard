@@ -7,7 +7,7 @@
 // public threshold, ftue.js PUBLIC_MIN.wishes), the page adds seasonal samples in a section of their own, labelled SAMPLE_LABEL, never
 // counted and never mixed into the list.
 // Browser only (the page imports it as ./discoverrules.js?v=BUILD); giftrules.js is the Worker's too, imported with no query.
-import { GIFT_ID, OCCASIONS, toLine, isMe } from './giftrules.js';
+import { GIFT_ID, OCCASIONS, toLine, isMe, styleOf } from './giftrules.js';
 
 export const DISCOVER = Object.freeze({ min: 5, max: 30, refreshMs: 120000 }); // refreshMs: an open page reads the world again (a board taken off DISCOVER leaves)
 export const TABS = Object.freeze([
@@ -29,7 +29,7 @@ export function discoverItems({ world = null, wishes = null, now = Date.now() } 
     out.push({ kind: 'gift', id: String(g.id), occ, th: str(g.th, 12), chip: O.emoji + ' ' + O.name, big: toLine({ occ, to: str(g.to, 12) }), line: str(g.msg) || O.hint,
       by: !me && str(g.from, 12) ? 'From. ' + str(g.from, 12) : '', heat: Math.max(0, Number(g.n) || 0), at: Number(g.a) || 0,
       view: '/?gb=' + g.id, page: '/g/' + g.id, heart: 'gift', make: me ? '/gift?me=1' : '/gift',
-      art: { id: String(g.id), to: str(g.to, 12), from: me ? '' : str(g.from, 12), occ, msg: str(g.msg), th: str(g.th, 12) } }); // art: what giftart.js paintGift draws
+      art: { id: String(g.id), to: str(g.to, 12), from: me ? '' : str(g.from, 12), occ, msg: str(g.msg), th: str(g.th, 12), cs: styleOf(g) } }); // art: what giftart.js paintGift draws (cs: its card style)
   }
   for (const b of arr(world?.billboards)) {
     if (!b || !SLOT.test(String(b.slot_id || '')) || !/^(guest|user):/.test(String(b.holder_id || '')) || !(ms(b.lit_until || b.expires_at) > now)) continue;

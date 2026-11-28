@@ -46,6 +46,11 @@ export const RULES = [
   [/^icons\/(lot|tent|pocha|shop|tower)\.jpg$/, 'later'],
   [/^icons\/board\.jpg$/, 'later'],
   [/^assets\/times-square\/credits\.json$/, 'later'],
+  // 카드 스타일 (boards/index.js): a gift board's style module (import() by name) and its font sheets come the first time a gift board is
+  // drawn (the gift pages; in the plaza only while a gift board is up on a screen), never at boot. Counted here: the three style modules
+  // and the sheets; the woff2 slices a board then asks for depend on its words (a few tens of KB a family for a short board).
+  [/^assets\/fonts\/$/, 'later', (root) => [...fs.readdirSync(path.join(root, 'boards')).filter((f) => f.endsWith('.js') && f !== 'index.js').map((f) => 'boards/' + f),
+    ...fs.readdirSync(path.join(root, 'assets/fonts')).map((d) => 'assets/fonts/' + d + '/font.css').filter((f) => fs.existsSync(path.join(root, f)))]],
 ];
 
 function importMap(html) {

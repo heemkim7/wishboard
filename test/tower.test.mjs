@@ -86,7 +86,8 @@ describe('a friend\'s reaction counts once per network, never the maker\'s', () 
 describe('the plaza in that minute', () => {
   const m = KST('2026-12-01T20:30:00'), e = towerEntry(G(), m);
   it('an entry carries only what the board shows', () => {
-    assert.deepEqual(Object.keys(e).sort(), ['from', 'id', 'm', 'msg', 'occ', 'th', 'to']);
+    assert.deepEqual(Object.keys(e).sort(), ['cs', 'from', 'id', 'm', 'msg', 'occ', 'th', 'to']);
+    assert.equal(e.cs, 'friends', 'a board without a style: the default'); assert.equal(towerEntry(G({ cs: 'poster' }), m).cs, 'poster'); assert.equal(towerEntry(G({ cs: '<b>' }), m).cs, 'friends');
   });
   it('towerAt: the one minute, never an on-the-hour or 21 o\'clock entry even if one were listed', () => {
     assert.equal(towerAt([e], m - 1), null);

@@ -5,7 +5,7 @@
 // sought and recorded the same way each time; the scene is seeded by the board id.
 // recordCanvas is shared with the plaza's 3D recording (gift.js): MP4 where MediaRecorder makes it, WebM otherwise.
 import { OCCASIONS, pickRecordType, isMe, toLine, filmMark } from './giftrules.js';
-import { paintGift, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611281741';
+import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611281741';
 
 export const FILM_MS = 15000;
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
@@ -54,6 +54,7 @@ export function createFilm(canvas, gift, opts = {}) {
   const g = canvas.getContext('2d'), scene = buildScene(gift?.id || gift?.to || 'gift');
   const board = document.createElement('canvas'); board.width = 1024; board.height = 576;
   paintGift(board, gift);
+  cardReady(gift).then(() => paintGift(board, gift)); // its card style and fonts, once they are here (the frames copy this canvas)
   const O = OCCASIONS[gift?.occ] || OCCASIONS.bday;
   let raf = 0, t0 = 0, playing = false, ended = false;
   const ends = new Set(); if (opts.onEnd) ends.add(opts.onEnd);
