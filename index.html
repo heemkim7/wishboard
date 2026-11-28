@@ -181,7 +181,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .profile .name { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
   .profile .name small { font-size: 12px; font-weight: 700; color: var(--muted); }
   .profile .status { margin-top: 3px; display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--muted); }
-  .profile .status [hidden] { display: none; }
+  .profile .status [hidden], .profile .status[hidden] { display: none; }
   .verified { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 4px; padding: 0 4px; border-radius: var(--r); background: var(--ok); color: var(--bg); font: 800 12px/1 var(--font); font-style: normal; }
   .profile .name .verified { margin-left: 6px; }
   .guestwarn { pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r); background: var(--surface-hud); border: 1px solid var(--line); }
@@ -456,10 +456,11 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .act { pointer-events: auto; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; color: var(--text); background: var(--surface-hud); border: 1px solid var(--line); touch-action: manipulation; }
   .act.big { width: 84px; height: 84px; font-size: 15px; font-weight: 800; line-height: 1.1; text-align: center; color: var(--on-accent); background: var(--accent); border-color: transparent; }
   .act.jump { font-size: 28px; font-weight: 700; color: var(--text); background: var(--surface-hud); }
-  /* Floating stick (ui.js joyZone, interact.js STICK_*): the lower-left area takes the touch and sits under the rest of
+  /* Floating stick (ui.js joyZone, interact.js stickRect): the lower-left corner takes the touch and sits under the rest of
      the HUD; the stick is only a picture, resting faint until a thumb drags, then centred where it went down. */
   #ui > .joyzone { position: absolute; left: 0; bottom: 0; z-index: 0; pointer-events: auto; touch-action: none; }
-  html.touch #ui > .joy { pointer-events: none !important; opacity: .5; transition: opacity .15s; }
+  /* At rest the stick is drawn where the thumb goes (its corner is the only place a drag walks; elsewhere it turns the view). */
+  html.touch #ui > .joy { pointer-events: none !important; opacity: .72; transition: opacity .15s; }
   html.touch #ui > .joy.live { opacity: 1; }
   .joy.live .knob { transition: none; }
   .act.jump.honk { font-size: 15px; font-weight: 800; }
@@ -930,6 +931,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   html.touch .tool-fold { display: inline-flex; }
   html.touch .tools .tool-more { display: none; }
   html.touch .tools.open .tool-more { display: inline-flex; }
+  html.touch .tools.open > .tool-view { display: none; } /* 화면만 보기 is the compact phone HUD's (below) */
   html.touch .joy { width: 104px; height: 104px; left: calc(10px + var(--safe-l)); bottom: calc(36px + var(--safe-b)); }
   .tool-fold { display: none; }
   /* Desktop windows under 820px: the full tool row (10 or 11 buttons of 40px + 10px = 410-450px, 14px from the right)
@@ -985,13 +987,17 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   html.touch .reacts button.stay-balloon .bn { flex: none; min-width: 28px; height: 24px; padding: 0 8px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font: 800 13px/24px var(--font); text-align: center; white-space: nowrap; }
   html.touch .reacts button.stay-balloon:disabled { color: var(--text-2); }
   html.touch .reacts button.stay-balloon:disabled .bn { background: var(--bg); color: var(--text-2); }
-  /* After a throw from the panel, the next throws are one tap: a 52px circle left of 동작, level with it (ui.js pouchGo:
-     for 10 s after the last throw while the pouch is up), with the throws left as a badge. The column keeps its three. */
-  html.touch #ui > .pouchgo { position: absolute; right: calc(72px + var(--safe-r)); bottom: calc(160px + var(--safe-b)); z-index: 6; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; color: var(--accent); background: var(--surface-hud); border: 1px solid var(--line-strong); }
-  html.touch #ui > .pouchgo[hidden] { display: none; }
-  html.touch #ui > .pouchgo svg.ico { width: 24px; height: 24px; }
-  html.touch #ui > .pouchgo .bn { position: absolute; top: -6px; left: -8px; min-width: 24px; height: 20px; padding: 0 6px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font: 800 12px/20px var(--font); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  html.touch #ui:is(.newbie, .lounging, .viewonly, :has(.bake.show)) > .pouchgo { display: none; }
+  /* After a throw from the panel, the next throws are one tap: a 52px circle left of 동작 (ui.js pouchGo: for 10 s after the
+     last throw while the pouch is up), with the throws left as a badge. It lives in the dock beside the 동작 circle (8px
+     left of it, top and bottom on the same lines at every size, since it is placed from the dock and not from the
+     screen's edge) and is drawn like it: the icon over a one-word caption (던지기), the count a small badge on its top
+     edge that stays inside the circle's column. The thumb column keeps its three. */
+  html.touch .dock > .pouchgo { position: absolute; right: calc(100% + 8px); bottom: 0; z-index: 6; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; pointer-events: auto; color: var(--accent); background: var(--surface-hud); border: 1px solid var(--line-strong); }
+  html.touch .dock > .pouchgo[hidden] { display: none; }
+  html.touch .dock > .pouchgo svg.ico { width: 22px; height: 22px; }
+  html.touch .dock > .pouchgo .l { font: 700 12px/1 var(--font); letter-spacing: -.03em; color: var(--text-2); white-space: nowrap; }
+  html.touch .dock > .pouchgo .bn { position: absolute; top: -12px; left: 50%; translate: -50% 0; min-width: 24px; height: 18px; padding: 0 5px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font: 800 12px/18px var(--font); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  html.touch #ui:is(.newbie, .lounging, .viewonly, :has(.bake.show)) .dock > .pouchgo { display: none; }
   html.touch .toasts { bottom: calc(190px + var(--safe-b)); left: calc(72px + var(--safe-l)); right: calc(72px + var(--safe-r)); transform: none; }
   /* A desktop window lifts the toasts over the board's card; on touch the card is in the toasts' own column. */
   html:not(.touch) body.has-sponsor .toasts { bottom: calc(360px + var(--safe-b)); }
@@ -1023,7 +1029,6 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
        are) steps aside. */
     html.touch .acts { bottom: calc(30px + var(--safe-b)); gap: 6px; }
     html.touch .dock { left: auto; right: calc(12px + var(--safe-r)); bottom: calc(146px + var(--safe-b)); width: auto; justify-content: flex-end; }
-    html.touch #ui > .pouchgo { bottom: calc(146px + var(--safe-b)); }
     html.touch .locpill { display: none; }
     html.touch .act, html.touch .act.big { width: 52px; height: 52px; }
     /* The 동작 panel: ten columns (eight under 600px wide), so the pouch, the four actions and the 24 emoji are about
@@ -1059,7 +1064,6 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
     /* The column upright: the action from 28px up, jump, then 동작 from 152px (52px buttons 10px apart). */
     html.touch .acts { flex-direction: column-reverse; bottom: calc(28px + var(--safe-b)); }
     html.touch .dock { right: calc(12px + var(--safe-r)); bottom: calc(152px + var(--safe-b)); left: auto; }
-    html.touch #ui > .pouchgo { bottom: calc(152px + var(--safe-b)); }
     html.touch .reacts { bottom: calc(28px + var(--safe-b)); }
   }
   /* Touch: the 동작 panel is the pouch row, a '동작' row (four named buttons) and a '리액션' grid; the dock's one circle
@@ -1432,10 +1436,14 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
     html.touch .hud-l > .todo-card { display: none; } /* the goal pill carries 오늘 할 일 here (ui.js phonePill) */
     html.touch .hud-l > .ident { grid-row: 1; border-radius: var(--r-sheet); max-width: min(100%, calc(100vw - 206px - var(--safe-l) - var(--safe-r))); }
     html.touch #ui:has(.tool-inbox:not([hidden])) .hud-l > .ident { max-width: min(100%, calc(100vw - 250px - var(--safe-l) - var(--safe-r))); }
-    html.touch .ident .profile { flex: 0 1 auto; gap: 7px; padding: 7px 7px 7px 6px; }
+    /* The name has a fixed slot (2026-11-28: a long name pushed the coin along and the row changed width with every name):
+       a 2-letter and a 16-letter name give the same row, the long one ending in "…". It gives way only to a coin amount too
+       wide for the row. One 44px line: the status line under the name shows only while there is something to say (ui.js
+       statusRow), so the name and the coin sit on one centre line. */
+    html.touch .ident .profile { flex: 0 1 auto; width: clamp(92px, 30vw, 132px); min-width: 64px; min-height: 44px; gap: 7px; padding: 0 7px 0 6px; }
     html.touch .ident .profile .status { margin-top: 1px; gap: 5px; font-size: 12px; }
     html.touch .ident .id-coin { position: relative; display: grid; grid-template-rows: auto auto; align-content: center; justify-items: start; flex: none; padding: 0 10px 0 7px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--accent); font: 800 15px/1 var(--font); cursor: pointer; pointer-events: auto; }
-    html.touch .id-coin img { grid-column: 1; grid-row: 1 / span 2; align-self: center; width: 24px; height: 24px; margin: -3px 2px -3px -4px; clip-path: circle(34%); object-fit: cover; filter: brightness(1.35) saturate(1.3); }
+    html.touch .id-coin img { grid-column: 1; grid-row: 1 / span 2; align-self: center; width: 24px; height: 24px; margin: 0 3px 0 -3px; clip-path: circle(34%); object-fit: cover; filter: brightness(1.35) saturate(1.3); }
     html.touch .id-coin > span { grid-column: 2; grid-row: 1; }
     html.touch .id-coin .pend { grid-row: 2; margin-top: 2px; padding: 0 4px; border-radius: var(--r); background: var(--accent-weak); font-size: 12px; font-weight: 700; line-height: 14px; animation: chipPulse 1.4s ease-in-out infinite; }
     html.touch .id-coin .pend.warn { color: var(--danger); }
@@ -1455,10 +1463,14 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
     html.touch .hud-l > .guestwarn .btn { height: 36px; padding: 0 14px; border-radius: var(--r); font-size: 13px; }
     html.touch .hud-l > .nextgoal:not(.task)::after, html.touch .hud-l > .guestwarn .btn::after { inset: -4px 0; }
     html.touch .hud-r .view-btn { display: flex; }
+    /* 멍때리기 and 화면만 보기 are rows of the ⋯ menu here (ui.js tool-lounge, tool-view). */
+    html.touch .tools.open > .tool-view { display: inline-flex; }
     @media (orientation: landscape) { html.touch .hud-r > .viewrow { position: absolute; top: 54px; right: 62px; } }
     html.touch #ui.viewonly > :is(.hud-l, .news, .prompt, .waypill, .dock, .reacts, .help, .sponsor), html.touch #ui.viewonly > .hud-r > :not(.viewrow), html.touch #ui.viewonly > .hud-r > .viewrow > :not(.view-btn) { visibility: hidden !important; pointer-events: none !important; }
     html.touch body:has(> #ui.viewonly) .toasts > :is(.coach, .sponsor) { display: none !important; }
-    html.touch #ui.viewonly > .hud-r .view-btn { color: var(--on-accent); background: var(--accent); border-color: transparent; }
+    /* While the HUD is hidden the way back is one amber 돌아가기 pill in the top right corner, where the tool row was. */
+    html.touch #ui.viewonly > .hud-r .view-btn { position: fixed; top: calc(10px + var(--safe-t)); right: calc(10px + var(--safe-r)); z-index: 9; flex-direction: row; gap: 6px; width: auto; height: 44px; padding: 0 16px; font-size: 14px; color: var(--on-accent); background: var(--accent); border-color: transparent; }
+    html.touch #ui.viewonly > .hud-r .view-btn .l { font-size: 14px; }
     html.touch .wal-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tap-gap); margin: 0 0 12px; }
     html.touch .wal-quick .btn { justify-content: space-between; gap: 6px; height: auto; min-height: 44px; padding: 8px 10px 8px 12px; font-size: 13px; text-align: left; white-space: normal; }
     html.touch .wal-quick .btn.wide { grid-column: 1 / -1; }
@@ -1492,6 +1504,11 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   html.touch .tools.open > .btn::after { content: attr(aria-label); min-width: 0; font: 700 13px/1.2 var(--font); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html.touch .tools.open > .tool-fold { grid-column: 1 / -1; order: 99; justify-content: center; }
   html.touch .tools.open > .tool-fold::after { content: "닫기"; }
+  /* Open, the last row says 닫기 and nothing else (it showed "⋯ 닫기"). */
+  html.touch .tools.open > .tool-fold > svg { display: none; }
+  /* 멍때리기 (every touch screen) and 화면만 보기 (the compact phone HUD) are menu rows on touch. The tiles under the
+     map stay only as the way out of each mode: 그만 보기 while lounging, 돌아가기 while the HUD is hidden. */
+  html.touch #ui:not(.lounging) .viewrow > .stay-lounge-btn, html.touch #ui:not(.viewonly) .hud-r .view-btn { display: none; }
   /* In the open menu the unread dots sit right after their row's name (they floated at the menu's corner). */
   html.touch .tools.open :is(.wish-dot, .inbox-dot) { position: static; order: 1; flex: none; margin-left: -2px; outline: 0; }
 
@@ -1558,6 +1575,10 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
        on its side, where it comes nearest the stick, a thumb on the stick's edge still reaches the stick). */
     html.touch .toasts > .toast:not(.hit) { order: 1; }
     html.touch .toast { text-align: left; }
+    /* A narrow notice (2026-11-28, the owner: a notice such as "별똥별 60초 · 누르면 … 길안내" lay right across the board
+       being looked at). The stack starts under the left column and each notice is at most 300px wide (two thirds of an
+       upright phone), so the middle and the right of the view stay open; still at most the two above. */
+    html.touch .toasts > .toast { max-width: min(300px, 100%); padding: 8px 12px; line-height: 1.35; }
     html.touch .toasts > :is(.sponsor, .a2hs) { width: min(420px, 100%); }
     html.touch body.has-proof .toasts { top: calc(var(--app-top, 0px) + 10px + var(--safe-t)); }
     /* The bake panel is along the bottom on a phone: a notice keeps its place under the left column (elsewhere it goes
@@ -1831,6 +1852,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
     html:not(.touch) .tools.open { position: absolute; top: 0; right: 0; z-index: 9; display: grid; grid-template-columns: 1fr; gap: 2px; width: 220px; height: auto; padding: 6px; border-radius: var(--r-sheet); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-sheet); }
     html:not(.touch) .tools.open > .btn { display: inline-flex; width: 100%; height: 40px; justify-content: flex-start; border-radius: var(--r); }
     html:not(.touch) .tools.open > .tool-fold::after { content: "닫기"; }
+    html:not(.touch) .tools.open > .tool-fold > svg { display: none; }
     html:not(.touch) .tools.open :is(.wish-dot, .inbox-dot) { position: static; order: 1; flex: none; margin-left: -2px; outline: 0; }
   }
   @media (min-width: 1280px) { html:not(.touch) .tools:not(.open) > .t-1280 { display: inline-flex; } }

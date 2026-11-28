@@ -320,7 +320,7 @@ function pouchRig({ coarse = true } = {}) {
   const tips = [];
   const src = ui.slice(ui.indexOf('  const POUCH_GO_MS'), ui.indexOf('  let loungeN = 0;'));
   const state = { balloonHp: 1000, driving: false };
-  const make = new Function('coarse', 'h', 'icon', 'root', 'hooks', 'holdTip', 'Date', 'S',
+  const make = new Function('coarse', 'h', 'icon', 'dock', 'hooks', 'holdTip', 'Date', 'S',
     'let balloonHp, driving;\n' + src + '\nreturn { pouchGo, pouchThrown, paintPouchGo, set(o) { if ("balloonHp" in o) balloonHp = o.balloonHp; if ("driving" in o) driving = o.driving; } };');
   const api = make(coarse, (tag, props, ...kids) => { const n = el(tag, props || {}); n.kids = kids; return n; }, () => ({ icon: 'packet' }), root,
     { throwPouch: () => { thrown.push(now); return true; } }, (n, f) => tips.push(f()), { now: () => now });
@@ -333,11 +333,12 @@ describe('3. the pouch: after the first throw, one tap per throw with the balloo
     assert.match(ui, /toggleReacts\(false\);\n\s+if \(!balloonTold && balloonHp > 0\) \{ balloonTold = true; note\('복주머니를 맞혀 보세요'\); \}\n\s+pouchThrown\(\);/);
     const r = pouchRig();
     assert.equal(r.pouchGo.hidden, true, 'not there before a throw');
-    assert.ok(r.root.kids.includes(r.pouchGo), 'in #ui');
+    assert.ok(r.root.kids.includes(r.pouchGo), 'in the dock, beside 동작');
     r.pouchThrown(); // the first throw, from the panel
     assert.equal(r.pouchGo.hidden, false);
     assert.equal(r.pouchGo.getAttribute('aria-label'), '복주머니 던지기 · 100번 남음');
-    assert.equal(r.pouchGo.kids[1].props.text, '100'); // the badge
+    assert.equal(r.pouchGo.kids[1].props.text, '던지기'); // a caption under the icon, like 동작's
+    assert.equal(r.pouchGo.kids[2].props.text, '100'); // the badge
     assert.equal(r.tips.length, 1); // a long press says what it is
   });
   it('each tap on it is one throw, and it stays while the player keeps throwing', () => {
@@ -373,39 +374,35 @@ describe('3. the pouch: after the first throw, one tap per throw with the balloo
     assert.match(ui, /dock\.hidden = driving;\n\s+paintPouchGo\(\);/);
   });
   it('it is a 52px circle left of 동작, level with it, at every size: nothing in the thumb column moves or is covered', () => {
-    const LAND = '(orientation: landscape) and (max-height: 520px)';
-    const base = rule(css, 'html.touch #ui > .pouchgo');
+    // 2026-11-28 (the owner: "복주머니 던지기 버튼이 정렬이 안 맞게 뜬다"): it was placed from the screen's edge with its own
+    // bottom per screen size and came out a few px off the 동작 circle. It is in the dock now, placed from the dock: the
+    // same bottom line and height as 동작 (the dock's one circle on touch), 8px to its left, at every size.
+    const base = rule(css, 'html.touch .dock > .pouchgo');
     assert.equal(px(base, 'width'), 52);
     assert.equal(px(base, 'height'), 52);
-    assert.equal(px(base, 'right'), 12 + 52 + 8);
+    assert.match(base, /position: absolute; right: calc\(100% \+ 8px\); bottom: 0;/);
+    assert.match(base, /flex-direction: column;/); // icon over caption, as 동작
     assert.match(base, /pointer-events: auto;/);
-    assert.match(css, /html\.touch #ui > \.pouchgo\[hidden\] \{ display: none; \}/);
-    assert.match(css, /html\.touch #ui:is\(\.newbie, \.lounging, \.viewonly, :has\(\.bake\.show\)\) > \.pouchgo \{ display: none; \}/);
-    const blocks = {
-      tablet: css,
-      up: media('(orientation: portrait)', 'html.touch .acts'),
-      land: media(LAND, '.taxihud'),
-    };
-    const at = (scope, sel) => rule(scope, sel);
-    for (const [name, scope] of Object.entries(blocks)) {
-      const pg = scope === css ? base : at(scope, 'html.touch #ui > .pouchgo');
-      assert.equal(px(pg, 'bottom'), px(at(scope, 'html.touch .dock'), 'bottom'), name + ': level with 동작');
-    }
-    // the six phone sizes the layout rules are checked at: the circle is on screen, clear of the column (right 12 … 64px),
-    // of the tag under it (at most about 100px tall from the bottom of the action button) and, on a phone on its side
-    // under 641px wide, of the waypoint pill above the tag (92px up, 38px tall)
+    assert.equal(px(rule(css, 'html.touch .emote.more'), 'width'), 52);
+    assert.equal(px(rule(css, 'html.touch .emote.more'), 'height'), 52);
+    assert.match(css, /html\.touch \.dock > \.pouchgo\[hidden\] \{ display: none; \}/);
+    assert.match(css, /html\.touch #ui:is\(\.newbie, \.lounging, \.viewonly, :has\(\.bake\.show\)\) \.dock > \.pouchgo \{ display: none; \}/);
+    // no size has its own bottom for it any more
+    assert.equal(/#ui > \.pouchgo/.test(css), false);
+    // the badge sits on its top edge, centred, inside the circle's column (it stuck out 8px to the left)
+    const bn = rule(css, 'html.touch .dock > .pouchgo .bn');
+    assert.match(bn, /left: 50%; translate: -50% 0;/);
+    // the six phone sizes: the dock's bottom is the 동작 circle's, so the throw button's box is that circle moved 60px left
+    const LAND = '(orientation: landscape) and (max-height: 520px)';
     for (const [w, hgt] of [[375, 812], [360, 780], [320, 568], [812, 375], [740, 360], [568, 320]]) {
       const land = w > hgt;
-      const scope = land ? blocks.land : blocks.up;
-      const bottom = px(at(scope, 'html.touch #ui > .pouchgo'), 'bottom');
-      const box = { l: w - 124, r: w - 72, b: hgt - bottom, t: hgt - bottom - 52 };
+      const scope = land ? media(LAND, '.taxihud') : media('(orientation: portrait)', 'html.touch .acts');
+      const bottom = px(rule(scope, 'html.touch .dock'), 'bottom');
+      const box = { l: w - 12 - 52 - 8 - 52, r: w - 12 - 52 - 8, b: hgt - bottom, t: hgt - bottom - 52 };
       assert.ok(box.l >= 0 && box.t >= 0, `${w}x${hgt}: on screen`);
-      assert.ok(box.r <= w - 64, `${w}x${hgt}: left of the column`);
       const tag = px(rule(land ? media(LAND, '.prompt') : media('(orientation: portrait) and (max-width: 599px)', '.prompt'), 'html.touch .prompt'), 'bottom');
       assert.ok(tag + 100 <= bottom, `${w}x${hgt}: above the tag`);
       if (land && w <= 640) assert.ok(92 + 38 + 8 <= bottom, `${w}x${hgt}: above the waypoint pill`);
-      // on its side the map column ends 118px down (8 + 48 + 6 + 56) and is 8 … 64px from the right: the circle is left of it anyway
-      if (land) assert.ok(box.r <= w - 64 - 8);
     }
   });
 });

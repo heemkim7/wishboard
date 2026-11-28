@@ -26,7 +26,7 @@ import { subscribePush, resendPush } from './push.js?v=202611281741';
 import { bindSfx, bindMusic, play, setSound, haptic, musicVisible } from './audio.js?v=202611281741';
 import { createBgm } from './bgm.js?v=202611281741';
 import { radioAt, spanBucket } from './dance.js?v=202611281741';
-import { stickVec, isTouchUI, STICK_W, STICK_H, STICK_THROW, STICK_ENGAGE, bakeFlip, bakeBest, BAKE_FLIPS, BAKE_ROUND_MS, COMPACT_HUD_Q } from './interact.js?v=202611281741';
+import { stickVec, isTouchUI, stickRect, STICK_THROW, STICK_ENGAGE, bakeFlip, bakeBest, BAKE_FLIPS, BAKE_ROUND_MS, COMPACT_HUD_Q } from './interact.js?v=202611281741';
 import { AD, AD_TEMPLATES, adSums, adBars } from './adreport.js';
 import { adScreenName, linkHost } from './adsale.js';
 import { qrEncode, paintQr } from './qr.js?v=202611281741';
@@ -301,9 +301,13 @@ export function createUI(root, hooks) {
   const statusDot = h('i', { class: 'live-dot warn' });
   const statusEl = h('span', { text: '연결 중' });
   const peopleEl = h('span', { class: 'tnum', text: '', title: '이 채널에 있는 사람' });
+  // The line under the name says something only when there is something to say: the connection while it is not live (연결
+  // 중, 혼자 걷는 중 …, with its dot), or how many are here. A live connection is the normal state and has no dot of its own
+  // (2026-11-28: a lone green dot under the name read as a stray mark), so the name stands alone in the middle of the row.
+  const statusRow = h('div', { class: 'status' }, statusDot, statusEl, peopleEl);
   const profile = h('button', { class: 'profile', type: 'button', 'aria-label': '내 캐릭터', title: '내 캐릭터', onclick: () => openProfile() }, // named as the sheet it opens
     avatarEl,
-    h('div', { class: 'who' }, h('div', { class: 'name' }, nameEl), h('div', { class: 'status' }, statusDot, statusEl, peopleEl)),
+    h('div', { class: 'who' }, h('div', { class: 'name' }, nameEl), statusRow),
   );
   const channelEl = h('span', { class: 'tnum', text: '1채널' });
   const channelCard = h('button', { class: 'channel-card', type: 'button', title: '채널 바꾸기', hidden: true, onclick: () => openChannels() }, channelEl);
@@ -432,7 +436,7 @@ export function createUI(root, hooks) {
     viewBtn.replaceChildren(icon(on ? 'eyeOff' : 'eye'), viewLabel);
     try { sessionStorage.setItem('kts_viewonly', on ? '1' : '0'); } catch { /* private mode */ }
     if (on) { foldTools(false); toggleReacts(false); }
-    if (on && byTap && !viewTold) { viewTold = true; note('화면만 보기 · 다시 누르면 돌아와요'); }
+    if (on && byTap && !viewTold) { viewTold = true; note('화면만 보기 · 오른쪽 위 돌아가기로 돌아와요'); }
   }
   // The row under the map on touch (index.html .viewrow): 멍때리기 (put in below, where the button is made) and the eye.
   const viewRow = h('div', { class: 'viewrow' }, viewBtn);
@@ -725,12 +729,17 @@ export function createUI(root, hooks) {
     if (driving) jumpBtn.textContent = '빵!';
     else jumpBtn.replaceChildren(icon('arrowUp'));
   }
-  // Floating stick: a touch in the lower-left area (interact.js stickZone, STICK_W x STICK_H) that moves STICK_ENGAGE px
-  // becomes the stick, centred where it went down, with STICK_THROW px of throw. The area sits under every other HUD
-  // piece (first child of #ui), so their buttons keep their taps; a touch that does not move is handed to the world as
-  // a tap (hooks.tapDown / tapUp), so a board or a plot under the area still opens. A mouse never uses it (touch laptops).
-  const joyZone = h('div', { class: 'joyzone', 'aria-hidden': 'true', style: { width: `${STICK_W * 100}%`, height: `${STICK_H * 100}%` } });
+  // Floating stick: a touch in the small bottom-left corner round the drawn stick (interact.js stickRect / stickZone) that
+  // moves STICK_ENGAGE px becomes the stick, centred where it went down, with STICK_THROW px of throw. Everywhere else a
+  // one-finger drag turns the view (the canvas's own orbit), and a second finger does too while the thumb holds the stick.
+  // The area sits under every other HUD piece (first child of #ui), so their buttons keep their taps; a touch that does not
+  // move is handed to the world as a tap (hooks.tapDown / tapUp), so a board, a plot or the ground under the area still
+  // answers. A mouse never uses it (touch laptops). Its size follows the window (sizeZone).
+  const joyZone = h('div', { class: 'joyzone', 'aria-hidden': 'true' });
+  const sizeZone = () => { const r = stickRect(innerWidth, innerHeight); joyZone.style.width = `${r.w}px`; joyZone.style.height = `${r.h}px`; };
   if (coarse) {
+    sizeZone();
+    addEventListener('resize', sizeZone);
     root.prepend(joyZone);
     root.append(joy, h('div', { class: 'acts' }, boostBtn, actBtn, jumpBtn));
     let jp = null, origin = null, engaged = false;
@@ -789,10 +798,10 @@ export function createUI(root, hooks) {
     window.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse' && jp == null) joyZone.style.pointerEvents = 'none'; }, { passive: true });
     window.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'mouse') joyZone.style.pointerEvents = ''; }, { passive: true, capture: true });
   }
-  // One-time coach line for touch: how to look around, until the first drag on the city (kts_coach). It is the bottom of the
-  // floating stack (the toasts' column, index.html "The floating stack"); its two halves are spans so a narrow column can
-  // set them as two lines without the dot.
-  const coachEl = h('div', { class: 'coach', role: 'status', hidden: true }, h('span', { text: '끌어서 둘러보기' }), h('span', { class: 'sep', text: ' · ' }), h('span', { text: '두 손가락으로 확대' }));
+  // One-time coach line for touch: how to look around and that a tap on the street walks there (timesSquare3d.js tapWalk),
+  // until the first drag on the city (kts_coach). It is the bottom of the floating stack (the toasts' column, index.html
+  // "The floating stack"); its two halves are spans so a narrow column can set them as two lines without the dot.
+  const coachEl = h('div', { class: 'coach', role: 'status', hidden: true }, h('span', { text: '끌어서 둘러보기' }), h('span', { class: 'sep', text: ' · ' }), h('span', { text: '길을 누르면 걸어가요' }));
   if (coarse) toasts.prepend(coachEl);
   let coachTimer = 0;
   function coachDone() {
@@ -973,9 +982,15 @@ export function createUI(root, hooks) {
     avatarEl.style.setProperty('--me', hooks.color());
     avatarEl.textContent = (SPECIES.find((s) => s.id === hooks.species()) || SPECIES[0]).glyph;
   }
+  // On a phone the amber 계정 연결 pill waits GUEST_WARN_MS after entering (guestWarnDue): the first seconds are the city and
+  // one goal, not a sign-up button (2026-11-28 first-entry audit). Nothing is at stake that early, and the pill is there
+  // for the rest of the visit; the settings sheet's 계정 연결 is there from the start. Tablets and desktops show it at once.
+  const GUEST_WARN_MS = 90000;
+  let guestWarnDue = false;
   function renderAccount() {
-    guestWarn.hidden = !(accountView.ready && accountView.guest && !accountView.linked);
-    if (bootLogin) bootLogin.hidden = guestWarn.hidden; // the boot card's "이미 계정이 있어요 · 로그인" is for a guest only
+    const guestNeed = !!(accountView.ready && accountView.guest && !accountView.linked);
+    guestWarn.hidden = !guestNeed || (compactNow() && !guestWarnDue);
+    if (bootLogin) bootLogin.hidden = !guestNeed; // the boot card's "이미 계정이 있어요 · 로그인" is for a guest only
     renderProfile();
   }
   function renderStatus() {
@@ -985,6 +1000,8 @@ export function createUI(root, hooks) {
     peopleEl.hidden = !ok || !peopleEl.textContent;
     if (channelEl) channelEl.textContent = peopleCh + '채널';
     statusDot.className = 'live-dot' + (statusKind === 'off' ? ' off' : statusKind === 'ok' ? '' : ' warn');
+    statusDot.hidden = ok;
+    statusRow.hidden = ok && peopleEl.hidden;
   }
   // note(text, kind, onClick): how long it stays comes from its length (overlay.js toastMs; a tappable one at least 8 s),
   // a tappable one carries a chevron, and while a sheet or the proof bar is up the stack sits at the top (index.html).
@@ -2268,6 +2285,9 @@ export function createUI(root, hooks) {
     const id = firstOpenStarter();
     if (!id) return;
     starterToastShown = true;
+    // A phone's goal pill already says it, one tap away (목표 · 무료 거리 칸에 이름을 올리세요, phonePill): a notice saying it
+    // again over the view was the second of three things up in the first seconds (2026-11-28 first-entry audit).
+    if (compactNow() && nextGoal().free) return;
     note('거리 무료 칸이 비어 있어요', 'ok', () => openClaimStep(1, claimWizard(id), 'toast'));
   }
   const plotById = (id) => world.plots.find(p => Number(p.plot_id) === Number(id)) || null;
@@ -4644,6 +4664,7 @@ export function createUI(root, hooks) {
       maybeStarterToast();
       helpFade();
       coachStart();
+      setTimeout(() => { guestWarnDue = true; renderAccount(); }, GUEST_WARN_MS);
       lockUntilBuilt();
     };
     go.addEventListener('click', enter);
@@ -6194,12 +6215,18 @@ export function createUI(root, hooks) {
   const loungeBtn = h('button', { class: 'stay-lounge-btn', type: 'button', title: `전광판 관람. 8초마다 다른 전광판, ${Math.round(PAY.lounge.gapMs / 1000)}초마다 응원 포인트 +${PAY.lounge.base}(하루 ${PAY.lounge.perDay}번까지). 움직이면 끝`, onclick: () => hooks.toggleLounge?.() },
     h('span', { class: 'e' }, icon('coffee')), h('span', { class: 'l', text: '멍때리기' }));
   const focusBtn = h('button', { class: 'stay-focus', type: 'button', hidden: true, onclick: () => hooks.endFocus?.() }, '시점 해제');
-  // Touch: 멍때리기 is a named tile beside the eye under the map (a way of looking, one tap away), and the pouch is the
-  // first row of the 동작 panel with its count, so the right thumb column is the action, jump and 동작 only. A desktop
-  // window keeps 멍때리기 in the dock and the pouch as a pill under the map.
+  // Touch: 멍때리기 and 화면만 보기 are rows of the ⋯ menu (tool-lounge, tool-view: 2026-11-28, the owner found the two
+  // tiles under the map out of place on a phone), the last rows before 닫기 (not in TOOL_ORDER: a desktop never has them).
+  // Their tiles stay in the row under the map only as the way out: 그만 보기 while lounging, 돌아가기 while the HUD is
+  // hidden (index.html). The pouch is the first row of the 동작 panel with its count, so the right thumb column is the
+  // action, jump and 동작 only. A desktop window keeps 멍때리기 in the dock and the pouch as a pill under the map.
   if (coarse) {
     viewRow.prepend(loungeBtn);
     reactPanel.prepend(balloonEl);
+    toolsEl?.querySelector('.tool-fold')?.before(
+      h('button', { class: 'btn icon tool-more tool-lounge', type: 'button', 'aria-label': '멍때리기', title: loungeBtn.title, onclick: () => { foldTools(false); hooks.toggleLounge?.(); } }, icon('coffee')),
+      h('button', { class: 'btn icon tool-more tool-view', type: 'button', 'aria-label': '화면만 보기', title: '화면만 보기 · 오른쪽 위 돌아가기로 돌아와요', onclick: () => { foldTools(false); setViewOnly(true, true); } }, icon('eye')),
+    );
   } else {
     dock.prepend(loungeBtn);
     // The dock is two kinds of button: things to do without a number key (멍때리기, 같이 춤추기) on the left, then the four
@@ -6242,11 +6269,13 @@ export function createUI(root, hooks) {
   });
   // Touch, after a throw from the panel: one round button left of 동작 (index.html .pouchgo), so each further throw is one
   // tap with the balloon in view; the 100 throws used to be 200 taps with the panel opening each time. It shows the
-  // throws left and goes POUCH_GO_MS after the last throw, when the pouch is down, or while driving.
+  // throws left and goes POUCH_GO_MS after the last throw, when the pouch is down, or while driving. It lives in the dock,
+  // beside the 동작 circle, and is drawn like it (icon over a one-word caption), so the two are one row whatever the screen
+  // (2026-11-28: placed on its own from the screen's edge it sat a few px off 동작 and read as a stray button).
   const POUCH_GO_MS = 10000;
   let pouchAt = 0;
   const pouchGo = coarse ? h('button', { class: 'pouchgo', type: 'button', hidden: true, title: '복주머니 던지기. 맞출 때마다 줄어요', onclick: () => { hooks.throwPouch?.(); pouchThrown(); } }) : null;
-  if (pouchGo) { root.append(pouchGo); holdTip(pouchGo, () => pouchGo.title); }
+  if (pouchGo) { dock.append(pouchGo); holdTip(pouchGo, () => pouchGo.title); }
   function pouchThrown() { pouchAt = Date.now(); paintPouchGo(); }
   function paintPouchGo() {
     if (!pouchGo) return;
@@ -6254,7 +6283,7 @@ export function createUI(root, hooks) {
     pouchGo.hidden = !on;
     if (!on) return;
     const left = Math.ceil(balloonHp / 10), text = left > 999 ? '999+' : String(left);
-    if (pouchGo.dataset.n !== text) { pouchGo.dataset.n = text; pouchGo.replaceChildren(icon('pouch'), h('span', { class: 'bn', text })); }
+    if (pouchGo.dataset.n !== text) { pouchGo.dataset.n = text; pouchGo.replaceChildren(icon('pouch'), h('span', { class: 'l', text: '던지기' }), h('span', { class: 'bn', text })); }
     const name = `복주머니 던지기 · ${left}번 남음`;
     if (pouchGo.getAttribute('aria-label') !== name) pouchGo.setAttribute('aria-label', name);
   }

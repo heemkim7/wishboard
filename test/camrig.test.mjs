@@ -288,7 +288,8 @@ describe('the touch stick: the view comes round behind the direction of travel',
     const w = read('timesSquare3d.js');
     const walk = w.slice(w.indexOf('function stepWalk(dt, input, auto) {'), w.indexOf('function stepDrive('));
     assert.match(walk, /stickFrame\(stick, input\.joy && !auto \? Math\.atan2\(input\.r, input\.f\) : null\);\n\s+if \(stick\.lag\) fwd\.applyAxisAngle\(UP, -stick\.lag\);/);
-    assert.match(walk, /travel\.on = moving && \(input\.joy \|\| !!auto\);\n\s+if \(travel\.on\) travel\.yaw = Math\.atan2\(wish\.x, wish\.z\);/);
+    // the stick and the guide's 자동으로 가기 bring the view round; a tap walk (tapWalk) leaves it where it is
+    assert.match(walk, /travel\.on = moving && \(input\.joy \|\| \(!!auto && !auto\.tap\)\);[^\n]*\n\s+if \(travel\.on\) travel\.yaw = Math\.atan2\(wish\.x, wish\.z\);/);
     const cam = w.slice(w.indexOf('// Camera: OrbitControls drives a wanted orbit'), w.indexOf('controls.target.copy(follow);\n    controls.update();'));
     assert.match(cam, /const scripted = !!\(cine && !cine\.back\);/);
     assert.match(cam, /turn = chaseYawRate\(\{ err, idleMs: now - orbitEnd, dragging: orbiting, scripted, backMs: autoWalk \? Infinity : backT \}\);/);

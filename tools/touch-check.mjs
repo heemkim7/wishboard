@@ -2,8 +2,10 @@
 // phone user agent), enters as a guest and taps with CDP Input.dispatchTouchEvent (touchStart / touchEnd), so the browser
 // makes the pointer, compatibility mouse and click events a phone makes. It checks that a sheet opened by a tap stays open
 // (2026-11-28: the round 걸기 button opened the board sheet on pointerdown and the click after touchend closed it at once;
-// overlay.js createTapGuard).
-//   node tools/touch-check.mjs [http://127.0.0.1:8791/]      exit 0 = every check held, 1 = one failed
+// overlay.js createTapGuard). Then moving and looking (2026-11-28): a drag in the upper left turns the view (it used to
+// walk), a drag in the stick's corner walks, a second finger turns the view while the thumb walks, a tap on the street
+// walks there (and leaves the view where it is), and a tap on a board still opens the board, not a walk.
+//   node tools/touch-check.mjs [http://127.0.0.1:8791/] [375x812]      exit 0 = every check held, 1 = one failed
 // Point it at a local `wrangler dev` (it opens sheets only, never presses 걸기 / 무료로 걸기; entering makes one guest).
 // Set CHROME to the browser's path if it is not found.
 import { spawn } from 'node:child_process';
@@ -12,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8791/';
-const W = 375, H = 812;
+const [W, H] = (process.argv[3] || '375x812').split('x').map(Number);
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
 function findBrowser() {
@@ -36,7 +38,7 @@ async function main() {
   if (!exe) throw new Error('No Chrome or Edge found. Set CHROME to the browser path.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kts-touch-'));
   const child = spawn(exe, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    '--hide-scrollbars', '--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let failed = 0;
   try {
     const wsUrl = await new Promise((ok, no) => {
@@ -49,10 +51,14 @@ async function main() {
     const send = (m, p) => c.send(m, p, s);
     const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); return r.result?.value; };
     const until = async (expr, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(expr).catch(() => false)) return true; await wait(250); } return false; };
+    // The lift is sent 60 ms after the press without waiting for the page to answer the press: headless Chrome draws the
+    // city in software (a frame can take a second), and a CDP call returns only once the page has taken it, so waiting
+    // made every tap a one-second press (too long to count as a tap that walks or picks).
     const tap = async (x, y) => {
-      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, radiusX: 4, radiusY: 4, force: 1, id: 1 }] });
-      await wait(50);
-      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      const down = send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, radiusX: 4, radiusY: 4, force: 1, id: 1 }] });
+      await wait(60);
+      const up = send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await Promise.all([down, up]);
     };
     const tapSel = async (sel) => {
       const r = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e || e.closest('[hidden]')) return null; const b = e.getBoundingClientRect(); return b.width ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null; })()`);
@@ -63,7 +69,7 @@ async function main() {
     const sheets = () => ev(`[...document.querySelectorAll('.modal h2')].map((e) => e.textContent.trim())`);
     const closeAll = () => ev(`(() => { for (let i = 0; i < 6; i++) { const x = [...document.querySelectorAll('.modal .x')].pop(); if (!x) break; x.click(); } })()`);
     await send('Page.enable');
-    await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 3, mobile: true, screenOrientation: { type: 'portraitPrimary', angle: 0 } });
+    await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 3, mobile: true, screenOrientation: W > H ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await send('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'Linux armv8l' });
     await send('Page.navigate', { url: BASE });
@@ -91,6 +97,72 @@ async function main() {
     await check('round touch button 걸기 (opens on pointerdown)', '#ui .act.big');
     await check('HUD 전광판 걸기 (opens on click)', '#ui .tool-board');
     await check('오늘의 소원', '#ui .tool-wish');
+
+    // ---- moving and looking ------------------------------------------------------------------------------------------
+    await closeAll(); await wait(800);
+    const state = () => ev(`(() => { const w = G.world, c = w.camera, d = c.getWorldDirection(new c.position.constructor()); return { yaw: Math.atan2(d.x, d.z), x: c.position.x, z: c.position.z, auto: w.autoWalking(), live: !!document.querySelector('#ui > .joy.live') }; })()`);
+    const turn = (a, b) => Math.abs(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)));
+    const moved = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
+    const fingers = (type, pts) => send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 })) });
+    const say = (ok, name, why) => { if (!ok) failed += 1; console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}: ${why}`); };
+    const zoneH = await ev(`document.querySelector('#ui > .joyzone')?.getBoundingClientRect().height || 0`);
+    {
+      // a one-finger drag in the upper left (above the stick's corner): the view turns, nobody walks
+      const a = await state(), y = Math.max(H - zoneH - 40, H * 0.3), x0 = Math.min(60, W * 0.15);
+      await fingers('touchStart', [[x0, y, 1]]);
+      for (let i = 1; i <= 12; i++) { await fingers('touchMove', [[x0 + i * 14, y, 1]]); await wait(25); }
+      const mid = await state();
+      await fingers('touchEnd', []); await wait(400);
+      const b = await state();
+      say(turn(a, b) > 0.15 && !mid.live && !b.auto, 'drag in the upper left turns the view', `turned ${turn(a, b).toFixed(2)} rad, stick ${mid.live ? 'took it' : 'idle'}`);
+    }
+    {
+      // a drag in the stick's corner walks (the stick shows where the thumb is)
+      const a = await state(), x = 60, y = H - 90;
+      await fingers('touchStart', [[x, y, 1]]);
+      for (let i = 1; i <= 6; i++) { await fingers('touchMove', [[x, y - i * 12, 1]]); await wait(30); }
+      for (let i = 0; i < 20; i++) { await fingers('touchMove', [[x + (i % 2), y - 72, 1]]); await wait(60); }
+      const mid = await state();
+      await fingers('touchEnd', []); await wait(300);
+      say(mid.live && moved(a, mid) > 1, 'drag in the stick\'s corner walks', `moved ${moved(a, mid).toFixed(1)} m, stick ${mid.live ? 'live' : 'idle'}`);
+    }
+    {
+      // the thumb on the stick and a second finger dragging on the right: walk and turn together
+      const a = await state(), x = 60, y = H - 90, x2 = W * 0.72, y2 = H * 0.45;
+      await fingers('touchStart', [[x, y, 1]]);
+      for (let i = 1; i <= 6; i++) { await fingers('touchMove', [[x, y - i * 12, 1]]); await wait(30); }
+      await fingers('touchStart', [[x, y - 72, 1], [x2, y2, 2]]);
+      for (let i = 1; i <= 14; i++) { await fingers('touchMove', [[x + (i % 2), y - 72, 1], [x2 - i * 10, y2, 2]]); await wait(40); }
+      const mid = await state();
+      await fingers('touchEnd', []); await wait(300);
+      say(mid.live && turn(a, mid) > 0.15 && moved(a, mid) > 0.5, 'stick + a second finger: walks and turns', `turned ${turn(a, mid).toFixed(2)} rad, moved ${moved(a, mid).toFixed(1)} m`);
+    }
+    await wait(2500); // the orbit's damping settles
+    {
+      // a tap on the street ahead walks there and leaves the view where it is
+      const a = await state();
+      await tap(W * 0.45, H * 0.56);
+      await wait(250);
+      const go = await state();
+      await wait(2500);
+      const b = await state();
+      say(go.auto && moved(a, b) > 0.5 && turn(a, b) < 0.35, 'tap on the street walks there', `walking ${go.auto}, moved ${moved(a, b).toFixed(1)} m, view turned ${turn(a, b).toFixed(2)} rad`);
+      await fingers('touchStart', [[60, H - 90, 1]]); await fingers('touchMove', [[60, H - 120, 1]]); await wait(100); await fingers('touchEnd', []); // the stick ends a walk
+      await wait(300);
+      say(!(await state()).auto, 'the stick ends a tap walk', 'stopped');
+    }
+    {
+      // a tap on a board: find one under the screen (the mouse hover says pointer over a pick), tap it, a sheet or the far card opens, no walk
+      const spot = await ev(`(async () => { const cv = G.world.canvas; for (let y = ${Math.round(H * 0.12)}; y < ${Math.round(H * 0.6)}; y += 24) for (let x = 20; x < ${W - 20}; x += 24) { if (document.elementFromPoint(x, y) !== cv) continue; cv.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true })); await new Promise((r) => setTimeout(r, 95)); if (cv.style.cursor === 'pointer') { cv.style.cursor = 'grab'; return { x, y }; } } return null; })()`);
+      if (!spot) console.log('skip  tap on a board: no board under the view');
+      else {
+        await tap(spot.x, spot.y);
+        await wait(1200);
+        const open = await sheets(), far = await ev(`!!document.querySelector('.toasts > .farcard')`), b = await state();
+        say((open.length > 0 || far) && !b.auto, 'tap on a board opens it, not a walk', `at ${spot.x},${spot.y}: ${open.length ? open.join(' / ') : far ? 'far card' : 'nothing opened'}`);
+        await closeAll();
+      }
+    }
     c.close();
   } finally {
     try { child.kill(); } catch { /* gone */ }
