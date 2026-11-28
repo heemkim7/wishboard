@@ -996,7 +996,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   html.touch .dock > .pouchgo[hidden] { display: none; }
   html.touch .dock > .pouchgo svg.ico { width: 22px; height: 22px; }
   html.touch .dock > .pouchgo .l { font: 700 12px/1 var(--font); letter-spacing: -.03em; color: var(--text-2); white-space: nowrap; }
-  html.touch .dock > .pouchgo .bn { position: absolute; top: -8px; left: 50%; translate: -50% 0; min-width: 24px; height: 18px; padding: 0 5px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font: 800 12px/18px var(--font); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  html.touch .dock > .pouchgo .bn { position: absolute; top: -12px; left: 50%; translate: -50% 0; min-width: 24px; height: 18px; padding: 0 5px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font: 800 12px/18px var(--font); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
   html.touch #ui:is(.newbie, .lounging, .viewonly, :has(.bake.show)) .dock > .pouchgo { display: none; }
   html.touch .toasts { bottom: calc(190px + var(--safe-b)); left: calc(72px + var(--safe-l)); right: calc(72px + var(--safe-r)); transform: none; }
   /* A desktop window lifts the toasts over the board's card; on touch the card is in the toasts' own column. */
@@ -1440,7 +1440,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
        a 2-letter and a 16-letter name give the same row, the long one ending in "…". It gives way only to a coin amount too
        wide for the row. One 44px line: the status line under the name shows only while there is something to say (ui.js
        statusRow), so the name and the coin sit on one centre line. */
-    html.touch .ident .profile { flex: 0 1 clamp(92px, 30vw, 132px); min-width: 64px; min-height: 44px; gap: 7px; padding: 0 7px 0 6px; }
+    html.touch .ident .profile { flex: 0 1 auto; width: clamp(92px, 30vw, 132px); min-width: 64px; min-height: 44px; gap: 7px; padding: 0 7px 0 6px; }
     html.touch .ident .profile .status { margin-top: 1px; gap: 5px; font-size: 12px; }
     html.touch .ident .id-coin { position: relative; display: grid; grid-template-rows: auto auto; align-content: center; justify-items: start; flex: none; padding: 0 10px 0 7px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--accent); font: 800 15px/1 var(--font); cursor: pointer; pointer-events: auto; }
     html.touch .id-coin img { grid-column: 1; grid-row: 1 / span 2; align-self: center; width: 24px; height: 24px; margin: 0 3px 0 -3px; clip-path: circle(34%); object-fit: cover; filter: brightness(1.35) saturate(1.3); }

@@ -743,7 +743,7 @@ describe('compact phone HUD (a touch phone upright or on its side)', () => {
     // identity row: one 44px line (the name, or the avatar beside it, centred in it) + the card's 1px border each side: its
     // two buttons are 44px tall. The name has a fixed slot, so a long name never moves the coin (2026-11-28).
     const prof = rule(box, 'html.touch .ident .profile');
-    assert.match(prof, /flex: 0 1 clamp\(92px, 30vw, 132px\); min-width: 64px; min-height: 44px;/);
+    assert.match(prof, /flex: 0 1 auto; width: clamp\(92px, 30vw, 132px\); min-width: 64px; min-height: 44px;/);
     assert.match(prof, /padding: 0 7px 0 6px;/);
     assert.ok(px(rule(css, 'html.touch .avatar'), 'height') <= 44);
     const ident = px(prof, 'min-height') + 2;
