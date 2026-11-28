@@ -370,8 +370,9 @@ function maker({ re: answers = '', ...prefill } = {}) {
     paintKind(); repaint(); onOn();
   } }, x.name)));
   const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = OCCASIONS[k].hint; paintOcc(); repaint(); onOn(); } }, icon(OCCASIONS[k].icon), OCCASIONS[k].name))); };
-  // 카드 스타일 (2026-11-28, the owner: "다양한 스타일을 선택할수있게"): on the second step, under the name and the line (D1, 2026-11-28: the
-  // style is part of what the board says, so it sits with the words, not with the time), one card a style in CARD_STYLES order, each a small
+  // 카드 스타일 (2026-11-28, the owner: "다양한 스타일을 선택할수있게"): the first thing on the second step, right under the held preview, so the
+  // six styles are in sight when the step opens on a 375x812 phone (D1: a row that scrolls sideways there, the chosen one brought into view
+  // and the next one peeking at the edge; three to a row beside the preview on a desk). One card a style in CARD_STYLES order, each a small
   // picture of this board (what was typed) in that style, its name under it; 친구들 is chosen already. A press shows it on the street above
   // at once. The board's colour (th) is the day's own (the real video still reads it); there is no colour to pick any more.
   const styleRow = h('div', { class: 'styles', role: 'group', 'aria-label': '카드 스타일' });
@@ -381,7 +382,14 @@ function maker({ re: answers = '', ...prefill } = {}) {
     return { k, c, b };
   });
   styleRow.replaceChildren(...thumbs.map((t) => t.b));
-  const paintStyles = () => { for (const t of thumbs) t.b.setAttribute('aria-pressed', String(styleOf(f) === t.k)); };
+  const paintStyles = () => { for (const t of thumbs) t.b.setAttribute('aria-pressed', String(styleOf(f) === t.k)); showPicked(); };
+  // The chosen style in the middle of the sideways row (only where the row scrolls: a phone; .styles is its own offsetParent).
+  function showPicked() {
+    const b = thumbs.find((x) => x.k === styleOf(f))?.b;
+    if (!b || !(styleRow.scrollWidth > styleRow.clientWidth)) return;
+    const left = Math.max(0, b.offsetLeft - (styleRow.clientWidth - b.offsetWidth) / 2);
+    try { styleRow.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch { styleRow.scrollLeft = left; }
+  }
   function paintThumbs() { for (const t of thumbs) paintGift(t.c, { ...f, cs: t.k }); }
   const dayRow = h('div', { class: 'chips', role: 'group', 'aria-label': '날짜' }), atRow = h('div', { class: 'chips', role: 'group', 'aria-label': '시간' }), whenLine = h('p', { class: 'when' });
   const dateIn = h('input', { type: 'date', min: today, max: addDays(today, GIFT.aheadDays), value: f.day, hidden: true, 'aria-label': '날짜 고르기', onchange: () => { if (dateIn.value) { f.day = dateIn.value; f.at = ''; paintDay(); } } });
@@ -405,10 +413,10 @@ function maker({ re: answers = '', ...prefill } = {}) {
       EMBED || re ? null : h('a', { class: 'linkbtn more', href: '/discover', text: '다른 사람 전광판 둘러보기 ›' })),
     h('div', { class: 'step', hidden: true },
       re ? h('p', { class: 'fine hint', text: f.to ? '받는 사람과 한마디를 채워 두었어요. 고쳐 써도 되고, 그대로 걸어도 돼요.' : '한마디를 채워 두었어요. 받는 사람 이름만 적으면 돼요.' }) : null,
+      h('div', { class: 'field fstyles' }, label('카드 스타일', h('small', { text: '선택' })), styleRow),
       h('div', { class: 'field' }, h('label', { for: 'to' }, ME ? h('span', {}, '이름 ', h('small', { text: '(전광판에 보일 이름)' })) : '누구에게 걸까요?', count(toIn, GIFT.toMax)), toIn, err('to')),
       h('div', { class: 'field' }, h('label', { for: 'msg' }, '한마디', count(msgIn, GIFT.msgMax)), msgIn, err('msg')),
-      ME ? null : h('div', { class: 'field' }, h('label', { for: 'from' }, '보내는 사람', h('small', { text: '선택' })), fromIn, err('from')),
-      h('div', { class: 'field' }, label('카드 스타일', h('small', { text: '선택' })), styleRow)),
+      ME ? null : h('div', { class: 'field' }, h('label', { for: 'from' }, '보내는 사람', h('small', { text: '선택' })), fromIn, err('from'))),
     h('div', { class: 'step', hidden: true },
       h('div', { class: 'field' }, label('언제 걸까요?', h('small', { text: '한국 시간' })), dayRow, dateIn, h('div', { style: 'height:6px' }), atRow, whenLine, err('day'), err('at'))),
   ];
@@ -430,7 +438,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
     for (let i = 1; i <= LAST; i++) steps[i].hidden = i !== step;
     [...(dots.children || dots.kids || [])].forEach((d, i) => { d.className = i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''; });
     stepNo.textContent = step + ' / ' + LAST;
-    if (step === STYLE_STEP) paintThumbs(); // the styles' pictures, of what was typed
+    if (step === STYLE_STEP) { paintThumbs(); requestAnimationFrame(showPicked); } // the styles' pictures, of what was typed; the chosen one in view
     back.hidden = step === 1; next.hidden = step === LAST; send.hidden = step !== LAST; fine.hidden = step !== LAST; rules.hidden = step !== LAST;
     if (step !== LAST) { say(sendErr, ''); nextBtn.hidden = true; }
     if (focus && step === 2 && FINE) setTimeout(() => { try { toIn.focus({ preventScroll: true }); } catch { toIn.focus(); } }, 50);

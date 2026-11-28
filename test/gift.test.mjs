@@ -1027,12 +1027,15 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
     const [bv] = pad('.brand::after'); assert.ok(px(S.get('.brand', 'line-height')) + 2 * bv >= 44, 'WISH BOARD'); assert.equal(S.get('.brand', 'position'), 'relative');
     const [rv, rh] = pad('.note .rp::after'); assert.ok(px(S.get('.note .rp', 'line-height')) + 2 * rv >= 44, '신고, tall'); assert.ok(px(S.get('.note .rp', 'min-width')) + 2 * rh >= 44, '신고, wide'); assert.equal(S.get('.note .rp', 'position'), 'relative');
     assert.ok(px(S.get('input[type=checkbox]', 'width')) >= 22, 'the consent box (its whole line is the label)');
-    // The card styles three to a row (D1, 2026-11-28: six styles, two rows under the words on step 2) on a 360px phone (360 - 2 × (16 page +
-    // 16 card) = 296), each still 44px or more wide; every style has its place (no row cut off).
-    assert.equal(S.get('.styles', 'grid-template-columns'), 'repeat(3, minmax(0, 1fr))');
+    // The card styles (D1, 2026-11-28: six, the first thing on step 2): on a phone one row that scrolls sideways, each card a third of the row
+    // (a 360px phone's row is 360 - 2 × 16 = 328 wide with its 16px pads inside: 34% is 111px), so the next one peeks at the edge and says
+    // there are more; snapping, no scrollbar line. On a desk three to a row, every style in sight.
+    assert.equal(S.get('.styles', 'display'), 'flex'); assert.equal(S.get('.styles', 'overflow-x'), 'auto'); assert.equal(S.get('.styles', 'scroll-snap-type'), 'x mandatory');
+    assert.equal(S.get('.stylec', 'flex'), '0 0 34%'); assert.ok(328 * 0.34 >= 44); assert.equal(S.get('.stylec', 'scroll-snap-align'), 'start');
     const n = STYLE_KEYS.length; assert.ok(n >= 3);
-    assert.ok((296 - 2 * px(S.get('.styles', 'gap'))) / 3 >= 44, '3 styles in a row');
-    assert.equal(S.get('.styles', 'overflow'), undefined, 'a grid that grows a row, never a strip that hides styles past its edge');
+    assert.ok(0.34 * n > 1 + 0.34, n + ' styles: more than one screen of the row, so the peek is true');
+    const deskRow = S.media.find((m) => m.q === '(min-width: 900px)').rules.find((r) => r.sels.includes('.styles')).decl;
+    assert.equal(deskRow['grid-template-columns'], 'repeat(3, minmax(0, 1fr))'); assert.equal(deskRow.overflow, 'visible');
   });
   it('no text under 12px', () => {
     for (const r of [...S.rules, ...S.media.flatMap((m) => m.rules)]) {
@@ -1183,6 +1186,7 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
       assert.equal(styles.className, 'styles'); assert.equal(P.all('div').some((n) => n.attrs['aria-label'] === '색'), false, 'no colour to pick');
       const inside = (n, x) => n === x || (n.kids || []).some((k) => inside(k, x)); // D1 (2026-11-28): the styles sit with the name and the line
       assert.ok(inside(steps[1], styles), 'the styles on step 2'); assert.equal(inside(steps[2], styles), false, 'not with the time');
+      assert.ok(steps[1].kids.findIndex((n) => inside(n, styles)) < steps[1].kids.findIndex((n) => inside(n, P.input('to'))), 'the styles first, right under the held preview');
       assert.deepEqual(cards.map((n) => n.textContent), STYLE_KEYS.map((k) => CARD_STYLES[k].name));
       const on = (i) => STYLE_KEYS.map((_, j) => String(i === j));
       assert.deepEqual(cards.map((n) => n.attrs['aria-pressed']), on(0));

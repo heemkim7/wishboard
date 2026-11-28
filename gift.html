@@ -72,11 +72,13 @@
   .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 0; background: var(--fill); color: var(--text); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
   .chip[aria-pressed=true] { background: rgba(255,176,32,.20); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); } /* chosen: a 2px amber ring inside the pill, so nothing moves */
   .chip:disabled { opacity: .4; cursor: default; }
-  /* 카드 스타일 (2026-11-28, with the name and the line on the maker's second step): one card a style (giftrules.js CARD_STYLES, in its
-     order), 3 to a row on a phone and beside the preview on a desk: a small picture of the board in that style (giftart.js paintGift on a
-     240 x 135 canvas) and the style's name under it; the chosen one has the chip's amber ring and fill. */
-  .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .stylec { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 5px; min-width: 44px; min-height: 44px; padding: 5px 5px 7px; border-radius: var(--r); border: 0; background: var(--fill); color: var(--text); font: inherit; font-weight: 700; font-size: 12px; line-height: 1.2; text-align: center; word-break: keep-all; cursor: pointer; }
+  /* 카드 스타일 (2026-11-28, the first thing on the maker's second step, right under the held preview): one card a style (giftrules.js
+     CARD_STYLES, in its order): a small picture of the board in that style (giftart.js paintGift on a 240 x 135 canvas) and the style's name
+     under it; the chosen one has the chip's amber ring and fill. On a phone one row that scrolls sideways (snapping, the next card peeking
+     at the edge, giftpage.js brings the chosen one into view); on a desk 3 to a row beside the preview. */
+  .styles { position: relative; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; overscroll-behavior-x: contain; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
+  .styles::-webkit-scrollbar { display: none; }
+  .stylec { flex: 0 0 34%; scroll-snap-align: start; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 5px; min-width: 44px; min-height: 44px; padding: 5px 5px 7px; border-radius: var(--r); border: 0; background: var(--fill); color: var(--text); font: inherit; font-weight: 700; font-size: 12px; line-height: 1.2; text-align: center; word-break: keep-all; cursor: pointer; }
   .stylec canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--r-xs); background: #000; }
   .stylec[aria-pressed=true] { background: rgba(255,176,32,.20); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
   .err { color: var(--err); font-size: 13px; font-weight: 700; margin: 6px 0 0; min-height: 0; }
@@ -225,7 +227,8 @@
   @media (min-width: 900px) { main { max-width: 980px; } .cols { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; } .cols > .sticky { position: sticky; top: 16px; } h1 { font-size: 30px; }
     .stage.sm { max-width: min(100%, calc(72vh * 9 / 16)); border-radius: var(--r-lg); }
     html.mkpage main { max-width: 1120px; padding-top: 20px; } .cols.mk { grid-template-columns: minmax(0, 1fr) 420px; gap: 40px; } .mk > .pvcol { position: sticky; top: 24px; } h1.mkh { font-size: 28px; margin-bottom: 14px; }
-    .mk .preview { border-radius: var(--r-lg); box-shadow: var(--shadow-2); } .card.mkcard { padding: 22px 24px; } } /* the maker on a desk: the board large on the left, the form beside it */
+    .mk .preview { border-radius: var(--r-lg); box-shadow: var(--shadow-2); } .card.mkcard { padding: 22px 24px; }
+    .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; } .stylec { flex: none; } } /* the maker on a desk: the board large on the left, the form beside it */
   /* A phone on its side: the picture on the left, what to press on the right, so the first screen is not the picture alone. */
   @media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) and (max-width: 899px) { main { max-width: 900px; } .cols { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 20px; align-items: start; } .stage { max-width: min(100%, calc(46vh * 9 / 16)); } .mk > .pvcol { position: sticky; top: 8px; } }
   @media (prefers-reduced-motion: reduce) { .btn, .chip, .stylec, .tier, .linkbtn, .brand, .note .rp, .stage .play span { transition: none; } .bar.wait > i { animation: none; width: 100%; opacity: .5; } } /* the pressed state stays (it is a state, not a movement); only its fade goes */
