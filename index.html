@@ -102,9 +102,9 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
     --shadow-1: 0 1px 2px rgba(0, 0, 0, .30), 0 2px 8px rgba(0, 0, 0, .20);
     --shadow-sheet: inset 0 0 0 1px rgba(255, 255, 255, .10), 0 4px 12px rgba(0, 0, 0, .30), 0 24px 64px rgba(0, 0, 0, .48);
     --shadow-pop: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 2px 6px rgba(0, 0, 0, .28), 0 12px 32px rgba(0, 0, 0, .36);
-    --mat-thin: rgba(30, 27, 24, .82);
-    --mat-regular: rgba(30, 27, 24, .86);
-    --mat-thick: rgba(26, 24, 21, .90);
+    --mat-thin: rgba(30, 27, 24, .74);
+    --mat-regular: rgba(30, 27, 24, .78);
+    --mat-thick: rgba(26, 24, 21, .84);
     --mat-solid: #1c1a17;
     --mat-blur: blur(28px) saturate(170%);
     --mat-blur-thin: blur(20px) saturate(160%);
@@ -127,10 +127,13 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   /* What blurs. The 3D view redraws every frame, so every blurred box over it is blurred again every frame: on a touch screen the HUD chips
      are a denser fill with no blur (they are small and sit over the busiest part of the view); on the plaza's 'low' graphics tier
      (timesSquare3d.js detectQuality: every phone and small screen; main.js adds html.lowfx) nothing blurs; nor where the browser cannot
-     blur or the person asked for less transparency. Only a desktop keeps the glass on the chips, the sheets, the boot card and the toasts. */
-  html.touch { --mat-thin: rgba(30, 27, 24, .88); --mat-blur-thin: none; }
-  html.lowfx { --mat-thin: var(--mat-solid); --mat-regular: var(--mat-solid); --mat-thick: var(--mat-solid); --mat-blur: none; --mat-blur-thin: none; }
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html { --mat-thin: var(--mat-solid); --mat-regular: var(--mat-solid); --mat-thick: var(--mat-solid); } }
+     blur or the person asked for less transparency. Only a desktop keeps the glass on the chips, the sheets, the boot card and the toasts.
+     Without blur the fills stay a little see-through (owner 2026-11-29: solid read as a wall over the street): .80 is the lightest that
+     keeps --muted at 4.5:1 over a white board; the HUD chips .84 and sheets .86 so board lettering behind them stays a faint ghost; the touch
+     menu .94 (its labels sit right over the HUD chips' text). Only "reduce transparency" goes solid. */
+  html.touch { --mat-thin: rgba(30, 27, 24, .84); --mat-blur-thin: none; }
+  html.lowfx { --mat-thin: rgba(30, 27, 24, .84); --mat-regular: rgba(30, 27, 24, .80); --mat-thick: rgba(26, 24, 21, .86); --mat-blur: none; --mat-blur-thin: none; }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html { --mat-thin: rgba(30, 27, 24, .80); --mat-regular: rgba(30, 27, 24, .80); --mat-thick: rgba(26, 24, 21, .84); } }
   @media (prefers-reduced-transparency: reduce) { html, html.touch { --mat-thin: var(--mat-solid); --mat-regular: var(--mat-solid); --mat-thick: var(--mat-solid); --mat-blur: none; --mat-blur-thin: none; } }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   /* touch-action: manipulation on the root: a pinch still zooms the page (sheets, the HUD), a double tap never does. The 3D
@@ -597,7 +600,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .sheet.steady .content { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   .sheet.steady .ranks { flex: 1; min-height: 0; overflow: auto; }
   .sheet .content { padding: 20px 24px 24px; }
-  .sheet > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 14px 24px; background: var(--mat-solid); border-bottom: 1px solid var(--line); }
+  .sheet > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 14px 24px; background: var(--mat-thick); border-bottom: 1px solid var(--line); }
   .sheet h2 { margin: 0; display: flex; align-items: center; gap: 10px; font: 800 17px/1.2 var(--font); letter-spacing: -.01em; }
   .sheet h2 .badge { font: 700 12px/1 var(--font); letter-spacing: .02em; padding: 6px 10px; border-radius: var(--r-pill); color: var(--text-2); background: var(--fill); border: 1px solid transparent; }
   .x { position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; color: var(--text-2); background: var(--surface-2); border: 1px solid transparent; }
@@ -626,7 +629,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .sheet.bill .bb-right { min-width: 0; }
   .sheet.bill .bb-rest { margin-top: 14px; display: grid; gap: 12px; }
   .sheet.bill .bb-look .screen { margin-top: 0; }
-  .sheet.bill .bb-go { position: sticky; bottom: 0; z-index: 2; margin-top: 12px; padding: 8px 0 4px; display: grid; gap: 8px; background: var(--surface); }
+  .sheet.bill .bb-go { position: sticky; bottom: 0; z-index: 2; margin-top: 12px; padding: 8px 0 4px; display: grid; gap: 8px; background: var(--mat-thick); }
   .sheet.bill .bb-go > .btn, .sheet.bill .bb-go > .balance, .sheet.bill .bb-go > .login-err { margin-top: 0; }
   .sheet.bill .bb-go > .btn { width: 100%; justify-content: center; }
   .sheet.bill .bb-go > .balance { gap: 8px; }
@@ -649,7 +652,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
      (sticky, at most 19% of the height), the lines and colours, 걸기, then the folded rest — so typing → 걸기 needs no scroll. */
   @media (max-width: 900px) and (min-height: 521px) {
     .sheet.bill .grid2.bb { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
-    .sheet.bill .bb-look { padding-bottom: 8px; background: var(--surface); }
+    .sheet.bill .bb-look { padding-bottom: 8px; background: var(--mat-thick); }
     .sheet.bill .bb-right { margin-top: 2px; }
     .sheet.bill .bb-look .screen { padding: 0; border-radius: 0; background: transparent; }
     .sheet.bill .bb-look .screen canvas { width: min(100%, calc(19vh * 16 / 9)); margin: 0 auto; }
@@ -1412,7 +1415,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .btn.pick.on { color: var(--accent); background: var(--accent-weak); border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
   .sheet .content > .btn.pick + .btn:not(.pick), .btn.pick + .btn:not(.pick) { margin-top: 12px; }
   /* Claim wizard: 이전 (ghost) and the one amber 다음 / 걸기 stay at the bottom, the error line under them; step 3 sums up slot, price and link. */
-  .wiz-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 8px; background: var(--surface); }
+  .wiz-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 8px; background: var(--mat-thick); }
   .wiz-nav .btn { justify-content: center; }
   .wiz-nav .btn.gold { flex: 1; }
   .wiz-nav .login-err { flex: 1 0 100%; margin: 0; }
@@ -1523,7 +1526,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
      before, its aria-label written beside the icon; ⋯ itself becomes 닫기 at the bottom. It lies over the minimap while
      open, like any menu, and everything behind it is dimmed (its 100vmax shadow), so the half-covered left column no
      longer reads as part of it. 소리 and 전체 화면 are in the settings sheet, so the menu is four rows of two. */
-  html.touch .tools.open { position: absolute; top: 0; right: 0; z-index: 9; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: min(300px, calc(100vw - 20px - var(--safe-l) - var(--safe-r))); max-width: none; height: auto; padding: 8px; border-radius: var(--r-sheet); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-sheet), 0 0 0 100vmax rgba(0, 0, 0, .56); }
+  html.touch .tools.open { position: absolute; top: 0; right: 0; z-index: 9; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: min(300px, calc(100vw - 20px - var(--safe-l) - var(--safe-r))); max-width: none; height: auto; padding: 8px; border-radius: var(--r-sheet); background: rgba(26, 24, 21, .94); border: 1px solid var(--line-strong); box-shadow: var(--shadow-sheet), 0 0 0 100vmax rgba(0, 0, 0, .56); }
   html.touch .tools.open > .btn { position: relative; width: auto; height: 48px; justify-content: flex-start; gap: 8px; padding: 0 10px; border-radius: var(--r); }
   html.touch .tools.open > .btn::after { content: attr(aria-label); min-width: 0; font: 700 13px/1.2 var(--font); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html.touch .tools.open > .tool-fold { grid-column: 1 / -1; order: 99; justify-content: center; }
@@ -1873,7 +1876,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
     html:not(.touch) .tools > .btn :is(.wish-dot, .inbox-dot) { top: 4px; right: 4px; }
     html:not(.touch) .tools:not(.open) > :is(.t-1280, .t-1440, .t-1680) { display: none; }
     /* Open: one column of rows over the minimap, the same tools in the same order, ⋯ becomes 닫기 at the bottom. */
-    html:not(.touch) .tools.open { position: absolute; top: 0; right: 0; z-index: 9; display: grid; grid-template-columns: 1fr; gap: 2px; width: 220px; height: auto; padding: 6px; border-radius: var(--r-sheet); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-sheet); }
+    html:not(.touch) .tools.open { position: absolute; top: 0; right: 0; z-index: 9; display: grid; grid-template-columns: 1fr; gap: 2px; width: 220px; height: auto; padding: 6px; border-radius: var(--r-sheet); background: rgba(26, 24, 21, .94); border: 1px solid var(--line-strong); box-shadow: var(--shadow-sheet); }
     html:not(.touch) .tools.open > .btn { display: inline-flex; width: 100%; height: 40px; justify-content: flex-start; border-radius: var(--r); }
     html:not(.touch) .tools.open > .tool-fold::after { content: "닫기"; }
     html:not(.touch) .tools.open > .tool-fold > svg { display: none; }
@@ -1991,7 +1994,7 @@ const CLARITY_ID = '';
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=11');
 </script>
-<script type="module" src="./legal.js?v=202611290916"></script>
-<script type="module" src="./main.js?v=202611290916"></script>
+<script type="module" src="./legal.js?v=202611291014"></script>
+<script type="module" src="./main.js?v=202611291014"></script>
 </body>
 </html>
