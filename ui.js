@@ -32,6 +32,7 @@ import { adScreenName, linkHost } from './adsale.js';
 import { qrEncode, paintQr } from './qr.js?v=202611291248';
 import { icon } from './uiicons.js?v=202611291248';
 import { soonBlock } from './soon.js?v=202611291248'; // 출시 예정: the coming features and their interest button (the proof bar's sheet)
+import { ENABLE_COMING_SOON } from './soonrules.js'; // the proof bar's 출시 예정 link shows only while the switch is on (audit 중6)
 import { createBackKeeper, createInputLock, sheetPlan, draftAtRisk, toastMs, toastText, proofOffers, proofPlan, TOAST, touchTag, goalKnown, PRESS, createTapGuard, backdropClose, TOOL_ORDER, hintLeft, sameNews } from './overlay.js?v=202611291248';
 import { linesFault, LINES_ERR } from './ftue.js?v=202611291248'; // the board-line checks
 import { TODO, TODO_TEXT, todoList, todoSettled, todoProgress, todoNext, todoSnap, todoDiff, allDue, momentHold, itemNote, allNote, attendNote, footLine, cardText, pillPlan, markStamp, stampRow, stampName, giftSeen, giftDone, weekStart, todoKeep } from './todo.js?v=202611291248';
@@ -823,8 +824,12 @@ export function createUI(root, hooks) {
     view?.addEventListener('pointerdown', down, { passive: true });
     view?.addEventListener('pointermove', move, { passive: true });
     view?.addEventListener('pointerup', () => { from = null; }, { passive: true });
-    coachTimer = setTimeout(() => {
+    let waits = 0;
+    coachTimer = setTimeout(function due() {
       if (recall('kts_coach', 0)) return;
+      // One card at a time on the first screen (2026-11-29 audit 중3: 지금 할 일, 속보, this hint and 첫 방문 +40 stood
+      // stacked over half of an upright phone): while a notice or the 속보 line is up the hint waits its turn (at most 30 s).
+      if (waits++ < 20 && (toasts.querySelector('.toast') || newsEl.classList.contains('show'))) { coachTimer = setTimeout(due, 1500); return; }
       coachEl.hidden = false;
       coachTimer = setTimeout(coachDone, 8000);
     }, 4000);
@@ -1602,6 +1607,18 @@ export function createUI(root, hooks) {
     if (sheet === me && !box.contains(document.activeElement)) { try { box.focus({ preventScroll: true }); } catch { /* not focusable here */ } }
     sfx.click();
   }
+  // A sheet's footer (2026-11-29, the owner: "각 팝업 별 입력하거나 볼 때 스크롤이나 버튼 위치가 불편한 부분이 많아… 모바일 위주로,
+  // 가로 세로 모두"): the sheet's main button row (저장하기, 보내기, 로그인, 바로 가기, 짓기, 공유하기) is the last child of the
+  // sheet box, sticky at its bottom (index.html .sheet-foot), so it is on the first screen upright, on its side and with the
+  // keyboard up, and the fields scroll under it. host is the sheet's content; a re-render replaces the old footer.
+  function sheetFoot(host, ...kids) {
+    const foot = h('div', { class: 'sheet-foot' }, ...kids.filter(Boolean));
+    const box = host?.closest?.('.sheet');
+    if (!box || host.parentElement !== box) { host?.append?.(foot); return foot; } // not a sheet's content: the row just follows
+    for (const old of box.querySelectorAll('.sheet-foot')) if (old.parentElement === box) old.remove();
+    host.after(foot);
+    return foot;
+  }
   // ---- history (overlay.js createBackKeeper): one entry per open level, one guard entry under them once the plaza is entered.
   // The proof bar is a level from the moment it is asked for: while it waits for the celebration (proofWait) it keeps the
   // entry of the sheet that just closed, so nothing is pushed five seconds later without a tap.
@@ -1717,12 +1734,10 @@ export function createUI(root, hooks) {
         if (how === 'kakao' || how === 'shared' || how === 'copied') askShot();
       }, { disabled: true });
       const row = h('div', { class: 'shot-row' }, save, copy, share, kakao);
-      host.append(
-        h('img', { class: 'shot-preview', src: url, alt: '타임스퀘어 스냅샷' }),
-        status,
-        row,
-        copyBox,
-      );
+      // The photo is capped (index.html .shot-preview) and the buttons are the sheet's footer: upright the photo filled the
+      // sheet and 저장 · 공유 were under it, out of sight (2026-11-29 audit 상3).
+      host.append(h('img', { class: 'shot-preview', src: url, alt: '타임스퀘어 스냅샷' }));
+      sheetFoot(host, status, row, copyBox);
       published.then((link) => {
         if (!status.isConnected) return;
         if (link) {
@@ -2838,6 +2853,8 @@ export function createUI(root, hooks) {
       host.append(
         card ? h('div', { class: 'place' }, h('div', { class: 'where' }, h('b', { text: card.title }), h('span', { text: card.line }))) : null,
         h('div', { class: 'screen' }, canvas),
+        // My own board's card says the photo ad exists and opens the billboard sheet on it (audit 중11).
+        mine && !isPrimeSlot(slotId) ? h('button', { class: 'linkbtn bb-photo-tip', type: 'button', onclick: () => { photoAsk = slotId; openBillboard(slotId); } }, ...withIcon('camera', '사진도 걸 수 있어요 · 사진 광고 열기')) : null,
         h('p', { class: 'note', text: `${b.holder_name || '익명'}님이 걸어 둔 화면입니다.` }),
         chainBoost(world.billboards, slotId) ? h('p', { class: 'note', text: `이 건물을 한 쪽이 다 가지고 있어요. 응원하면 +${BALANCE.cheerGroup} 포인트` }) : null,
         daysNote,
@@ -2912,6 +2929,7 @@ export function createUI(root, hooks) {
   // from: claim_start's origin for this claim form ('sheet', 'sheet_tool' from the tool while already holding a board, 'wizard' from the wizard's
   // 전광판 고르기). It goes out only when the sheet opens to light a board this visitor does not hold (growth.js sheetStarts): not to edit or
   // relight my own, not on someone else's lit board, not inside a wizard flow that already sent one.
+  let photoAsk = ''; // a slot whose billboard sheet should open on its 사진 광고 fold (내 전광판 › 사진도 걸 수 있어요)
   function openBillboard(slotId = '', zone = '', from = 'sheet') {
     if (isPrimeSlot(slotId)) { teamUi().openPrime(slotId); return; } // 명당: never a claim form
     hooks.refreshWorld?.();
@@ -2925,7 +2943,7 @@ export function createUI(root, hooks) {
         if (!badgeEl) return;
         const b = boardById(slot);
         const mineLive = !!(b?.holder_id && b.holder_id === hooks.actorId() && boardActive(b));
-        badgeEl.textContent = !slotOpen(world.billboards, slot) ? '곧 열림' : !b?.holder_id ? '빈칸' : !boardActive(b) ? (b.holder_id === hooks.actorId() ? '불 꺼짐' : '기간 끝남') : mineLive ? '내 것' : '걸려 있음';
+        badgeEl.textContent = !slotOpen(world.billboards, slot) ? '곧 열림' : !b?.holder_id ? '빈 칸' : !boardActive(b) ? (b.holder_id === hooks.actorId() ? '불 꺼짐' : '기간 끝남') : mineLive ? '내 것' : '걸려 있음';
       };
       const canvas = makeCanvas(1024, 576);
       const seg = h('div', { class: 'seg' });
@@ -2975,6 +2993,19 @@ export function createUI(root, hooks) {
       // Photo ad: only the current holder may submit; the crop is re-encoded here so EXIF never leaves the device.
       const pic = { img: null, w: 0, h: 0, zoom: 1, cx: 0.5, cy: 0.5, prev: makeCanvas(1280, 720) };
       const photoBox = h('div', { class: 'photo-card' });
+      // 사진 광고 was found only by scrolling to the last fold (866px down upright, audit 중11). The holder of the board gets one
+      // line at the top of the right column that opens that fold and brings it into view; nobody else sees it, and the
+      // first-time wizard is not longer for it.
+      const photoTip = h('button', { class: 'linkbtn bb-photo-tip', type: 'button', hidden: true, onclick: () => {
+        const fold = photoBox.closest('details');
+        if (!fold) return;
+        fold.open = true;
+        const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        requestAnimationFrame(() => { try { fold.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }); } catch { /* old browsers: the fold is open */ } });
+        photoBox.classList.remove('flash');
+        void photoBox.offsetWidth;
+        photoBox.classList.add('flash');
+      } }, ...withIcon('camera', '사진도 걸 수 있어요 · 사진 광고 열기'));
       const photoFile = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
       const zoomIn = h('input', { type: 'range', min: '1', max: '4', step: '0.01', value: '1', 'aria-label': '사진 확대' });
       const agree = h('input', { type: 'checkbox' });
@@ -3054,6 +3085,7 @@ export function createUI(root, hooks) {
       const renderPhoto = (force) => {
         const b = boardById(slot), mine = holds(b), st = mine ? b.photo_status || '' : '';
         capRow.hidden = !(mine && (pic.img || st === 'approved' || st === 'pending'));
+        photoTip.hidden = !mine || !!pic.img || st === 'approved' || st === 'pending';
         const key = [slot, mine, st, b?.photo_id || '', !!pic.img, photoTold.get(slot)?.text || ''].join('|');
         if (!force && key === photoKey) return;
         photoKey = key;
@@ -3476,18 +3508,27 @@ export function createUI(root, hooks) {
         if (photoKey !== key) paint();
         if (pic.img) refreshPhotoGo();
       }, 1000);
+      const goBox = h('div', { class: 'bb-go' }, relightBtn, go, balance, goErr, bidIn);
+      const look = h('div', { class: 'bb-look' }, h('div', { class: 'screen' }, canvas), pick);
+      const mainBox = h('div', { class: 'bb-main' },
+        toField,
+        h('div', { class: 'lines', role: 'group', 'aria-label': '전광판 문구' }, ...lines), linesErr,
+        h('div', { class: 'bb-style' },
+          themes,
+          inks));
+      // A phone on its side (two columns): 걸기 sits under the preview in the left column, which stays in view, so it no
+      // longer lies over 배경 and 글자색 at the bottom of the right column (2026-11-29 audit 상5). Upright it follows the colours.
+      const wide = typeof matchMedia === 'function' ? matchMedia('(max-height: 520px) and (min-width: 640px)') : null;
+      const placeGo = () => { if (wide?.matches) { if (goBox.parentElement !== look) look.append(goBox); } else if (goBox.previousElementSibling !== mainBox) mainBox.after(goBox); };
+      wide?.addEventListener?.('change', placeGo);
       host.append(h('div', { class: 'grid2 bb' },
         // The preview and the slot stay in view (sticky) while the lines and colours change it; 걸기 comes right after the colours
         // and sticks to the bottom of the scroller while the folds below are open (index.html "Billboard sheet").
-        h('div', { class: 'bb-look' }, h('div', { class: 'screen' }, canvas), pick),
+        look,
         h('div', { class: 'bb-right' },
-        h('div', { class: 'bb-main' },
-          toField,
-          h('div', { class: 'lines', role: 'group', 'aria-label': '전광판 문구' }, ...lines), linesErr,
-          h('div', { class: 'bb-style' },
-            themes,
-            inks)),
-        h('div', { class: 'bb-go' }, relightBtn, go, balance, goErr, bidIn),
+        photoTip,
+        mainBox,
+        goBox,
         h('div', { class: 'bb-rest' },
           ownRow,
           more,
@@ -3509,8 +3550,10 @@ export function createUI(root, hooks) {
         )),
       ));
       showZone(zone && zone !== 'tower' ? zone : (slotId ? (String(slotId).startsWith('STREET_') ? 'hot' : 'cheap') : 'pick'), slotId || undefined);
+      placeGo();
+      if (photoAsk) { const ask = photoAsk === slot; photoAsk = ''; if (ask) setTimeout(() => photoTip.click(), 0); } // opened from 내 전광판's 사진 line
       fontsReady('타임스퀘어 전광판 걸기 ' + hooks.nick()).then(paint);
-      return () => { clearInterval(timer); cancelAnimationFrame(raf); };
+      return () => { clearInterval(timer); cancelAnimationFrame(raf); wide?.removeEventListener?.('change', placeGo); };
     }, false, 'bill');
   }
   // The holder's report (GET /rt/ad-report through hooks.adReport). Only real counts since this holder's claim; no estimates.
@@ -3637,9 +3680,11 @@ export function createUI(root, hooks) {
         h('div', { class: 'callout' }, h('b', null, ...withIcon('coin', '건물주 몫')), ' — 이 건물 외벽 전광판에 다른 사람이 전광판을 걸면 그 값의 ', h('b', { text: '50%' }), '가 건물주 지갑으로 들어가요.'),
         h('div', { class: 'field' }, h('label', null, '네온 간판', h('span', { text: level >= 4 && mine ? '최고층이라 간판은 고정이에요' : '미리보기 · 계약하면 광장에 붙어요' })), signIn, prev),
         h('div', { class: 'field' }, h('label', null, '네온 컬러'), sw),
-        go,
         h('p', { class: 'note', text: '빈 땅이나, 마지막으로 짓거나 올린 지 30일이 지난 땅에만 지을 수 있어요.' }),
       );
+      // 짓기 / 증축 is the footer (it was 885px down, under the sign and the colours, upright too). When the land cannot be
+      // built on, the disabled button is grey, not amber (index.html "disabled is never amber", audit 하4).
+      sheetFoot(host, go);
       paint();
       fontsReady(signIn.value).then(paint);
     }, true);
@@ -3660,12 +3705,13 @@ export function createUI(root, hooks) {
       }
       const lotCenter = { x: LAYOUT.street.entry.x, z: LAYOUT.street.entry.z }; // the entrance of the lots' street
       const mine = myPlots();
+      // 길안내 · 바로 가기 are the sheet's footer (바로 가기 was half off the screen on a phone on its side).
+      const goRow = h('div', { class: 'row hub-go' },
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => goWaypoint(lotCenter, '위시 스트리트') }, ...withIcon('pin', '길안내')),
+        h('button', { class: 'btn gold', type: 'button', onclick: () => goTeleport(lotCenter, '위시 스트리트') }, ...withIcon('bolt', '바로 가기')));
       const where = h('div', { class: 'place' },
         h('div', { class: 'where' },
           h('b', null, ...withIcon('pin', '토지는 위시 스트리트에 있어요'))),
-        h('div', { class: 'go' },
-          h('button', { class: 'btn ghost', type: 'button', onclick: () => goWaypoint(lotCenter, '위시 스트리트') }, ...withIcon('pin', '길안내')),
-          h('button', { class: 'btn gold', type: 'button', onclick: () => goTeleport(lotCenter, '위시 스트리트') }, ...withIcon('bolt', '바로 가기'))),
         mine.length ? h('div', { class: 'mine' }, h('small', { text: '내 건물' }), ...mine.map(s => h('button', { class: 'chip-btn', type: 'button', onclick: () => goTeleport(plotFront(s), `내 건물(${s.id}번)`) }, icon('building'), ` ${s.id}번 `, icon('bolt')))) : null);
       host.append(
         h('div', { class: 'holder' },
@@ -3678,6 +3724,7 @@ export function createUI(root, hooks) {
         where,
         h('div', { class: 'field' }, h('label', null, '위시 스트리트 토지 현황', h('span', { text: '1~18번 · 번호를 눌러 상세 보기' })), plots),
       );
+      sheetFoot(host, goRow);
     });
   }
 
@@ -3844,8 +3891,10 @@ export function createUI(root, hooks) {
       // 광장 소식: the compact phone HUD has no live board, so its feed list opens from here (index.html .phone-only).
       const feedBtn = h('button', { class: 'btn ghost phone-only', type: 'button', onclick: () => openFeed() }, ...withIcon('megaphone', '광장 소식'));
       // Short tab names (인기 전광판 was cut and 해시태그 out of sight). On a touch screen the row scrolls sideways when six do not fit (index.html .seg).
-      host.append(h('div', { class: 'seg', role: 'group', 'aria-label': '순위 종류' }, tabBtn('today', '오늘'), tabBtn('rate', '참여율'), tabBtn('week', '이번 주'), tabBtn('hot', '전광판'), tabBtn('new', '새로 걸린'), tabBtn('team', '태그')), meEl, list, note,
-        h('button', { class: 'btn gold', type: 'button', onclick: () => openTribeSheet() }, ...withIcon('users', '응원 팀 보기')), feedBtn);
+      // The six tabs are two rows of three on an upright phone (index.html .rank-tabs): one sideways row cut 새로 걸린 and 태그
+      // off, and 응원 팀 보기 is a quiet button, not an amber one standing over the list while it loads (audit 중13).
+      host.append(h('div', { class: 'seg rank-tabs', role: 'group', 'aria-label': '순위 종류' }, tabBtn('today', '오늘'), tabBtn('rate', '참여율'), tabBtn('week', '이번 주'), tabBtn('hot', '전광판'), tabBtn('new', '새로 걸린'), tabBtn('team', '태그')), meEl, list, note,
+        h('button', { class: 'btn ghost rank-teams', type: 'button', onclick: () => openTribeSheet() }, ...withIcon('users', '응원 팀 보기')), feedBtn);
       return () => { rankRefresh = null; };
     }, false, 'steady');
   }
@@ -3955,7 +4004,8 @@ export function createUI(root, hooks) {
         fields.push(h('div', { class: 'field' }, h('label', null, '꾸미기', h('span', { text: worn.length ? worn.join(' · ') : mine ? `보관함 ${mine}개` : '이름표 · 발밑 링 · 택시 · 테두리' })),
           h('button', { class: 'btn ghost shop-open', type: 'button', onclick: () => openShop() }, icon('gift'), h('span', { text: '꾸미기 상점' }), icon('chevronRight'))));
       }
-      host.append(...fields, save); // focus stays on the sheet itself, like every other sheet: the name box is not grabbed on opening
+      host.append(...fields); // focus stays on the sheet itself, like every other sheet: the name box is not grabbed on opening
+      sheetFoot(host, save); // 저장하기 on the first screen on its side and above the keyboard (it was two screens down)
     }, true);
   }
 
@@ -4362,6 +4412,7 @@ export function createUI(root, hooks) {
   }
   function closeLogin() { if (sheet?.login) closeSheet(); }
   // opts.resume: this browser was opened by a handover link, so the sheet says what happens next and the player taps once.
+  let loginForms = 0;
   function openLogin(opts) {
     const env = hooks.authEnv?.() || {};
     const resume = opts?.resume === true && !env.inApp;
@@ -4385,9 +4436,13 @@ export function createUI(root, hooks) {
       const formErr = h('p', { class: 'note login-err', role: 'alert', hidden: true });
       // An id has no mailbox behind it (…@id.wishboard.dev), and the game has no reset by e-mail: said before the account is made.
       const idWarn = h('p', { class: 'note', hidden: true, text: '아이디로 만든 계정은 비밀번호를 잊으면 되찾을 수 없어요. 구글로 연결하면 그럴 걱정이 없어요.' });
-      const submit = h('button', { class: 'btn gold cta', type: 'submit', text: '로그인' });
+      // 로그인 and 처음이면 가입 are the sheet's footer (sheetFoot below): on a phone on its side and with the keyboard up
+      // 로그인 was under the fold. The button stays the form's submit through its form attribute (Enter still sends).
+      const formId = `login-form-${++loginForms}`;
+      const submit = h('button', { class: 'btn gold cta', type: 'submit', form: formId, text: '로그인' });
       const swap = h('button', { class: 'btn ghost', type: 'button', text: '처음이면 가입' });
-      const form = h('form', { class: 'login-form', novalidate: true }, id, pw, agreeRow, idWarn, formErr, submit);
+      const form = h('form', { class: 'login-form', id: formId, novalidate: true }, id, pw, agreeRow, idWarn, formErr);
+      let foot = null;
       const fail = (text) => { formErr.textContent = text || ''; formErr.hidden = !text; };
       const sync = () => {
         const up = mode === 'up';
@@ -4480,6 +4535,7 @@ export function createUI(root, hooks) {
         const routes = Array.isArray(now.routes) ? now.routes : [];
         hooks.handoverFired?.();
         loginPaint = null;
+        foot?.remove(); // the sign-in buttons go with the form
         // The instruction stays in the sheet (a toast would be gone by the time the player comes back to this app).
         host.replaceChildren(...[
           h('div', { class: 'callout', style: { marginTop: 0 } }, routes.length
@@ -4592,6 +4648,8 @@ export function createUI(root, hooks) {
       });
       codeBack.addEventListener('click', () => { codeKeep = null; showCode(false); try { id.focus({ preventScroll: true }); } catch { /* fine */ } });
       host.append(...kids.filter((n) => n && n !== legal.box), ...codeNodes, legal.box);
+      foot = sheetFoot(host, submit, swap);
+      if (foot) formNodes.push(foot); // the code step hides it with the form
       loginPaint = paint;
       paint();
       sync();
@@ -4913,7 +4971,7 @@ export function createUI(root, hooks) {
     proofPush,
     h('button', { class: 'btn ghost', type: 'button', text: '둘러보기', onclick: () => leaveProof() }),
     // 출시 예정 (soon.js): one quiet text link after a board was hung; the four cards open in their own sheet (src 'plaza'), never on the bar.
-    h('button', { class: 'linkbtn proof-soon', type: 'button', text: '준비 중인 기능 보기', onclick: () => openSoon() }),
+    ENABLE_COMING_SOON ? h('button', { class: 'linkbtn proof-soon', type: 'button', text: '준비 중인 기능 보기', onclick: () => openSoon() }) : null,
   );
   root.append(proof);
   // The coming features (soonrules.js): opening the sheet leaves the bar (openSheet does), so nothing is covered.
@@ -6030,7 +6088,8 @@ export function createUI(root, hooks) {
       // 복사 copies); it used to be large amber text cut off at the right. If the clipboard refuses, the whole number
       // appears under it in a box to copy by hand.
       const idShort = accountId.length > 26 ? `${accountId.slice(0, 16)}…${accountId.slice(-6)}` : accountId;
-      const accountBox = h('span', { class: 'idline', title: accountId || null, 'aria-label': accountId ? `계정 번호 ${accountId}` : null, text: accountId ? idShort : '입장하면 발급됩니다' });
+      // A guest's number starts with the code word guest: (worker.js); the line says 손님 instead (audit 하1). 복사 copies it whole.
+      const accountBox = h('span', { class: 'idline', title: accountId || null, 'aria-label': accountId ? `계정 번호 ${accountId}` : null, text: accountId ? idShort.replace(/^guest:/, '손님 · ') : '입장하면 발급됩니다' });
       const idManual = h('div', { class: 'manual-copy', hidden: true });
       const copyBtn = h('button', { class: 'btn ghost', type: 'button', text: '복사', 'aria-label': '계정 번호 복사', style: { height: '44px', padding: '0 14px' }, onclick: async () => {
         if (!accountId) return;
@@ -6082,14 +6141,12 @@ export function createUI(root, hooks) {
       // The four sheets that open from here are one list of rows of the same look (name, then a chevron). 알림 used to be
       // the one amber button among three grey ones, which made it read as the sheet's main action.
       const open = (label, go) => h('button', { type: 'button', onclick: go }, h('span', { text: label }), icon('chevronRight'));
+      // Four short headed groups (2026-11-29 audit 하11: one long list with two folds and the terms at the very bottom):
+      // 소리 · 화면, 알림 · 소식, 계정, 정보. Each fold sits under the heading it belongs to.
+      const head = (text) => h('h3', { class: 'set-head', text });
       host.append(
+        head('소리 · 화면'),
         h('div', { class: 'rowlist', style: { marginTop: 0 } }, sound.el, full?.el),
-        account.childNodes.length ? account : null,
-        h('div', { class: 'rowlist' },
-          pushSetRow(), // 2026-11-29: the row says 켜짐 / 꺼짐 / 차단됨 (the owner: "켜진 게 맞는지 확인하고 싶어")
-          open('받은 소식', () => openInboxSheet()),
-          open('이번 주 코드', () => openCodeSheet()),
-          open('문의하기', () => openSupport())),
         // Fewer rows on the first screen (2026-11-28): the picture settings and the account's details are folded.
         h('details', { class: 'more set-more' },
           h('summary', { text: '화면 · 그래픽' }),
@@ -6097,6 +6154,14 @@ export function createUI(root, hooks) {
           row('화면 밝기', 60, 130, Math.round(s.exposure * 100), v => `${v}%`, v => hooks.setExposure(v / 100)),
           // A phone or an in-app browser always runs the light path (ts3d/quality.js plazaTier): no choice to offer there.
           hooks.lightOnly?.() ? h('p', { class: 'note', text: '휴대폰에서는 가볍고 빠른 그래픽으로 열어요.' }) : h('div', { class: 'field' }, h('label', null, '그래픽 품질'), qSel, qNote)),
+        head('알림 · 소식'),
+        h('div', { class: 'rowlist' },
+          pushSetRow(), // 2026-11-29: the row says 켜짐 / 꺼짐 / 차단됨 (the owner: "켜진 게 맞는지 확인하고 싶어")
+          open('받은 소식', () => openInboxSheet()),
+          open('이번 주 코드', () => openCodeSheet()),
+          open('문의하기', () => openSupport())),
+        head('계정'),
+        account.childNodes.length ? account : null,
         h('details', { class: 'more set-more' },
           h('summary', { text: '내 계정 정보' }),
           h('div', { class: 'holder' },
@@ -6104,6 +6169,7 @@ export function createUI(root, hooks) {
             h('div', { class: 'stat' }, h('small', { text: '닉네임' }), h('b', { text: hooks.nick?.() || '—' })),
             h('div', { class: 'stat' }, h('small', { text: acct.kind === 'id' ? '아이디' : '이메일' }), h('b', { text: acct.text || '없음', title: acct.text || null }))),
           h('div', { class: 'field' }, h('label', null, '계정 번호'), h('div', { class: 'bid' }, accountBox, copyBtn), idManual)),
+        head('정보'),
         statsField(),
         policyLinks(),
         operatorFooter(),
@@ -6164,9 +6230,8 @@ export function createUI(root, hooks) {
         h('div', { class: 'field' }, h('label', null, '분류'), kinds, adsLine),
         h('div', { class: 'field' }, h('label', null, '내용', count), text),
         h('div', { class: 'field' }, h('label', null, '답장 받을 이메일', h('span', { text: '선택' })), email, h('div', null, agreeRow)), // wrapped: .field > label is the field's title row
-        err,
-        go,
       );
+      sheetFoot(host, err, go); // 보내기 with its error line above it, on the first screen
     }, true);
   }
   // 회원 탈퇴: its own step. It lists what goes (worker.js /rt/auth/withdraw, forgetActor and schema.sql withdraw_account), 취소 is the

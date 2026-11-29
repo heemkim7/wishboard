@@ -168,7 +168,7 @@ describe('names and states a screen reader hears', () => {
     const set = ui.slice(ui.indexOf('  function openSettings() {'), ui.indexOf('  function operatorFooter()'));
     assert.match(set, /const sound = switchRow\(\(on\) => icon\(on \? 'soundOn' : 'soundOff'\), '소리', \(\) => soundOn, \(\) => setSoundOn\(!soundOn\)\);/);
     assert.match(set, /b\.setAttribute\('aria-pressed', String\(on\)\);\n\s+state\.textContent = on \? '켜짐' : '꺼짐';/);
-    assert.match(set, /host\.append\(\n\s+h\('div', \{ class: 'rowlist', style: \{ marginTop: 0 \} \}, sound\.el, full\?\.el\),/);
+    assert.match(set, /host\.append\(\n\s+head\('소리 · 화면'\),\n\s+h\('div', \{ class: 'rowlist', style: \{ marginTop: 0 \} \}, sound\.el, full\?\.el\),/); // 2026-11-29: under its group's heading
     assert.equal(/soundBtn|'aria-label': '사운드'/.test(ui), false);
     // 전체 화면: a switch here on touch (where the browser can do it), a tool button in a desktop window
     assert.match(set, /const full = coarse && fsCan\(\) \? switchRow\(\(on\) => icon\(on \? 'fullscreenExit' : 'fullscreen'\), '전체 화면', \(\) => !!fsOn\(\), \(\) => toggleFullscreen\(\)\) : null;/);

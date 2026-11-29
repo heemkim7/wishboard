@@ -646,7 +646,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .sheet :is(.bb-style, .wiz-style) .themes::-webkit-scrollbar { display: none; }
   .sheet :is(.bb-style, .wiz-style) .theme { flex: 0 0 auto; min-width: 84px; height: 44px; align-items: center; justify-content: center; padding: 0 12px; font-size: 13px; }
   .sheet :is(.bb-style, .wiz-style) .theme:hover { transform: none; }
-  .sheet.bill .bb-style .swatches { flex-wrap: nowrap; gap: 6px; padding: 0 3px; } /* room for the chosen one's ring: the scroller clips it */
+  .sheet.bill .bb-style .swatches { flex-wrap: nowrap; gap: 8px; padding: 0 3px; } /* room for the chosen one's ring: the scroller clips it; 8px so the 44px hit areas (::after, -4px) meet without overlapping */
   .sheet.bill .bb-style .swatch { position: relative; flex: none; width: 36px; height: 36px; }
   .sheet.bill .bb-style .swatch::after { content: ""; position: absolute; inset: -4px; }
   /* 직접 고르기: a rainbow ring around the chosen colour, so it does not read as a second 흰색. */
@@ -656,13 +656,16 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .sheet.bill .bb-style input[type=color]::-moz-color-swatch { border: 2px solid var(--surface); border-radius: 50%; }
   .sheet.bill .bb-rest .more { margin-top: 0; }
   /* A phone held upright (and any window under 900px that is not short): one column in the order of use — the preview strip
-     (sticky, at most 19% of the height), the lines and colours, 걸기, then the folded rest — so typing → 걸기 needs no scroll. */
+     (sticky, at most 15% of the height and 120px: 2026-11-29 audit 중2, the 19% strip left the fields about 270px), the lines
+     and colours, 걸기, then the folded rest — so typing → 걸기 needs no scroll. A fold opened from the 사진 광고 line at the top
+     (ui.js photoTip) stops under the strip. */
   @media (max-width: 900px) and (min-height: 521px) {
     .sheet.bill .grid2.bb { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
     .sheet.bill .bb-look { padding-bottom: 8px; background: var(--mat-thick); }
     .sheet.bill .bb-right { margin-top: 2px; }
     .sheet.bill .bb-look .screen { padding: 0; border-radius: 0; background: transparent; }
-    .sheet.bill .bb-look .screen canvas { width: min(100%, calc(19vh * 16 / 9)); margin: 0 auto; }
+    .sheet.bill .bb-look .screen canvas { width: min(100%, calc(min(15vh, 120px) * 16 / 9)); margin: 0 auto; }
+    .sheet.bill .bb-rest > details { scroll-margin-top: 190px; }
   }
   .seg { display: inline-flex; flex-wrap: wrap; padding: 4px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); gap: 4px; }
   .seg button { padding: 9px 14px; border-radius: var(--r); font-size: 13px; font-weight: 700; color: var(--muted); transition: all .2s; }
@@ -1879,7 +1882,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
     .sheet.wiz .screen canvas { width: 100%; height: auto; }
     .sheet.bill .grid2.bb { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 16px; }
     .sheet.bill .grid2.bb .screen { padding: 4px; border-radius: var(--r); }
-    .sheet.bill .grid2.bb .screen canvas { width: min(100%, calc((var(--app-h, 100dvh) - 230px) * 16 / 9)); height: auto; margin: 0 auto; } /* the preview and the slot picker fit the scroller */
+    .sheet.bill .grid2.bb .screen canvas { width: min(100%, calc((var(--app-h, 100dvh) - 270px) * 16 / 9)); height: auto; margin: 0 auto; } /* the preview, the slot picker and 걸기 (ui.js placeGo) fit the scroller */
     .sheet.bill .bb-look .slot-pick { margin-top: 6px; }
     /* A phone on its side: the sheet takes the height and a slimmer header, so the lines and the sticky 걸기 share the scroller. */
     html.touch .sheet.bill { height: calc(var(--app-h, 100dvh) - 20px - var(--safe-t) - var(--safe-b)); max-height: none; }
@@ -1978,6 +1981,101 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .sheet .content > .btn, .sheet .vipcard :is(.btn, .input) { margin-top: max(10px, var(--tap-gap)); }
   /* The sign-in sheet's terms line (two links) under Google로 계속 is its own group (its links were 10px under the button). */
   .sheet .login-terms { margin-top: var(--group-gap); }
+
+  /* ---------- Phone sheets (2026-11-29 audit, the owner: "각 팝업 별 입력하거나 볼 때 스크롤이나 버튼 위치가 불편한 부분이 많아…
+     모바일 위주로, 가로 세로 모두") ----------
+     One cause behind most of it: a sheet had a sticky header and no footer, so on a phone on its side (355px of sheet, 71px
+     of it header) the main button was one or two screens down. Now: */
+  /* 1. The footer (ui.js sheetFoot): the sheet's main button row is the box's last child, sticky at its bottom, above the
+        keyboard too (the modal is the visible viewport). Its fill over the sheet's own is nearly solid, so the fields that
+        scroll under it do not show through. Every child sits flush (the sheet's spacing rules are for rows in the content). */
+  .sheet > .sheet-foot { position: sticky; bottom: 0; z-index: 2; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--tap-gap); margin: 0; padding: 10px 24px calc(14px + var(--safe-b)); background: var(--mat-thick); border-top: 1px solid var(--line); }
+  @media (max-width: 900px) { .sheet > .sheet-foot { padding: 10px 18px calc(12px + var(--safe-b)); } }
+  .sheet > .sheet-foot > * { margin: 0 !important; }
+  .sheet > .sheet-foot > .btn { flex: 1 1 140px; width: auto; justify-content: center; }
+  .sheet > .sheet-foot > .btn:is(.gold, .primary) { flex: 2 1 180px; }
+  .sheet > .sheet-foot > :not(.btn) { flex: 1 0 100%; }
+  .sheet > .sheet-foot > .row { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
+  /* Focus that moves to a field (Tab, the keyboard's next) stops above the footer, not under it. */
+  .sheet:has(> .sheet-foot), .sheet:has(> .wiz-foot) { scroll-padding-bottom: 84px; }
+  /* 2. Short screens (a phone on its side, an upright phone with the keyboard up in an in-app browser): every sheet's
+        header is one 47px row (it was 71px, 20% of the sheet), and the footers are slimmer. */
+  @media (max-height: 520px) {
+    .sheet.sheet > header { padding: 6px 12px 6px 18px; }
+    .sheet.sheet h2 { font-size: 15px; }
+    .sheet.sheet > header .x { width: 34px; height: 34px; font-size: 18px; }
+    html.touch .sheet > header .x::after { inset: -5px; }
+    .sheet.sheet .content { padding-top: 12px; }
+    .sheet.sheet > :is(.sheet-foot, .wiz-foot) { padding-top: 8px; padding-bottom: calc(8px + var(--safe-b)); }
+    html.touch .sheet.bill { height: calc(var(--app-h, 100dvh) - 20px - var(--safe-t) - var(--safe-b)); max-height: none; }
+  }
+  /* 3. 사진 찍어 공유 (audit 상3): the photo is as tall as leaves the sheet's footer (저장 · 복사 · 공유하기) on the first screen,
+        upright too (a full-height portrait photo filled the sheet). */
+  html.touch .shot-preview { width: auto; max-width: 100%; max-height: max(160px, calc(var(--app-h, 100dvh) - 330px)); margin: 0 auto; object-fit: contain; }
+  /* 4. The billboard sheet. On its side 걸기 is in the left column under the preview (ui.js placeGo), so the right column is
+        lines, 배경 and 글자색 with nothing over them (상5). Under 640px wide it is one column at any height: between 520px tall
+        and 640px wide it fell back to the desktop two columns, cut the slot name, broke 72시간 and 포인트 in the middle and
+        scrolled sideways (상6). There the preview is a small strip that scrolls away when the screen is short. */
+  .sheet.bill .bb-look > .bb-go { position: static; margin-top: 8px; padding: 0; background: none; }
+  @media (max-width: 639px) {
+    .sheet.bill .grid2.bb { display: flex; flex-direction: column; align-items: stretch; gap: 0; overflow-x: hidden; }
+    .sheet.bill .bb-look { padding-bottom: 8px; background: var(--mat-thick); }
+    .sheet.bill .bb-look .screen { padding: 0; border-radius: 0; background: transparent; }
+  }
+  @media (max-width: 639px) and (max-height: 520px) {
+    .sheet.bill .bb-look { position: static; }
+    .sheet.bill .bb-look .screen canvas { width: min(100%, calc(72px * 16 / 9)); margin: 0 auto; }
+  }
+  /* Korean breaks between words in a sheet, never inside one (보유 150 포 / 인트); a word longer than its line still wraps. */
+  .sheet { word-break: keep-all; overflow-wrap: anywhere; }
+  .sheet .bb-photo-tip { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; margin: 2px 0 6px; font-size: 13px; font-weight: 700; color: var(--accent); }
+  /* 5. The plaza's controls are not drawn behind an open sheet (audit 중1). The sheets stay a little see-through (the owner,
+        2026-11-29 "배경을 살짝 비치게"): the city shows, the stick, jump, 동작 and 걸기 do not. They are inert under a sheet anyway. */
+  html.touch body.has-sheet #ui > :is(.joy, .acts, .dock, .reacts, .prompt, .waypill, .stay-focus) { visibility: hidden !important; }
+  /* 6. First entry (중3): one card at a time under the left column. The look-around hint waits while a notice is up (ui.js
+        coachStart waits for it too). */
+  html.touch .toasts:has(> .toast) > .coach { display: none; }
+  /* 7. Arriving at a board from /discover (중5): on an upright phone the board's card is one compact card just above the
+        stick, left of the round buttons, so the board in the middle of the view stays clear (it lay over the board). */
+  @media (orientation: portrait) and (max-width: 599px) {
+    html.touch body:has(#ui.focusing) .toasts > .sponsor { position: fixed; top: auto; left: calc(10px + var(--safe-l)); right: calc(76px + var(--safe-r)); bottom: calc(160px + var(--safe-b)); width: auto; max-width: none; padding: 8px 12px; }
+    html.touch body:has(#ui.focusing) .toasts > .sponsor h3 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html.touch body:has(#ui.focusing) .toasts > .sponsor p { display: none; }
+    html.touch body:has(#ui.focusing) .toasts > .sponsor .chips { margin-top: 6px; }
+    html.touch body:has(#ui.focusing) .toasts > .sponsor .row { margin-top: 8px; }
+  }
+  /* 8. ⋯ on an upright phone (중8): it opens from the bottom like the sheets, 닫기 last under the thumb, rows 8px apart. */
+  @media (orientation: portrait) and (max-width: 599px) {
+    html.touch .tools.open { position: fixed; top: auto; left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); bottom: calc(10px + var(--safe-b)); width: auto; gap: 8px; padding: 10px; }
+    html.touch .tools.open > .btn { height: 52px; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) { html.touch .tools.open { gap: 8px; } }
+  /* 9. 응원 순위 (중13): six tabs are two rows of three on an upright phone, all in sight (a sideways row cut 새로 걸린 and 태그). */
+  @media (orientation: portrait) and (max-width: 599px) {
+    html.touch .sheet .seg.rank-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+    html.touch .sheet .seg.rank-tabs button { padding-left: 4px; padding-right: 4px; }
+  }
+  /* 10. 내 캐릭터 (중14): on a short screen the characters are one row that scrolls sideways (72px cells), so 옷 색 is on the
+         first screen and 저장하기 is the footer. */
+  @media (max-height: 520px) {
+    html.touch .sheet .species-grid { display: flex; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+    html.touch .sheet .species-grid::-webkit-scrollbar { display: none; }
+    html.touch .sheet .species-grid button { flex: 0 0 72px; min-height: 64px; }
+    html.touch .sheet .species-grid .pic { max-width: 40px; }
+  }
+  /* 11. States that read as what they are. A disabled amber button is grey (포인트가 부족해요, a plot in use, 공유하기 while
+         its link is made: 하4); the chosen 인기 | 최신 tab is amber, the other a plain outline (하3); a title's badge (72시간,
+         빈 칸, +300) is quiet text, not a pill that looks like a button (하7); the pending +50 beside the points is light text
+         on its amber tint (it was amber on amber, 3.6:1: 하6). */
+  .btn:is(.gold, .primary):disabled { color: var(--dim); background: var(--surface-2); border-color: var(--line); }
+  .wish-tab { background: transparent; }
+  .wish-tab.on { color: var(--accent); background: var(--accent-weak); border-color: var(--accent); }
+  .sheet h2 .badge { padding: 0; background: none; border: 0; color: var(--muted); font-weight: 600; }
+  html .id-coin .pend:not(.warn) { color: var(--text); }
+  /* 12. 설정 (하11): four headed groups. */
+  .sheet .set-head { margin: 20px 0 8px; font: 800 13px/1.3 var(--font); letter-spacing: .02em; color: var(--muted); }
+  .sheet .content > .set-head:first-child { margin-top: 0; }
+  .sheet .set-head + .rowlist, .sheet .set-head + .acct { margin-top: 0; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     .todo-row.pop .ck { animation: none; } /* 오늘 할 일: the check just changes */

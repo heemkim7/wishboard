@@ -46,8 +46,11 @@ describe('board sheet: preview, lines, colours and 걸기 on the first screen', 
   const start = ui.indexOf("host.append(h('div', { class: 'grid2 bb' },");
   const block = ui.slice(start, ui.indexOf("showZone(zone && zone !== 'tower'", start));
   it('the preview and slot picker are one block, 걸기 its own, the lines and colours the main block', () => {
-    assert.match(block, /h\('div', \{ class: 'bb-look' \}, h\('div', \{ class: 'screen' \}, canvas\), pick\),\s*h\('div', \{ class: 'bb-right' \},/);
-    assert.match(block, /class: 'bb-main' \},[\s\S]*\.\.\.lines\), linesErr,[\s\S]*class: 'bb-style' \},\s*themes,\s*inks\)\),\s*h\('div', \{ class: 'bb-go' \}, relightBtn, go, balance, goErr, bidIn\),\s*h\('div', \{ class: 'bb-rest' \},/);
+    // 2026-11-29: the blocks are named first, so 걸기 (goBox) can sit in the left column on a phone on its side (placeGo).
+    assert.match(ui, /const goBox = h\('div', \{ class: 'bb-go' \}, relightBtn, go, balance, goErr, bidIn\);/);
+    assert.match(ui, /const look = h\('div', \{ class: 'bb-look' \}, h\('div', \{ class: 'screen' \}, canvas\), pick\);/);
+    assert.match(ui, /const mainBox = h\('div', \{ class: 'bb-main' \},[\s\S]*?\.\.\.lines\), linesErr,\s*h\('div', \{ class: 'bb-style' \},\s*themes,\s*inks\)\);/);
+    assert.match(block, /\n\s+look,\s*h\('div', \{ class: 'bb-right' \},\s*photoTip,\s*mainBox,\s*goBox,\s*h\('div', \{ class: 'bb-rest' \},/);
   });
   it('배경 and 글자색 are no longer folded away; emoji, link and the gift mode are', () => {
     const more = ui.slice(ui.indexOf("const more = h('details', { class: 'more bb-more' },"), ui.indexOf("go.addEventListener('click', () => placeBoard('claim'));"));
