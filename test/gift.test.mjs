@@ -276,6 +276,51 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
     assert.equal(replyLabel({ to: '민지', from: '' }), '고마워 전광판 걸기');
     assert.equal(replyLabel(null), '고마워 전광판 걸기');
   });
+  // 2026-11-29 (the owner's review): the recipient page's bar at the foot, three things in this order.
+  const barOf = (P) => P.all('div').find((n) => /^actbar\b/.test(n.className));
+  const barBtns = (P) => P.controls(barOf(P));
+  it('the recipient page\'s bar: a line in the 롤링페이퍼, the film saved or shared, a free board of one\'s own (gold), in that order', async () => {
+    const P = pageOf(view(), KST('2026-11-25T19:00:00'));
+    try {
+      await P.load('giftpage.js');
+      const bar = barOf(P); assert.ok(bar, 'the bar'); assert.equal(bar.attrs.role, 'region'); assert.equal(bar.parent, P.app, 'at the foot of the page, outside the columns');
+      assert.deepEqual(barBtns(P).map((n) => n.textContent), ['롤링페이퍼 한 줄 남기기', '15초 축하 영상 저장·공유', '나도 친구에게 무료로 전광판 선물하기']);
+      const give = barBtns(P)[2]; assert.equal(give.tag, 'a'); assert.equal(give.href, '/gift?ref=abcd1234'); assert.match(give.className, /\bgold\b/);
+      // ① the cursor in the paper's line (no sign-in: the form mints a guest only on sending)
+      await P.press(barBtns(P)[0]); await P.timers();
+      assert.equal(P.doc.activeElement?.tag, 'textarea'); assert.equal(P.doc.activeElement.attrs['aria-label'], '메시지');
+      // a field with the cursor: the bar steps aside, and comes back after
+      P.doc.activeElement.matches = () => true; for (const f of P.docOn.focusin) f();
+      assert.equal(bar.className, 'actbar off');
+      P.doc.activeElement = null; for (const f of P.docOn.focusout) f(); await P.timers();
+      assert.equal(bar.className, 'actbar');
+      // ② in an app's own browser (KakaoTalk): neither the share sheet nor a download works there, so it says how
+      navigator.userAgent = 'Mozilla/5.0 KAKAOTALK 10.4.5';
+      await P.press(barBtns(P)[1]);
+      assert.equal(P.says(/^오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장하세요$/), true);
+      navigator.userAgent = 'Mozilla/5.0 Instagram 300.0'; // plaza-account.js isInAppWebView's list counts too
+      await P.press(barBtns(P)[1]); assert.equal(P.says(/다른 브라우저로 열기/), true);
+    } finally { P.done(); }
+  });
+  it('the bar before the reveal: no film yet (it says when), the paper and the free board work; a closed paper is read, not written; none on the owner\'s page', async () => {
+    let P = pageOf(view({ phase: 'before', paper: null, open: false }), KST('2026-11-22T12:00:00'));
+    try {
+      await P.load('giftpage.js');
+      const [line, film, give] = barBtns(P);
+      assert.equal(line.textContent, '롤링페이퍼 한 줄 남기기'); assert.equal(film.disabled, true); assert.equal(film.textContent, '15초 영상 · 11월 25일에 열려요');
+      assert.equal(film.attrs['aria-label'], '15초 축하 영상 저장·공유 · 11월 25일 (수)에 열려요'); assert.match(give.className, /\bgold\b/);
+    } finally { P.done(); }
+    P = pageOf(view({ takes: false, occ: 'me' }), KST('2026-11-30T12:00:00'));
+    try { await P.load('giftpage.js'); assert.equal(barBtns(P)[0].textContent, '응원 메시지 보기'); } finally { P.done(); }
+    P = fakeDom({ path: '/g/abcd1234', data: { id: 'abcd1234', gift: view(), now: KST('2026-11-25T19:00:00'), media: false }, at: KST('2026-11-25T19:00:00'), store: { masil_gt: GUEST(), kts_gmine: JSON.stringify(['abcd1234']) },
+      respond: (url, opt) => (url === '/rt/gift/abcd1234' && !opt.method ? { ok: true, own: true, gift: view(), mine: { kids: 0, vd: 0, at: 1, lk: 1 } } : null) });
+    try {
+      await P.load('giftpage.js');
+      assert.ok(P.btn(/^공유하기$/), 'the owner\'s page'); assert.equal(barOf(P), undefined, 'the owner keeps its own actions');
+      await P.press(P.btn(/받는 사람에게 보이는 화면/));
+      assert.ok(barOf(P), 'the owner\'s preview shows the bar as the recipient sees it');
+    } finally { P.done(); }
+  });
   it('the recipient page: after the film the reply is the first button; one tap opens the maker filled in, one more hangs it as a reply', async () => {
     const g = view(), made = view({ id: 'rrrrrrrr', to: '지수', from: '민지', occ: 'thanks', msg: REPLY_MSG, th: 'night' });
     const P = pageOf(g, KST('2026-11-25T19:00:00'), { respond: (u, o) => (u === '/rt/gift' && o.method === 'POST' ? { ok: true, id: made.id, url: 'https://sq.example/g/' + made.id, gift: made, mine: { kids: 0, vd: 0, at: 1, lk: 1 }, media: false } : null) });

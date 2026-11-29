@@ -7,6 +7,7 @@ import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './gif
 import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611291014';
 import { icon } from './uiicons.js?v=202611291014';
 import { SCENES, REAL_DIR, plateUrls, musicUrls, plateFault, realFileName, realReason, inAppBrowser, lowFor, scenesToDrop } from './realrules.js?v=202611291014';
+import { isInAppWebView } from './plaza-account.js'; // the Worker bundles it: no query
 import { soonBlock } from './soon.js?v=202611291014'; // 출시 예정: the four coming features and their interest button (owner pages only)
 
 const $app = document.getElementById('app');
@@ -155,7 +156,7 @@ setInterval(() => { for (const f of TICK) { try { f(); } catch { /* one bad line
 // for its first second, seen on a slow phone as an empty D-3), then every second while it is on the page.
 // fn gives the words, or [an icon, the words] (the icon is made again each second, like the words).
 function live(el, fn) { const set = (v) => { if (Array.isArray(v)) el.replaceChildren(...v); else el.textContent = v; }; const run = () => { if (!el.isConnected) { TICK.delete(run); return; } set(fn()); }; set(fn()); TICK.add(run); return el; }
-function clear() { try { document.documentElement.classList.remove('mkpage'); } catch { /* a page without classes */ } TICK.clear(); STAGES.forEach((s) => s.stop()); STAGES.clear(); REAL_RUN?.ctl.abort(); $app.replaceChildren(); window.scrollTo(0, 0); } // a 실사 영상 being made stops with its view
+function clear() { BAR = null; try { document.documentElement.classList.remove('mkpage'); document.documentElement.classList.remove('hasbar'); } catch { /* a page without classes */ } TICK.clear(); STAGES.forEach((s) => s.stop()); STAGES.clear(); REAL_RUN?.ctl.abort(); $app.replaceChildren(); window.scrollTo(0, 0); } // a 실사 영상 being made stops with its view
 const STAGES = new Set();
 
 // The 9:16 stage: the stored video when there is one this browser can play, else the drawn film. opts: { watermark, auto, quiet,
@@ -844,6 +845,7 @@ function visit(g, { preview = false, swap = null } = {}) {
     const right = swap?.right || h('div', {}, paper, cta(g));
     if (swap) swapLeft(swap, left, null);
     else put(top(ME), back, h('div', { class: 'cols' }, left, right), foot());
+    setBar(actBar(g, { paper }));
     // A 점등식 board: at its start the page becomes the board (the reveal), and at midnight of its day the hidden preview says the time.
     // Any other board turns at 00:00 of its day too when the page came without its line (g.hide: the Worker keeps the line and the sender
     // from anyone but the owner until the reveal, giftrules.js publicView): at the reveal the page reads the board again (one GET; a few
@@ -898,6 +900,7 @@ function visit(g, { preview = false, swap = null } = {}) {
   const posted = card(h('h2', {}, icon('board'), '광장에 걸린 글'), h('p', { class: 'big', style: 'font-size:22px', text: toLine(g) }), h('p', { style: 'font-weight:800;margin:4px 0', text: g.msg || O.hint }), g.from && !ME ? h('p', { class: 'sub', text: 'From. ' + g.from }) : null, rp);
   if (swap) swapLeft(swap, left, posted);
   else put(top(ME), back, h('div', { class: 'cols' }, left, h('div', {}, posted, paper, cta(g))), foot());
+  setBar(actBar(g, { st, paper }));
 }
 // The page turning by itself (visit swap): the new left column in place of the old one, the 📺 card (or nothing) at the top of the right
 // column. The 롤링페이퍼 card is never taken out of the page. When the person is in it (a field focused or holding text) it is kept where
@@ -912,6 +915,48 @@ function swapLeft(swap, left, lead) {
   const y1 = inPaper ? swap.paper.getBoundingClientRect?.().top : NaN;
   if (Number.isFinite(y0) && Number.isFinite(y1) && y1 !== y0) { try { window.scrollBy(0, y1 - y0); } catch { /* the page stays where it is */ } }
   if (at && fields.includes(at) && document.activeElement !== at) { try { at.focus({ preventScroll: true }); } catch { /* focus stays */ } }
+}
+// ---- the recipient page's action bar (2026-11-29, the owner's review) --------------------------------------------------------------
+// Fixed at the foot of the recipient page (and of the owner's "받는 사람에게 보이는 화면" preview, so the owner sees what is shown), three
+// things in this order: ① a line in the 롤링페이퍼 (the form below: no sign-in, a nickname and a line), ② the 15-second film saved or shared
+// (saveVideo: the share sheet with the file where the phone takes it, else a download; in an app's own browser, which can do neither, a
+// short how-to), ③ a free board of one's own (/gift, the gold one). Before the reveal there is no film yet: ② says when it opens and does
+// nothing. The owner's own page keeps its own actions (링크 보내기 first) and has no bar. While a field has the cursor, or the keyboard
+// takes the screen, the bar steps aside so it never covers what is being typed.
+let BAR = null;
+const IN_APP_SAVE = '오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장하세요';
+const inAppNow = () => { const ua = navigator?.userAgent; return isInAppWebView(ua) || inAppBrowser(ua); };
+function setBar(bar) {
+  BAR?.remove(); BAR = bar;
+  if (bar) $app.append(bar);
+  try { document.documentElement.classList[bar ? 'add' : 'remove']('hasbar'); } catch { /* a page without classes */ }
+}
+function barAside() {
+  if (!BAR) return;
+  const a = document.activeElement, typing = !!a?.matches?.('input, textarea, select, [contenteditable]');
+  const vv = window.visualViewport, keys = !!vv && Number(window.innerHeight) > 0 && vv.height < window.innerHeight * 0.75; // a phone's keyboard is up
+  BAR.className = 'actbar' + (typing || keys ? ' off' : '');
+}
+document.addEventListener('focusin', barAside);
+document.addEventListener('focusout', () => setTimeout(barAside, 0)); // the next field may take the cursor right after
+try { window.visualViewport?.addEventListener('resize', barAside); } catch { /* no visual viewport: focus alone decides */ }
+function actBar(g, { st = null, paper = null } = {}) {
+  const ME = isMe(g), note = h('p', { class: 'okmsg', role: 'status' });
+  const word = ME ? '응원 메시지' : '롤링페이퍼';
+  const line = h('button', { class: 'btn', type: 'button', onclick: () => {
+    const field = g.takes ? paper?.paperField : null;
+    try { paper?.scrollIntoView?.({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch { /* the page stays */ }
+    if (field) setTimeout(() => { try { field.focus({ preventScroll: true }); } catch { field.focus(); } }, 350); // after the scroll, so the keyboard does not jump it
+  } }, icon('envelope'), g.takes ? word + ' 한 줄 남기기' : word + ' 보기');
+  const film = st
+    ? h('button', { class: 'btn', type: 'button', onclick: () => {
+      if (inAppNow()) { say(note, IN_APP_SAVE, true); return; }
+      try { st.box.scrollIntoView?.({ block: 'center' }); } catch { /* the film is on the page either way */ }
+      saveVideo(g, st, film, note);
+    } }, icon('share'), '15초 축하 영상 저장·공유')
+    : h('button', { class: 'btn', type: 'button', disabled: true, 'aria-label': '15초 축하 영상 저장·공유 · ' + dayText(g.day) + '에 열려요' }, icon('film'), '15초 영상 · ' + dayText(g.day).replace(/ \(.\)$/, '') + '에 열려요');
+  const give = h('a', { class: 'btn gold', href: '/gift?ref=' + g.id, onclick: () => beacon(g.id, 'cta') }, icon('gift'), '나도 친구에게 무료로 전광판 선물하기');
+  return h('div', { class: 'actbar', role: 'region', 'aria-label': '이 페이지에서 할 수 있는 일' }, h('div', { class: 'in' }, note, line, film, give));
 }
 // ---- 실사 축하 영상 (realvideo.js) -----------------------------------------------------------------------------------------------
 // The owner's card: the seven AI scenes (their stills from /assets/plates/, versioned by index.json); a scene's video and corner track
@@ -1261,7 +1306,9 @@ function paperCard(g, sent = null) {
     try { sent?.(); } catch { /* the line went */ }
   } }, h('div', { class: 'field' }, nick), h('div', { class: 'field' }, h('div', { class: 'label' }, '메시지', cnt), txt), btn, msg,
   h('p', { class: 'fine', text: '닉네임과 메시지는 링크를 받은 사람 누구나 볼 수 있어요. 계정 번호는 다른 사람에게 보이지 않아요. 한 사람이 3개까지 남길 수 있고, 그날이 지나고 7일 뒤에 지워져요.' }));
-  return card(head(), list, h('div', { style: 'height:12px' }), form);
+  const box = card(head(), list, h('div', { style: 'height:12px' }), form);
+  box.paperField = txt; // the action bar's 롤링페이퍼 한 줄 남기기 brings the cursor here
+  return box;
 }
 
 // ---- start ----------------------------------------------------------------------------------------------------------------------

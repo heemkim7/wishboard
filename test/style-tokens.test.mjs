@@ -58,12 +58,12 @@ describe('one set of tokens for the pages outside the plaza (D1)', () => {
       assert.equal(/gradient\(|text-shadow/.test(s), false, f);
       for (const old of ['#07061a', '#3a1150', '#14205a', '#5b21ff', '#ff4fa3', '#0a0e1c', '#141a2e', '#1c2440']) assert.equal(s.toLowerCase().includes(old), false, `${f}: ${old}`);
       const blurred = [...s.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*backdrop-filter:\s*var\(--mat-blur\)/g)].map((m) => m[1].trim());
-      assert.deepEqual(blurred, f === 'gift.html' ? ['.mk .pv', '.mk .nav'] : [], f + ': where it blurs');
+      assert.deepEqual(blurred, f === 'gift.html' ? ['.mk .pv', '.mk .nav', '.actbar'] : [], f + ': where it blurs (2026-11-29: the recipient page\'s action bar too)');
     }
     const g = css(read('gift.html'));
-    assert.match(g, /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\) \{ \.mk \.pv, \.mk \.nav \{ background: var\(--mat-solid\); \} \}/);
-    assert.match(g, /@media \(prefers-reduced-transparency: reduce\) \{ \.mk \.pv, \.mk \.nav \{ background: var\(--mat-solid\); -webkit-backdrop-filter: none; backdrop-filter: none; \}/);
-    assert.match(g, /html\.lowfx \.mk \.pv, html\.lowfx \.mk \.nav \{ background: var\(--mat-solid\); -webkit-backdrop-filter: none; backdrop-filter: none; \}/);
+    assert.match(g, /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\) \{ \.mk \.pv, \.mk \.nav, \.actbar \{ background: var\(--mat-solid\); \} \}/);
+    assert.match(g, /@media \(prefers-reduced-transparency: reduce\) \{ \.mk \.pv, \.mk \.nav, \.actbar \{ background: var\(--mat-solid\); -webkit-backdrop-filter: none; backdrop-filter: none; \}/);
+    assert.match(g, /html\.lowfx \.mk \.pv, html\.lowfx \.mk \.nav, html\.lowfx \.actbar \{ background: var\(--mat-solid\); -webkit-backdrop-filter: none; backdrop-filter: none; \}/);
     assert.match(read('giftpage.js'), /deviceMemory\) \|\| 8\) <= 4\) document\.documentElement\.classList\.add\('lowfx'\)/);
     const share = /<style>([\s\S]*?)<\/style>/.exec(sharePage({ title: 't', big: 'b' }))[1];
     assert.equal(/gradient\(|text-shadow|backdrop-filter/.test(share), false, 'sharepage.js');
