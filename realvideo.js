@@ -356,7 +356,7 @@ function upload(gl, unit, t, src) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bin
 // "AI 합성" bottom right: composite.py caption_layer pos 'br' (33 px bold, right 36 px, ink bottom 48 px at 1080 wide, white 70 %, shadow).
 // mark: the free video's 'WISH BOARD · <host>' too (giftrules.js paintBrand, 2026-11-29): the strip is then the frame's whole width from the
 // mark's top down (the shader places it by its size, bottom right, so 'AI 합성' stays where it was). W, H: the output frame.
-function captionCanvas(scale, mark = true, W = 1080, H = 1920) {
+export function captionCanvas(scale, mark = true, W = 1080, H = 1920) {
   const k = scale, top = mark ? brandBox(W, H).top - 4 : 0, w = mark ? W : Math.ceil(240 * k), h = mark ? H - top : Math.ceil(90 * k), c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'); g.font = `800 ${Math.round(33 * k)}px ${GIFT_SANS}`; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
   const x = w - 36 * k, y = h - 48 * k;

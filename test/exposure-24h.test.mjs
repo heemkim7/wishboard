@@ -52,7 +52,7 @@ describe('one constant drives the free window', () => {
     // the page's lines read the constant (no number typed in)
     const page = read('giftpage.js');
     assert.equal(/6시간|12시간/.test(page), false, 'giftpage.js names no hours of its own');
-    assert.match(page, /const PLACE_LINE = '[^']*' \+ spanText\(GIFT\.hours\) \+ '/);
+    assert.match(page, /const PLACE_LINE = '가상 타임스퀘어 거리 전광판 ' \+ GIFT_SCREENS\.length \+ '곳 중 한 곳에 ' \+ spanText\(GIFT\.hours\) \+ '/, 'the screens and the hours: both the code\'s');
     assert.match(page, /windowText\(w\.a, w\.b\) \+ ' · ' \+ spanText\(GIFT\.hours\)/);
     assert.match(page, /전광판을 ' \+ spanText\(GIFT\.hours\) \+ ' 무료로 걸어 줄 수 있어요/);
     const code = (f) => read(f).split('\n').filter((l) => !/^\s*(\/\/|\/\*\*|\*)/.test(l)).join('\n'); // comments may give examples

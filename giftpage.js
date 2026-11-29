@@ -1,7 +1,7 @@
 // 선물 전광판 light pages (gift.html): the maker at /gift and the board page at /g/<id> (owner preview with the price ladder, the
 // recipient page, the 롤링페이퍼). No three.js, no realtime room, no Supabase client: what the page needs from the Worker comes inline in
 // #gift-data (the Worker renders /g/<id>), the rest is a few small JSON calls. Text people wrote is only set with textContent.
-import { GIFT, GIFT_ID, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard, spanText } from './giftrules.js';
+import { GIFT, GIFT_ID, GIFT_SCREENS, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard, spanText } from './giftrules.js';
 import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText, towerBands, towerBandOf } from './towerrules.js';
 import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './giftart.js?v=202611291014';
 import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611291014';
@@ -64,17 +64,7 @@ const foot = (...more) => h('footer', { class: 'foot' }, ...more.map((t) => h('p
 const screenName = (s) => { const m = /^(STREET|PLOT)_(\d+)$/.exec(String(s || '')); return m ? m[2] + (m[1] === 'STREET' ? '번 메인거리 전광판' : '번 건물 앞 전광판') : '거리 전광판'; };
 const screenZone = (s) => { const m = /^(STREET|PLOT)_(\d+)$/.exec(String(s || '')); return !m ? '' : m[1] === 'PLOT' ? '위시 스트리트' : Number(m[2]) > 30 ? '광장 한가운데' : '메인거리 건물 벽'; };
 // 어디에 걸리나, before a board is made: what the code does to every free board (giftrules.js GIFT.hours on one of GIFT_SCREENS).
-const PLACE_LINE = '가상 타임스퀘어 거리 전광판 68곳 중 한 곳에 ' + spanText(GIFT.hours) + ' · 3D 광장에 온 누구나 봐요'; // after the pin icon
-// icons/street.jpg, a capture of the 3D plaza's street at night (giftart.js paintStreet's ground): asked once, when a page first paints a street.
-// -> the image once it has loaded, else null (then: done runs when it has).
-let STREET = null;
-function streetImg(done) {
-  if (STREET?.ok) return STREET.img;
-  if (typeof Image === 'undefined') return null;
-  if (!STREET) { const img = new Image(); STREET = { img, ok: false, waits: new Set() }; img.decoding = 'async'; img.onload = () => { STREET.ok = true; for (const f of STREET.waits) { try { f(); } catch { /* a view that went */ } } STREET.waits.clear(); }; img.src = '/icons/street.jpg?v=1'; }
-  if (done) STREET.waits.add(done);
-  return null;
-}
+const PLACE_LINE = '가상 타임스퀘어 거리 전광판 ' + GIFT_SCREENS.length + '곳 중 한 곳에 ' + spanText(GIFT.hours) + ' · 3D 광장에 온 누구나 봐요'; // after the pin icon
 // 카드 스타일 (giftart.js onBoards): a canvas with a board on it is painted again when a style's module or fonts arrive, while it is on the
 // page (the first paint may be the LED board or the fallback faces). The listener goes with the canvas: once it has left the page, or
 // when it never came onto it. -> fn.
@@ -347,7 +337,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   const f = { to: nick, from: '', occ: ME ? 'me' : 'bday', msg: '', th: '', day: today, at: 'now', ...prefill };
   let kind = ''; // 내 전광판: the kind chip last pressed (only seeds the line)
   const cv = h('canvas', { class: 'preview', width: 1024, height: 576, 'aria-label': '가상 타임스퀘어 거리 전광판에 걸린 모습 미리보기' });
-  let raf = 0; const repaint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paintStreet(cv, { id: 'preview', ...f, th: f.th || OCCASIONS[f.occ].th, cs: styleOf(f) }, streetImg(repaint)); if (step === STYLE_STEP) paintThumbs(); }); };
+  let raf = 0; const repaint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paintStreet(cv, { id: 'preview', ...f, th: f.th || OCCASIONS[f.occ].th, cs: styleOf(f) }, null); if (step === STYLE_STEP) paintThumbs(); }); };
   repaintOn(cv, repaint);
   // A refused field: its line is read out (role alert), the field says it is wrong and points at the line, until it is typed in again.
   const errs = {}; const err = (k) => (errs[k] = h('p', { class: 'err', id: 'err-' + k, role: 'alert' }));
@@ -628,7 +618,7 @@ function whereBlock(g, { owner: own = false } = {}) {
   const line = h('p', { class: 'where' }, icon('pin'), h('b', { text: screenName(g.scr) }), zone ? ' · ' + zone : '', ' ', tag);
   const when = h('p', { class: 'fine whenl', text: windowText(g.a, g.b) + ' · ' + hours + ' · 누가 그 화면을 켜면 빈 거리 전광판으로 옮겨요' });
   const scene = h('canvas', { class: 'preview scene', width: 1024, height: 576, role: 'img', 'aria-label': `${screenName(g.scr)}에 걸린 ${boardTitle(g)}` });
-  const paint = () => paintStreet(scene, g, streetImg(paint)); repaintOn(scene, paint)();
+  const paint = () => paintStreet(scene, g, null); repaintOn(scene, paint)(); // giftscene.js draws the street itself (no photo to fetch)
   const label = () => { const l = plazaLook(g, now()); return l === 'live' ? '3D 광장에서 내 전광판 보기' : l === 'replay' ? (now() < Number(g.a) ? '3D 광장에서 미리 보기' : '3D 광장에서 다시 보기') : ''; };
   const go = h('a', { class: 'btn go3d', href: '/?gb=' + g.id, onclick: (e) => { beacon(g.id, 'go'); toPlaza(e, 'go', g.id); } });
   const paintGo = () => { const t = label(); go.hidden = !t; return t ? [icon('map'), t] : ''; };
