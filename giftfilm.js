@@ -7,10 +7,10 @@
 // 2026-11-29 (growth plan module 2): the headline counts the friends ("{받는사람}님을 위해 친구 N명이 모였어요"), their 롤링페이퍼 lines flow in
 // a news ticker along the foot (the 합본 에디션 from tier 2), and the free film's watermark is that bar's channel plate (filmrules.js
 // decides, tickerFor / paintTicker here paint it, gift.js paints the same over the plaza's recording).
-import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, brandHost, brandWord, brandHostText } from './giftrules.js';
+import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, brandHost, brandWord, brandHostText, paintWash } from './giftrules.js';
 import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611300040';
 import { crowdLook, paintNeonRect } from './crowdart.js?v=202611300040';
-import { filmHeadline, tickerOf, tickerBox, tickerIn, fitTicker, tickerRuns, plateOf, FILM_MARK } from './filmrules.js?v=202611300040';
+import { filmHeadline, tickerOf, tickerBox, tickerIn, fitTicker, tickerRuns } from './filmrules.js?v=202611300040';
 
 export const FILM_MS = 15000;
 // The longest a recording waits for the board's card style and its fonts (boards/index.js cardReady) before it starts; past it the board
@@ -169,6 +169,7 @@ export function createFilm(canvas, gift, opts = {}) {
       g.save(); g.translate(x, y); g.rotate(age * p.rs); g.fillStyle = p.c; g.fillRect(-6 * p.w, -3, 12 * p.w, 6); g.restore();
     }
     drawCrowd(g, scene.crowd, t, W, H);
+    if (tick.mark) paintWash(g, W, H, tick.word); // faint copies of the name, behind the words (not on a clean board)
     // Words: the opening line, then the day's words; the bar of lines and the watermark on the free film (giftrules.js filmMark: not on a
     // board whose 축하 영상 세트 or 메인 타워 주인공 order is published, its view's clean).
     // The headline (filmrules.js filmHeadline: the friends counted, 내 전광판 without "위해"), below the story apps' top 15 % since 2026-11-29.
@@ -239,17 +240,15 @@ export function tickerFor(g, { now = Date.now(), look = crowdLook(g, { motion: t
 }
 /**
  * Paints the bar at film time t on a 2D context c (W x H, 9:16) for a tickerFor state s: the bar comes up at FILM_TICKER.t0 and its lines
- * scroll right to left; on a free film the plate ('WISH BOARD' over the host, white at FILM_MARK.alpha) holds the bar's left end the whole
- * film, alone when there is no bar. The 합본 에디션: a neon top edge, the tab "합본 에디션 · 친구 N명" above the plate, larger type, the names
- * in the neon. Words through fillText only.
+ * scroll right to left. The 합본 에디션: a neon top edge, the tab "합본 에디션 · 친구 N명", larger type, the names in the neon.
+ * The name is paintWash, not a plate on this bar. Words through fillText only.
  */
 export function paintTicker(c, W, H, t, s) {
-  if (!s || (!s.tk && !s.mark)) return;
+  if (!s?.tk) return;
   const tk = s.tk, ed = !!tk?.edition, box = tickerBox(W, H, ed), font = (w, px) => `${w} ${px}px ${GIFT_SANS}`;
   c.save();
   c.textAlign = 'left'; c.textBaseline = 'middle';
-  if (s.mark && (!s.plate || s.plateW !== W)) { s.plate = plateOf(W, box, (x, px, w) => { c.font = font(w, px); return c.measureText(x).width; }, s.word, s.host); s.plateW = W; }
-  const plate = s.mark ? s.plate : null, x0 = plate ? plate.w : 0;
+  const x0 = 0;
   const a = tk ? tickerIn(t) : 0;
   if (a > 0) {
     const dy = Math.round((1 - a) * box.h * 0.5), top = box.top + dy, y = top + box.h / 2;
@@ -277,13 +276,6 @@ export function paintTicker(c, W, H, t, s) {
     }
     c.restore();
     c.globalAlpha = 1;
-  }
-  if (plate) {
-    c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(0, box.top, plate.w, box.h);
-    c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(plate.w - 2, box.top + Math.round(box.h * 0.18), 2, Math.round(box.h * 0.64)); // the plate's edge
-    c.fillStyle = `rgba(255,255,255,${FILM_MARK.alpha})`;
-    c.font = font(800, plate.wordSize); c.fillText(plate.word, plate.pad, plate.wordY);
-    if (plate.host) { c.font = font(600, plate.hostSize); c.fillText(plate.host, plate.pad, plate.hostY); }
   }
   c.restore();
 }

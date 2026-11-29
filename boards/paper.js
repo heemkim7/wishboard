@@ -596,9 +596,9 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   const name = arr(String(g.to || '').trim()).slice(0, 12).join('') || (me ? '나' : '당신');
   words(c, P, opts.lay || LAY0, String(g.head || '') || name, ...(Array.isArray(g.ha) ? g.ha : [0, 0]), g.lone ? '' : String(g.msg || '').trim() || P.hint,
     me ? '' : String(g.from || '').trim(), x0, x1, VH);
-  // the foot: WISH BOARD (and the plaza's name on the link card), then the count of friends' messages as a small paper tag
+  // the foot: Wish Board (and the plaza's name on the link card), then the count of friends' messages as a small paper tag
   const n = Math.max(0, Math.floor(Number(g.n) || 0));
-  const foot = (opts.share || opts.brand) ? 'WISH BOARD   ·   뉴욕 타임스퀘어 가상 광장' : 'WISH BOARD';
+  const foot = (opts.share || opts.brand) ? 'Wish Board   ·   뉴욕 타임스퀘어 가상 광장' : 'Wish Board';
   c.font = `700 13px ${SERIF}`; spacing(c, 3);
   press(c, P, foot, x0, VH - 54, P.mute, 0.9);
   const fw = c.measureText(foot).width; spacing(c, 0);

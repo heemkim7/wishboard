@@ -254,7 +254,7 @@ export const WHY_CHIP = Object.freeze({ gold: '밤 9시 주인공', ann: '기념
 // The text a prime screen paints for an entry (ts3d draws it; the server never does).
 export function primeCard(e, day = '') {
   if (!e) return null;
-  if (e.wait) return { chip: '밤 9시 주인공', head: '9시 주인공을 정하는 중', sub: '오늘 9시 전까지 서로 다른 사람이 가장 많이 응원한 팀', foot: '응원 팀 명당 · WISH BOARD' };
+  if (e.wait) return { chip: '밤 9시 주인공', head: '9시 주인공을 정하는 중', sub: '오늘 9시 전까지 서로 다른 사람이 가장 많이 응원한 팀', foot: '응원 팀 명당 · Wish Board' };
   const n = Math.floor(Number(e.n) || 0).toLocaleString('en-US');
   const sub = e.why === 'gold' ? `오늘 9시 전까지 서로 다른 ${n}명이 응원했어요`
     : e.why === 'ann' ? (e.label || '오늘은 이 팀의 기념일') : e.why === 'hot' ? `어제 팀원 ${pct(e.rate)}가 응원했어요`

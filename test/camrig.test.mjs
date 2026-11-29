@@ -649,7 +649,7 @@ describe('small rules', () => {
     const at = w.indexOf("capture({ me: withMe = false, band = '', photo = '' } = {}) {"), cap = w.slice(at, w.indexOf('g.fillText(words', at));
     assert.ok(at > 0 && cap.length > 100);
     assert.ok(cap.indexOf('me.tag.visible = !!withMe;') > 0 && cap.indexOf('me.tag.visible = !!withMe;') < cap.indexOf('composer.render()'), 'without { me: true } my tag is off for the render');
-    assert.match(cap, /const words = String\(band \|\| ''\) \|\| 'WISH BOARD · 모두의 전광판';/, 'the default band is today\'s');
+    assert.match(cap, /const words = String\(band \|\| ''\) \|\| 'Wish Board · 모두의 전광판';/, 'the default band is today\'s');
     assert.match(cap, /finally \{ me\.tag\.visible = tagOn; \}/);
   });
   it('rings are quiet while their gap runs (no points: PLAY.ring), and a lost context is handled', () => {

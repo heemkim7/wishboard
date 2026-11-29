@@ -1,4 +1,4 @@
-// 2026-11-29 (the owner's review): the free films carry 'WISH BOARD · <host>' just above the bottom fifth of the 9:16 frame, where
+// 2026-11-29 (the owner's review): the free films carry 'Wish Board · <host>' just above the bottom fifth of the 9:16 frame, where
 // Instagram's and TikTok's own captions and buttons do not cover it; a clean board (a published paid order) has no mark.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,10 +16,10 @@ function ctx() {
 }
 
 describe('the brand mark on the films', () => {
-  it('the words: WISH BOARD and the host the film is drawn on (www. dropped), or WISH BOARD alone', () => {
-    assert.equal(brandText('studio.wishboard.workers.dev'), 'WISH BOARD · studio.wishboard.workers.dev');
-    assert.equal(brandText('WWW.WishBoard.kr'), 'WISH BOARD · wishboard.kr');
-    assert.equal(brandText(''), 'WISH BOARD'); assert.equal(brandText(undefined), 'WISH BOARD');
+  it('the words: Wish Board and the host the film is drawn on (www. dropped), or Wish Board alone', () => {
+    assert.equal(brandText('studio.wishboard.workers.dev'), 'Wish Board · studio.wishboard.workers.dev');
+    assert.equal(brandText('WWW.WishBoard.kr'), 'Wish Board · wishboard.kr');
+    assert.equal(brandText(''), 'Wish Board'); assert.equal(brandText(undefined), 'Wish Board');
   });
   it('at 720 x 1280 and 1080 x 1920: clear of the apps\' bottom fifth and top tenth, readable, the same place in both', () => {
     const at = {};
@@ -38,7 +38,7 @@ describe('the brand mark on the films', () => {
   it('paints a dark pill and the words on it; a long host is made smaller to stay inside 90 % of the width', () => {
     const g = ctx(), pill = paintBrand(g, 1080, 1920, 'studio.wishboard.workers.dev', 'Pretendard');
     const t = g.calls.find((c) => c[0] === 'fillText');
-    assert.deepEqual(t.slice(1, 3), ['WISH BOARD · studio.wishboard.workers.dev', 540]); assert.match(t[4], /^700 30px Pretendard$/); assert.equal(t[5], 'rgba(255,255,255,0.88)');
+    assert.deepEqual(t.slice(1, 3), ['Wish Board · studio.wishboard.workers.dev', 540]); assert.match(t[4], /^700 30px Pretendard$/); assert.equal(t[5], 'rgba(255,255,255,0.88)');
     assert.ok(pill.w <= 1080 * 0.9); assert.ok(pill.y + pill.h <= 1920 * 0.8); assert.ok(g.calls.some((c) => c[0] === 'fill'));
     const long = ctx(), p2 = paintBrand(long, 720, 1280, 'a-very-long-preview-host-name.pages.example.com', 'x');
     assert.ok(p2.w <= 720 * 0.9 + 1, String(p2.w)); assert.match(long.calls.find((c) => c[0] === 'fillText')[4], /^700 1\dpx x$/, 'smaller than 20px');
@@ -63,10 +63,12 @@ describe('the brand mark on the films', () => {
     assert.match(read('giftfilm.js'), /export function tickerFor\(g, \{ now = Date\.now\(\), look = crowdLook\(g, \{ motion: true \}\), mark = filmMark\(g\), host = brandHost\(\), word = brandWord\(\)(, round = 0)? \} = \{\}\)/);
     assert.match(read('gift.js'), /tickerFor\(g, \{ now: nowMs\(\), mark: filmMark\(g\), host: brandHost\(\) \}\)/);
     const real = read('realvideo.js');
-    assert.match(real, /paintBrand\(g, W, H, brandHost\(\), GIFT_SANS\)/);
+    assert.match(real, /if \(full\) paintWash\(g, W, H\)/);
     assert.match(real, /captionCanvas\(W \/ plate\.w, filmMark\(gift\), W, H\)/);
+    assert.match(read('giftfilm.js'), /if \(tick\.mark\) paintWash\(g, W, H, tick\.word\)/);
+    assert.match(read('gift.js'), /if \(lines\?\.mark\) paintWash\(c, W, H, lines\.word\)/);
     assert.match(real, /g\.fillText\('AI 합성', x, y\)/, 'AI 합성 stays bottom right on every real video');
-    assert.equal(/fillText\('WISH BOARD'/.test(read('giftfilm.js') + read('gift.js') + real), false, 'no bare mark left');
+    assert.equal(/fillText\('Wish Board'/.test(read('giftfilm.js') + read('gift.js') + real), false, 'no bare mark left');
     // the plaza video's closing words left the bottom fifth too, where the drawn film has them
     assert.match(read('gift.js'), /c\.fillRect\(0, H \* 0\.565, W, H \* 0\.13\)/);
   });

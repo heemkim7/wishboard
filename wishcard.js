@@ -6,7 +6,7 @@
 const SERIF = '"Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", AppleMyungjo, Batang, serif';
 const HAND = '"Nanum Pen Script", "Gaegu", "Nanum Myeongjo", cursive';
 export const WISH_HEAD = '오늘의 소원';
-export const WISH_FOOT = 'WISH BOARD · TIMES SQUARE';
+export const WISH_FOOT = 'Wish Board · TIMES SQUARE';
 const PAPER = '#fbf3e2', INK = '#2b2118', RED = '#b8502e', SIGN = '#7a4f33', AMBER = '#ffb020';
 const chars = (s) => Array.from(String(s ?? ''));
 function seeded(seed) { let h = 2166136261 >>> 0; for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }

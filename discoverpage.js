@@ -145,7 +145,7 @@ function paint() {
   const samples = list.length < DISCOVER.min ? h('section', { class: 'samples', 'aria-label': SAMPLE_LABEL }, h('h2', { text: SAMPLE_LABEL }),
     h('p', { class: 'fine', text: '실제로 걸린 전광판이 아니라, 이렇게 걸 수 있다는 예시예요. 목록과 숫자에는 넣지 않아요.' }), h('div', { class: 'grid' }, ...samplesFor(Date.now()).map(itemCard))) : null;
   $app.replaceChildren(
-    h('div', { class: 'top' }, h('a', { class: 'brand', href: '/' }, 'WISH BOARD', h('small', { text: '모두의 전광판' })), h('span', { class: 'tag', text: '둘러보기' })),
+    h('div', { class: 'top' }, h('a', { class: 'brand', href: '/' }, 'Wish Board', h('small', { text: '모두의 전광판' })), h('span', { class: 'tag', text: '둘러보기' })),
     h('h1', { text: '지금 가상 광장에 켜진 전광판' }),
     h('p', { class: 'sub', text: '전광판과 오늘의 소원을 3D 없이 봐요. 선물 전광판은 만든 사람이 ‘둘러보기에 보이기’를 켠 것만 나와요.' }),
     h('div', { class: 'make' }, h('a', { class: 'btn gold', href: '/gift' }, icon('gift'), '선물하기'), h('a', { class: 'btn', href: '/gift?me=1' }, icon('wish'), '내 전광판')),

@@ -602,10 +602,10 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   drawBack(canvas, c, W, H, occ, P, D);
 
-  // masthead: WISH BOARD PRESENTS ............ (date) TIMES SQ.
+  // masthead: Wish Board PRESENTS ............ (date) TIMES SQ.
   const capY = 62 * k;
   setFont(c, 800, 12.5 * k, FONT.sans); c.fillStyle = P.t;
-  tracked(c, 'WISH BOARD PRESENTS', x0, capY, 3.2 * k);
+  tracked(c, 'Wish Board PRESENTS', x0, capY, 3.2 * k);
   tracked(c, date ? `${date}  TIMES SQ.` : 'TIMES SQUARE, NY', x1, capY, 2.4 * k, 'right');
   c.fillRect(x0, capY + 12 * k, colW, Math.max(1, 1.3 * k));
   // headline in the Latin display italic, the Korean head small at the right when there is room
@@ -695,7 +695,7 @@ function fitTracked(c, text, x, y, tr, maxW, w, size, min, fam) {
 
 // The fixed words every board can draw (for a font subset): what the sender types comes on top.
 export const FIXED_TEXT = Object.values(PALETTES).map((p) => p.head + p.kr + p.hint + p.cap).join('')
-  + 'WISH BOARD PRESENTS TIMES SQUARE, NY. To. by from 0123456789 st nd rd th Anniversary FIGHTING! CONGRATULATIONS PASSED NEW YORK 520 ★'
+  + 'Wish Board PRESENTS TIMES SQUARE, NY. To. by from 0123456789 st nd rd th Anniversary FIGHTING! CONGRATULATIONS PASSED NEW YORK 520 ★'
   + '이 광고는 님이 님께 선물했습니다 님의 선물입니다 님을 위해 걸렸습니다 당신 이 광고의 주인공은 님입니다 바로 나 친구 응원 메시지 개 999+ 뉴욕 타임스퀘어 가상 광장 · 선물 전광판 내 합격 …';
 
 // Loads the faces drawBoard names for the given words (Google Fonts serves Korean in unicode-range slices, so ask with the actual text).

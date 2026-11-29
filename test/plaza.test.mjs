@@ -1103,7 +1103,7 @@ describe('times square plaza', { concurrency: false }, () => {
     }
   });
 
-  // The 5-minute draw is gone (WISH BOARD has no lottery): no 'lotto' draw, no DRAW_CHECK answer, no ticket, nothing paid.
+  // The 5-minute draw is gone (Wish Board has no lottery): no 'lotto' draw, no DRAW_CHECK answer, no ticket, nothing paid.
   it('has no draw: DRAW_CHECK gets no answer and pays nothing, and the Meter draws no number', async () => {
     const env = makeEnv();
     const room = env.room(SQ).do;

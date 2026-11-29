@@ -140,7 +140,7 @@ export function perksOf(pk) {
   const have = new Set(Object.values(by).flatMap((x) => (Array.isArray(x) ? x.map(String) : [])));
   return Object.keys(PERK).filter((k) => have.has(k));
 }
-// Whether a board's films carry the free 'WISH BOARD · 무료' watermark: yes unless its view says clean (a published 축하 영상 세트 or
+// Whether a board's films carry the free 'Wish Board · 무료' watermark: yes unless its view says clean (a published 축하 영상 세트 or
 // 메인 타워 주인공 order). The drawn 15 s film (giftfilm.js), the plaza's 15 s video (gift.js) and the real video (realvideo.js; its
 // 'AI 합성' mark stays either way) all ask this.
 export const filmMark = (g) => Number(g?.clean) !== 1;
@@ -474,7 +474,7 @@ export function giftView(g, now = Date.now()) {
     // 협동 승격 (crowdrules.js, 2026-11-29): pn, the participants (the maker and the networks that left a line, giftsrv.js pnOf; 1 for a
     // row read without it), and ct, its tier 1..3. Shown at once, before the reveal too: a count, never whose lines or what they say.
     ...crowdOf(g),
-    // clean: a published 축하 영상 세트 or 메인 타워 주인공 order (perk 'clean'): the films are drawn without the 'WISH BOARD · 무료'
+    // clean: a published 축하 영상 세트 or 메인 타워 주인공 order (perk 'clean'): the films are drawn without the 'Wish Board · 무료'
     // watermark (giftfilm.js, gift.js, realvideo.js; the real video keeps its 'AI 합성' mark). Nothing else of the order is in the view.
     ...(perksOf(g.pk).includes(PERK.clean) ? { clean: 1 } : {}),
   };
@@ -540,7 +540,7 @@ export function giftShareText(g, now = Date.now()) {
 }
 // ---- the brand mark on the films (2026-11-29, the owner's review) ----------------------------------------------------------
 // The free films (the drawn 15 s film, giftfilm.js; the plaza's 15 s video, gift.js; the 10 s real video, realvideo.js) carry
-// 'WISH BOARD · <host>' (location.host when the film is drawn, so a later domain of its own shows by itself) on a dark pill, centred, its
+// 'Wish Board · <host>' (location.host when the film is drawn, so a later domain of its own shows by itself) on a dark pill, centred, its
 // foot just above the bottom fifth of the 9:16 frame: Instagram's and TikTok's own caption, name and buttons sit in roughly the bottom
 // 15-20 % and the top 10 %, and their side buttons along the right edge, so the middle just above that fifth stays in sight. Not on a
 // clean board (filmMark): a published 축하 영상 세트 or 메인 타워 주인공 order takes the mark away, as before. The real video's 'AI 합성'
@@ -554,7 +554,7 @@ export function brandHost() {
   try { const m = globalThis.document?.querySelector?.('meta[name="wb-brand"]'), v = String(m?.getAttribute?.('content') || '').trim().toLowerCase(); if (/^[a-z0-9.-]+(:\d{1,5})?$/.test(v)) return v; } catch { /* no DOM */ }
   try { return String(globalThis.location?.host || ''); } catch { return ''; }
 }
-/** The mark's words (2026-11-29): <meta name="wb-mark"> (the Worker's BRAND_WATERMARK_TEXT, plaza-account.js brandMark), else 'WISH BOARD'. */
+/** The mark's words (2026-11-29): <meta name="wb-mark"> (the Worker's BRAND_WATERMARK_TEXT, plaza-account.js brandMark), else 'Wish Board'. */
 export function brandWord() {
   try { const m = globalThis.document?.querySelector?.('meta[name="wb-mark"]'), v = markText(m?.getAttribute?.('content')); if (v) return v; } catch { /* no DOM */ }
   return BRAND_MARK_DEFAULT;
@@ -567,6 +567,18 @@ export function brandBox(W, H) {
   const size = Math.max(12, Math.round(W * 0.028)), padX = Math.round(size * 0.8), h = Math.round(size * 1.9);
   const bottom = Math.round(H * (1 - BRAND_SAFE.bottom)) - Math.round(H * 0.008), top = bottom - h;
   return { size, padX, top, bottom, cx: W / 2, cy: (top + bottom) / 2 };
+}
+// A few faint copies of the name across the picture (behind the film's words). Not the old plate or pill.
+export const BRAND_WASH = Object.freeze({ alpha: 0.055, n: 6 });
+const WASH_AT = [[0.2, 0.18], [0.74, 0.16], [0.16, 0.46], [0.78, 0.5], [0.24, 0.78], [0.7, 0.8]];
+export function paintWash(g, W, H, word = brandWord()) {
+  const size = Math.max(16, Math.round(Math.min(W, H) * 0.055));
+  g.save();
+  g.globalAlpha = BRAND_WASH.alpha; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `600 ${size}px sans-serif`; g.shadowColor = 'rgba(255,255,255,0.3)'; g.shadowBlur = size * 0.7;
+  for (const [u, v] of WASH_AT) { g.save(); g.translate(W * u, H * v); g.rotate(-0.4); g.fillText(word, 0, 0); g.restore(); }
+  g.restore();
+  g.globalAlpha = 1;
 }
 /** Draws the mark on a 2D context g (font: the page's sans stack). -> the pill { x, y, w, h } it covered. */
 export function paintBrand(g, W, H, host = '', font = 'sans-serif') {
@@ -650,7 +662,7 @@ export const CER_TEXT = Object.freeze({
   shotTake: '📸 지금 단체 사진 찍기', // late arrivals and a tab back after the shot: offered, never taken by itself
   save: '사진 저장', share: '공유하기', page: '받는 사람 페이지로',
 });
-const CER_BAND = 'WISH BOARD 가상 광장';
+const CER_BAND = 'Wish Board 가상 광장';
 
 // The fixed start in ms, or 0: a "지금" board (rounded to 10 minutes: a start hour only when made in the first 10 minutes after one, which
 // the owner's read tells apart by `at`, its making time, and the public view by `fx` (giftView; an older cached view without it is taken
@@ -729,7 +741,7 @@ export function cerTeaser(g, now = Date.now(), start = 0) {
 }
 /** How long the one pin lasts from now: past the late window by CER.hold, at least CER.hold. */
 export const cerPinMs = (x, now = Date.now()) => { const s = startOf(x); return Math.max(CER.hold, s ? s + CER.late + CER.hold - now : 0); };
-/** The photo's bottom band: 'To. 민지 · 2026.12.25 · WISH BOARD 가상 광장'. */
+/** The photo's bottom band: 'To. 민지 · 2026.12.25 · Wish Board 가상 광장'. */
 export function cerBand(g, start = 0) {
   const s = start || cerStart(g), day = s ? kstDay(s) : String(g?.day || '');
   return `${isMe(g) ? 'by' : 'To.'} ${cerTo(g)} · ${day.replace(/-/g, '.')} · ${CER_BAND}`;

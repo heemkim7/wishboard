@@ -137,10 +137,10 @@ describe('where the bar and the plate go (fractions of the 9:16 frame)', () => {
   it('the plate: at the bar\'s left end, inside it, at most 42 % of the width; a long host is set smaller, never wider', () => {
     const meas = (s, px) => Array.from(String(s)).length * 0.6 * px;
     for (const [W, H] of sizes) {
-      const b = R.tickerBox(W, H), p = R.plateOf(W, b, meas, 'WISH BOARD', 'studio.wishboard.workers.dev');
+      const b = R.tickerBox(W, H), p = R.plateOf(W, b, meas, 'Wish Board', 'studio.wishboard.workers.dev');
       assert.ok(p.w <= W * FILM_MARK.max + 1 && p.w >= W * FILM_MARK.min - 1);
       assert.ok(p.wordY - p.wordSize / 2 >= b.top && p.hostY + p.hostSize / 2 <= b.bottom, 'its words inside the bar');
-      const long = R.plateOf(W, b, meas, 'WISH BOARD', 'a-very-long-preview-host-name.pages.example.com');
+      const long = R.plateOf(W, b, meas, 'Wish Board', 'a-very-long-preview-host-name.pages.example.com');
       assert.ok(long.hostSize < p.hostSize && meas(long.host, long.hostSize) <= W * FILM_MARK.max - 2 * b.pad + 1);
     }
     assert.ok(FILM_MARK.alpha >= 0.55 && FILM_MARK.alpha <= 0.65);
@@ -191,29 +191,27 @@ describe('the film draws it (giftfilm.js paintTicker, createFilm)', () => {
     assert.ok(c.words.some((w) => w.s === '하늘' && w.fill === '#ffb020'));
     assert.equal(c.words.some((w) => /합본 에디션/.test(w.s)), false);
   });
-  it('the watermark: the channel plate (WISH BOARD over the host, 60 % white) at the bar\'s left end, all through the film; not on a clean board', () => {
-    const c = frame(board(), 0.3), plate = c.words.filter((w) => w.s === 'WISH BOARD');
-    assert.equal(plate.length, 1, 'even before the bar comes up');
-    const p = plate[0]; assert.equal(p.fill, `rgba(255,255,255,${FILM_MARK.alpha})`);
-    assert.ok(p.x < 720 * 0.1 && p.y > 1280 * 0.74 && p.y < 1280 * (1 - FILM_SAFE.bottom), `${p.x} ${p.y / 1280}`);
-    assert.equal(c.words.some((w) => /^WISH BOARD · /.test(w.s)), false, 'not the old centred pill');
-    const late = frame(board(), 12.4); assert.ok(late.words.some((w) => w.s === 'WISH BOARD'));
-    assert.equal(sweep(board({ clean: 1 })).words.some((w) => /WISH BOARD/.test(w.s)), false, 'a clean board: no mark');
+  it('the watermark: six faint copies of the name across the picture, all through the film; not on a clean board', () => {
+    const c = frame(board(), 0.3), marks = c.words.filter((w) => w.s === G.brandWord());
+    assert.equal(marks.length, G.BRAND_WASH.n, 'even before the bar comes up');
+    for (const p of marks) assert.ok(p.alpha <= 0.08 && p.alpha >= 0.04 && p.fill === '#ffffff', `${p.alpha} ${p.fill}`);
+    assert.equal(c.words.some((w) => / · /.test(w.s) && w.s.startsWith(G.brandWord())), false, 'not the old centred pill');
+    const late = frame(board(), 12.4); assert.equal(late.words.filter((w) => w.s === G.brandWord()).length, G.BRAND_WASH.n);
+    assert.equal(sweep(board({ clean: 1 })).words.some((w) => w.s === G.brandWord()), false, 'a clean board: no mark');
     assert.ok(sweep(board({ clean: 1 })).words.some((w) => w.s === '지수'), 'the lines stay on a clean film');
-    // nothing to say: the plate alone, no bar across the frame
     const bare = frame(board({ msg: '', pn: 1, ct: 1, paper: [] }), 6), b = R.tickerBox(720, 1280);
-    assert.ok(bare.words.some((w) => w.s === 'WISH BOARD'));
+    assert.equal(bare.words.filter((w) => w.s === G.brandWord()).length, G.BRAND_WASH.n);
     assert.equal(bare.calls.some((x) => x[0] === 'fillRect' && x[1] === 0 && x[2] === b.top && x[3] === 720), false, 'no empty bar');
   });
-  it('the mark\'s words: <meta name="wb-mark"> (BRAND_WATERMARK_TEXT) when it is plain English type, else WISH BOARD; the host stays brandHost', () => {
+  it('the mark\'s words: <meta name="wb-mark"> (BRAND_WATERMARK_TEXT) when it is plain English type, else Wish Board; the host stays brandHost', () => {
     const meta = (v) => ({ ...DOC, querySelector: (q) => (q === 'meta[name="wb-mark"]' ? { getAttribute: () => v } : q === 'meta[name="wb-brand"]' ? { getAttribute: () => 'wishboard.kr' } : null) });
     try {
       globalThis.document = meta('MY CHANNEL');
       assert.equal(G.brandWord(), 'MY CHANNEL'); assert.equal(G.brandText('x.example'), 'MY CHANNEL · x.example');
-      const c = frame(board(), 3); assert.ok(c.words.some((w) => w.s === 'MY CHANNEL')); assert.ok(c.words.some((w) => w.s === 'wishboard.kr'));
-      globalThis.document = meta('<b>x</b>'); assert.equal(G.brandWord(), 'WISH BOARD');
+      const c = frame(board(), 3); assert.equal(c.words.filter((w) => w.s === 'MY CHANNEL').length, G.BRAND_WASH.n);
+      globalThis.document = meta('<b>x</b>'); assert.equal(G.brandWord(), 'Wish Board');
     } finally { globalThis.document = DOC; }
-    assert.equal(G.brandWord(), 'WISH BOARD');
+    assert.equal(G.brandWord(), 'Wish Board');
   });
   it('a tier-1 film is the same frame for an old copy and ct 1, and the bar\'s lines are read again at each play', () => {
     for (const t of [2, 9.5, 12.4]) assert.deepEqual(frame({ ...board({ pn: 1, paper: [] }), ct: 1 }, t).calls, frame({ ...board({ pn: 1, paper: [] }), ct: undefined }, t).calls);
@@ -229,26 +227,28 @@ describe('the film draws it (giftfilm.js paintTicker, createFilm)', () => {
     assert.match(s, /rec0 = performance\.now\(\);\n      blob = await recordCanvas\(comp, 15200/);
     assert.match(s, /const line = filmHeadline\(g\);/);
     assert.equal(/paintBrand/.test(s), false);
-    // a recording that has not started: the plate, no bar yet
+    // a recording that has not started: the faint name, no bar yet (the host is not on the picture)
     const c = canvas(720, 1280), st = F.tickerFor(board(), { now: AFTER, mark: true, host: 'sq.example' });
+    G.paintWash(c.getContext(), 720, 1280, st.word);
     F.paintTicker(c.getContext(), 720, 1280, -1, st);
-    assert.deepEqual(c.words.map((w) => w.s), ['WISH BOARD', 'sq.example']);
+    assert.deepEqual(c.words.map((w) => w.s), Array(G.BRAND_WASH.n).fill('Wish Board'));
+    assert.equal(c.words.some((w) => w.s === 'sq.example'), false);
     F.paintTicker(c.getContext(), 720, 1280, 6, st);
     assert.ok(c.words.some((w) => w.s === '합본 에디션 · 친구 3명'));
   });
 });
 
 describe('the watermark words on the Worker (BRAND_WATERMARK_TEXT)', () => {
-  it('plaza-account.js: the var when it is plain English type, else WISH BOARD (with or without the var)', () => {
-    assert.equal(A.brandMark({}), 'WISH BOARD'); assert.equal(A.brandMark(undefined), 'WISH BOARD');
+  it('plaza-account.js: the var when it is plain English type, else Wish Board (with or without the var)', () => {
+    assert.equal(A.brandMark({}), 'Wish Board'); assert.equal(A.brandMark(undefined), 'Wish Board');
     assert.equal(A.brandMark({ BRAND_WATERMARK_TEXT: '  My   Channel ' }), 'My Channel');
-    for (const bad of ['', '<b>x</b>', '위시보드', 'x', 'A'.repeat(25), 'javascript:alert(1)']) assert.equal(A.brandMark({ BRAND_WATERMARK_TEXT: bad }), 'WISH BOARD', bad);
-    assert.equal(A.markText('WISH BOARD'), 'WISH BOARD');
+    for (const bad of ['', '<b>x</b>', '위시보드', 'x', 'A'.repeat(25), 'javascript:alert(1)']) assert.equal(A.brandMark({ BRAND_WATERMARK_TEXT: bad }), 'Wish Board', bad);
+    assert.equal(A.markText('Wish Board'), 'Wish Board');
   });
-  it('wrangler.jsonc: the new var beside the old ones (none dropped), WISH BOARD, not a domain we do not own', () => {
+  it('wrangler.jsonc: the new var beside the old ones (none dropped), Wish Board, not a domain we do not own', () => {
     const w = JSON.parse(read('wrangler.jsonc').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n'));
     assert.deepEqual(Object.keys(w.vars), ['PUBLIC_SITE_URL', 'BRAND_DISPLAY_DOMAIN', 'BRAND_WATERMARK_TEXT']);
-    assert.equal(w.vars.BRAND_WATERMARK_TEXT, 'WISH BOARD'); assert.equal(A.brandMark(w.vars), 'WISH BOARD');
+    assert.equal(w.vars.BRAND_WATERMARK_TEXT, 'Wish Board'); assert.equal(A.brandMark(w.vars), 'Wish Board');
   });
   it('the gift page carries <meta name="wb-mark">; /rt/config carries mark only when it is not the default; the plaza puts it in its head', async () => {
     assert.match(read('giftsrv.js'), /<meta name="wb-mark" content="' \+ esc\(brandMark\(env\)\) \+ '">'/);
@@ -259,7 +259,7 @@ describe('the watermark words on the Worker (BRAND_WATERMARK_TEXT)', () => {
       const env = (o) => ({ ...o, METER: { idFromName: (n) => n, get: () => new Proxy({}, { get: () => async () => ({ l: 0, lvl: 0 }) }) }, ROOM: { idFromName: (n) => n, get: () => ({}) } });
       const cfg = async (e) => (await W.fetch(new Request('https://sq.example/rt/config'), e, { waitUntil() {}, passThroughOnException() {} })).json();
       assert.equal('mark' in (await cfg(env({}))), false, 'no var: nothing new on the boot path');
-      assert.equal('mark' in (await cfg(env({ BRAND_WATERMARK_TEXT: 'WISH BOARD' }))), false);
+      assert.equal('mark' in (await cfg(env({ BRAND_WATERMARK_TEXT: 'Wish Board' }))), false);
       assert.equal((await cfg(env({ BRAND_WATERMARK_TEXT: 'MY TV' }))).mark, 'MY TV');
       assert.equal('mark' in (await cfg(env({ BRAND_WATERMARK_TEXT: '<script>' }))), false);
     } finally { globalThis.fetch = keep; }

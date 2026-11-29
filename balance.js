@@ -184,7 +184,7 @@ export function askBid(board, boards, actorId, draft = '', now = Date.now()) {
   if (active) return actorId && board?.holder_id === actorId ? Math.max(0, Number(board.current_bid) || 0) : 0;
   return floor;
 }
-// 응원 포인트 earned by repetition (docs/non-game-plan-2026-11-22.md 4-3). WISH BOARD is not a game: no controlled play pays (bake, dance,
+// 응원 포인트 earned by repetition (docs/non-game-plan-2026-11-22.md 4-3). Wish Board is not a game: no controlled play pays (bake, dance,
 // taxi fares, stars, rings, high fives, ground coins, the pouch, the lottery are gone from this table), so the hour window, the play-time
 // curve and the fever multiplier that only existed for them are gone too. What repeats is watching and cheering: a flat amount, a gap, a
 // cap per clock hour on the action and a cap per KST day on the points. The Room DO (worker.js) is the one that pays.

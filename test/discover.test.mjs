@@ -75,7 +75,7 @@ describe('samples when the plaza is quiet', () => {
     assert.ok(dec.some((s) => /크리스마스|연말/.test(s.line + s.big)), 'December has its own');
     assert.notDeepEqual(dec.map((s) => s.line), may.map((s) => s.line));
     for (const s of [...dec, ...may]) { assert.equal(s.kind, 'sample'); assert.equal(s.sample, true); assert.equal(s.heart, ''); assert.equal(s.page, ''); assert.equal(s.view, ''); }
-    assert.equal(SAMPLE_LABEL, '예시 · WISH BOARD');
+    assert.equal(SAMPLE_LABEL, '예시 · Wish Board');
   });
 });
 

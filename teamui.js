@@ -68,7 +68,7 @@ export function createTeamUI(k) {
   async function share(t, into) {
     const n = Math.floor(Number(t.today?.n) || 0), ng = t.today?.next;
     const text = `${t.name} 응원 팀 · 오늘 서로 다른 ${num(n)}명이 응원했어요${ng ? ` · ${num(ng.at)}명까지 ${num(ng.left)}명` : ''}. 함께 응원하면 가상 타임스퀘어 명당에 팀 이름이 걸려요.`;
-    if (await sendLink({ kind: 'team', text, url: shareUrl(t.id), title: `${t.name} 응원 팀 · WISH BOARD`, native: true, into }) === 'copied') note('팀 링크를 복사했어요', 'ok');
+    if (await sendLink({ kind: 'team', text, url: shareUrl(t.id), title: `${t.name} 응원 팀 · Wish Board`, native: true, into }) === 'copied') note('팀 링크를 복사했어요', 'ok');
   }
   // Goal progress: the three goals as steps (reached ones lit) and a bar to the next one.
   function goals(n) {

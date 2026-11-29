@@ -726,7 +726,7 @@ describe('the taxi\'s textures', needsMap, () => {
     assert.ok(stripe0 > 2 * tyre.r, `stripe from ${stripe0.toFixed(2)} m, tyre top ${(2 * tyre.r).toFixed(2)} m`);
     // the lettering: every word inside text0..text1, and that stretch of the door is clear of both tyres at the lettering's height
     const c = m.map.image, words = c.drawn.filter((q) => q.kind === 'text');
-    assert.deepEqual(words.map((q) => q.s), ['NYC', 'TAXI', 'WISH BOARD']);
+    assert.deepEqual(words.map((q) => q.s), ['NYC', 'TAXI', 'Wish Board']);
     for (const q of words) {
       const x0 = q.align === 'right' ? q.x - q.w : q.x, x1 = q.align === 'right' ? q.x : q.x + q.w;
       assert.ok(x0 >= c.width * TAXI_DECAL.text0 - 0.5 && x1 <= c.width * TAXI_DECAL.text1 + 0.5, `${q.s}: ${x0.toFixed(0)}..${x1.toFixed(0)} of ${c.width}`);

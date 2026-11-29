@@ -102,6 +102,6 @@ describe('no emoji on the pages\' buttons and headings', () => {
     assert.equal(/\p{Extended_Pictographic}/u.test(boot), false, 'the boot card\'s two makers');
   });
   it('the plaza film\'s watermark never says 무료 (the paid tiers are hidden)', () => {
-    for (const f of ['gift.js', 'giftfilm.js']) assert.equal(/WISH BOARD · 무료/.test(read(f)), false, f);
+    for (const f of ['gift.js', 'giftfilm.js']) assert.equal(/Wish Board · 무료/.test(read(f)), false, f);
   });
 });

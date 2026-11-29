@@ -24,7 +24,7 @@ export const PLAZA_THEMES = Object.freeze({
 });
 export const PLAZA_DEFAULT = 'gold_luxury';
 export const plazaTheme = (th) => PLAZA_THEMES[Object.prototype.hasOwnProperty.call(PLAZA_THEMES, String(th)) ? String(th) : PLAZA_DEFAULT];
-export const PLAZA_HEAD = 'WISH BOARD · TIMES SQUARE';
+export const PLAZA_HEAD = 'Wish Board · TIMES SQUARE';
 export const PLAZA_TAG = '광장 전광판';
 const CREAM = '#fff6ea';
 const chars = (s) => Array.from(String(s ?? ''));

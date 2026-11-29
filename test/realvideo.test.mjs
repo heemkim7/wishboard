@@ -145,7 +145,7 @@ describe('the card\'s words', () => {
   });
   it('To., the line (or the occasion\'s hint), From. only with a sender; nothing as emoji', () => {
     const w = cardWords({ to: '민지', from: '지수', occ: 'pass', msg: '고생했어!' });
-    assert.deepEqual([w.to, w.occ, w.line, w.from, w.brand, w.key], ['To. 민지', '합격', '고생했어!', 'From. 지수', 'WISH BOARD', 'pass']);
+    assert.deepEqual([w.to, w.occ, w.line, w.from, w.brand, w.key], ['To. 민지', '합격', '고생했어!', 'From. 지수', 'Wish Board', 'pass']);
     const e = cardWords({ to: ' 민지 ', occ: 'bday', msg: '  ' });
     assert.equal(e.line, OCCASIONS.bday.hint); assert.equal(e.from, ''); assert.equal(e.to, 'To. 민지');
     assert.equal(/\p{Extended_Pictographic}/u.test(JSON.stringify(cardWords({ to: 'a', occ: 'bday' }))), false);

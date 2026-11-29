@@ -18,7 +18,7 @@
 //                  Without a camera (or a device that cannot compile it): one card split at `split` over two faces and the small gift
 //                  box (corner.py GiftPop) laid on the board before the dots
 //   caption        "AI 합성" bottom right (about 24 px cap height at 1080 wide, white 70 %, a soft shadow), and on the free video the
-//                  'WISH BOARD · <host>' mark centred just above the bottom fifth (giftrules.js paintBrand; filmMark: none on a board whose
+//                  'Wish Board · <host>' mark centred just above the bottom fifth (giftrules.js paintBrand; filmMark: none on a board whose
 //                  paid order is published)
 //
 // Recording: the WebGL canvas (captureStream) and a WebAudio mix (the plate's own street sound through a high-pass and a gain that
@@ -27,8 +27,8 @@
 import { REAL, homography, invert3, quadAt, frameOf, timeOf, screenStats, texSize, ledCols, ledMean, ambBaseDb, ambCurve, keepsUp, popAt, pickRealType, realReason, finishReason,
   cornerRoom, projectRoom, popVariant, beatOf, beatAt, heroLines, HERO_MAX, giftScene, lettersScene, roomLights, roomFlash, sortFarToNear, roomPalette } from './realrules.js?v=202611300040';
 import { createRealCard } from './realcard.js?v=202611300040';
-import { GIFT_SANS } from './giftart.js?v=202611300040';
-import { filmMark, paintBrand, brandBox, brandHost } from './giftrules.js';
+import { GIFT_SANS, cardReady } from './giftart.js?v=202611300040';
+import { filmMark, paintWash } from './giftrules.js';
 
 const MAX = 10; // screen entries the shader takes at most (a corner screen is two)
 export const MAX_SCREENS = MAX;
@@ -354,15 +354,16 @@ function texture(gl, unit) {
 function upload(gl, unit, t, src) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); }
 
 // "AI 합성" bottom right: composite.py caption_layer pos 'br' (33 px bold, right 36 px, ink bottom 48 px at 1080 wide, white 70 %, shadow).
-// mark: the free video's 'WISH BOARD · <host>' too (giftrules.js paintBrand, 2026-11-29): the strip is then the frame's whole width from the
+// mark: the free video's 'Wish Board · <host>' too (giftrules.js paintBrand, 2026-11-29): the strip is then the frame's whole width from the
 // mark's top down (the shader places it by its size, bottom right, so 'AI 합성' stays where it was). W, H: the output frame.
 export function captionCanvas(scale, mark = true, W = 1080, H = 1920) {
-  const k = scale, top = mark ? brandBox(W, H).top - 4 : 0, w = mark ? W : Math.ceil(240 * k), h = mark ? H - top : Math.ceil(90 * k), c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); g.font = `800 ${Math.round(33 * k)}px ${GIFT_SANS}`; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+  const k = scale, full = !!mark, w = full ? W : Math.ceil(240 * k), h = full ? H : Math.ceil(90 * k), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  if (full) paintWash(g, W, H);
+  g.font = `800 ${Math.round(33 * k)}px ${GIFT_SANS}`; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
   const x = w - 36 * k, y = h - 48 * k;
   g.save(); g.shadowColor = 'rgba(0,0,0,0.67)'; g.shadowBlur = 5 * k; g.shadowOffsetY = 2 * k; g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillText('AI 합성', x, y);
   g.restore();
-  if (mark) { g.save(); g.translate(0, -top); paintBrand(g, W, H, brandHost(), GIFT_SANS); g.restore(); }
   return c;
 }
 
@@ -740,7 +741,7 @@ export async function makeRealVideo({ run, plate, gift, music = null, hi = true,
   v.pause();
   if (v.readyState < 2) await once(v, 'loadeddata');
   if (signal?.aborted) throw fail('aborted');
-  await fontsReady();
+  await Promise.all([fontsReady(), cardReady(gift, 3000).catch(() => {})]);
   if (signal?.aborted) throw fail('aborted');
   // a fresh canvas each try (a context lost after a 1080 try cannot be had again), in the place of the last one
   const canvas = document.createElement('canvas'); canvas.style.cssText = run.canvas.style.cssText; run.canvas.replaceWith(canvas); run.canvas = canvas;
@@ -836,7 +837,7 @@ export async function makeRealVideo({ run, plate, gift, music = null, hi = true,
 // For a still (the browser check): seek the run's video to frame f and draw it. -> the compositor.
 export async function stillFrame(canvas, { v }, plate, gift, f, { scale = 1, comp = null } = {}) {
   if (v.readyState < 2) await once(v, 'loadeddata');
-  await fontsReady();
+  await Promise.all([fontsReady(), cardReady(gift, 3000).catch(() => {})]);
   const c = comp || createCompositor(canvas, plate, gift, { scale });
   if (!comp) { if (v.currentTime > 0.001) { v.currentTime = 0; await once(v, 'seeked'); } c.levels(v, 0); }
   v.currentTime = Math.min(f, (plate.frames || REAL.frames) - 1) / (plate.fps || REAL.fps) + 0.001; await once(v, 'seeked');

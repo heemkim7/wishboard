@@ -54,7 +54,7 @@ export function sharePage(o = {}) {
     + '<meta property="og:url" content="' + esc(o.url) + '">'
     + '<meta name="twitter:card" content="summary_large_image">'
     + '<style>' + CSS + '</style></head><body><main>'
-    + '<div class="top"><a class="brand" href="/">WISH BOARD<small>모두의 전광판</small></a></div>'
+    + '<div class="top"><a class="brand" href="/">Wish Board<small>모두의 전광판</small></a></div>'
     + '<section class="card' + (o.kind === 'wish' ? ' wish' : '') + '" aria-label="' + esc(o.big) + '"' + (o.kind === 'wish' ? '' : ' style="' + plazaVars(o.th) + '"') + '>'
     + (o.chip ? '<span class="chip">' + esc(o.chip) + '</span>' : '')
     + '<div class="mid"><p class="big">' + esc(o.big) + '</p>' + (o.line ? '<p class="line">' + esc(o.line) + '</p>' : '') + (o.by ? '<p class="by">' + (/^by\s/.test(String(o.by)) ? '<i>by</i> ' + esc(String(o.by).replace(/^by\s+/, '')) : esc(o.by)) + '</p>' : '') + '</div>'

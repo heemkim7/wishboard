@@ -114,7 +114,7 @@ describe('worker.js sitePage', () => {
       assert.match(t, /<link rel="canonical" href="https:\/\/wishboard\.example\/" \/>/);
       assert.match(t, /<meta property="og:image" content="https:\/\/wishboard\.example\/og\.jpg\?v=6" \/>/);
       assert.match(t, /"url":"https:\/\/wishboard\.example\/"/);
-      assert.match(t, /<meta name="wb-brand" content="wishboard\.example" \/>\r?\n<meta name="wb-mark" content="WISH BOARD" \/>\r?\n<\/head>/); // the films' words too (BRAND_WATERMARK_TEXT, 2026-11-29)
+      assert.match(t, /<meta name="wb-brand" content="wishboard\.example" \/>\r?\n<meta name="wb-mark" content="Wish Board" \/>\r?\n<\/head>/); // the films' words too (BRAND_WATERMARK_TEXT, 2026-11-29)
     }
     const r = await get(env, '/robots.txt'), rt = await r.text();
     assert.match(rt, /^Sitemap: https:\/\/wishboard\.example\/sitemap\.xml$/m); assert.equal(rt.includes('wb-brand'), false);

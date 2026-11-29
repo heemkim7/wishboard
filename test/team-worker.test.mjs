@@ -110,7 +110,7 @@ describe('응원 팀 on the Worker', { concurrency: false }, () => {
       const B = await user(state, clock, 'b1');
       assert.equal((await H.team({ op: 'create', name: '우리아이돌♡' }, B.token)).code, 'name_taken', 'spaces and marks do not make a new name');
       assert.equal((await H.team({ op: 'create', name: 'https://x.com' }, B.token)).code, 'name_chars');
-      assert.equal((await H.team({ op: 'create', name: 'WISH BOARD 공식' }, B.token)).code, 'name_blocked');
+      assert.equal((await H.team({ op: 'create', name: 'Wish Board 공식' }, B.token)).code, 'name_blocked');
       const j = await H.team({ op: 'join', id: made.team.id }, G.token, '2.2.2.2'); assert.equal(j.status, 200); assert.equal(j.role, 'member'); assert.equal(j.team.members, 2);
       const B2 = await H.team({ op: 'create', name: '다른 팀' }, B.token); assert.equal(B2.status, 200);
       assert.equal((await H.team({ op: 'join', id: B2.team.id }, G.token, '2.2.2.2')).code, 'member', 'one team at a time');

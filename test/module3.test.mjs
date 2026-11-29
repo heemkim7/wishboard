@@ -52,7 +52,7 @@ describe('the landing (index.html #boot)', () => {
   it('the link-preview picture\'s source says the same, and its ticker says value words (no screen count)', () => {
     const og = read('tools/og/og.html');
     assert.match(og, /<h1>친구들과 함께<br \/><em>타임스퀘어 전광판<\/em>을<br \/>선물하세요<\/h1>/);
-    assert.match(og, /<div class="ticker"><span>가상 타임스퀘어 전광판 · <span class="free-h">24시간<\/span> 무료 · 친구와 함께 만드는 15초 축하 영상 · WISH BOARD<\/span><\/div>/);
+    assert.match(og, /<div class="ticker"><span>가상 타임스퀘어 전광판 · <span class="free-h">24시간<\/span> 무료 · 친구와 함께 만드는 15초 축하 영상 · Wish Board<\/span><\/div>/);
     assert.equal(/곳 ·|class="screens"/.test(og), false);
   });
 });

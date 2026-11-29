@@ -7,7 +7,7 @@
 // and paints again when a style or its fonts arrive; one that draws once for good (the link card, giftCardJpeg) waits for cardReady.
 // The LED board (A. LED 전광판, the owner: no LED dot texture): one flat colour (giftrules.js GIFT_THEMES f) in a black frame,
 // its words left-aligned in the theme's two inks (k, t), the day's line icon (uiicons.js, the same set as the pages) and a black ticker
-// band along the foot with the amber words (From · 친구 메시지 · WISH BOARD). No gradient, light, vignette, confetti or emoji.
+// band along the foot with the amber words (From · 친구 메시지 · Wish Board). No gradient, light, vignette, confetti or emoji.
 import { OCCASIONS, GIFT_THEMES, CER_TEXT, toLine, isMe } from './giftrules.js';
 import { ICONS } from './uiicons.js?v=202611300040';
 import { drawCard, cardReady, onBoards, loadBoard } from './boards/index.js?v=202611300040';
@@ -149,9 +149,9 @@ export function paintLed(canvas, g = {}, opts = {}) {
   c.fillStyle = T.t;
   const y0 = H * 0.4 + ts * 0.5 + ms * 0.95;
   lines.forEach((l, i) => c.fillText(l, x0, y0 + i * ms * 1.18));
-  // The band: From, the count, WISH BOARD (or the caller's strip), the plaza's name on the link card.
+  // The band: From, the count, Wish Board (or the caller's strip), the plaza's name on the link card.
   const from = isMe(g) ? '' : String(g.from || '').trim(), n = Math.max(0, Math.floor(Number(g.n) || 0));
-  const parts = opts.strip ? [String(opts.strip)] : [from ? 'From. ' + from : '', n ? (isMe(g) ? '응원 메시지 ' : '친구 메시지 ') + n + '개' : '', 'WISH BOARD'];
+  const parts = opts.strip ? [String(opts.strip)] : [from ? 'From. ' + from : '', n ? (isMe(g) ? '응원 메시지 ' : '친구 메시지 ') + n + '개' : '', 'Wish Board'];
   if (opts.brand) parts.push('뉴욕 타임스퀘어 가상 광장');
   paintBand(c, W, H, k, pad, parts.filter(Boolean).join('  ·  '));
   c.restore();
@@ -172,7 +172,7 @@ export function paintWelcome(canvas, { name, line, chip } = {}) {
   const { c, W, H, k, x0, x1, pad } = paintGround(canvas, T);
   const top = pad * 0.5 + 52 * k;
   paintLabel(c, k, String(chip || '어서 와요'), x0, top, false, T.t);
-  paintLabel(c, k, 'WISH BOARD', x1, top, true, T.k);
+  paintLabel(c, k, 'Wish Board', x1, top, true, T.k);
   const big = who ? who + ' 님' : '환영해요';
   c.textAlign = 'left';
   const ts = fitSize(c, big, x1 - x0, 124 * k, 46 * k, 900);
@@ -183,14 +183,14 @@ export function paintWelcome(canvas, { name, line, chip } = {}) {
 }
 
 // 점등식 teaser (ts3d/screens.js pinGift with cer, before the start): t is giftrules.js cerTeaser's fields and nothing else is read, so the
-// message and the sender never reach this canvas. The gift board's ground in the board's theme, the label (곧 켜져요) left, WISH BOARD
+// message and the sender never reach this canvas. The gift board's ground in the board's theme, the label (곧 켜져요) left, Wish Board
 // right, 'To. name' big (12 code points), '18:00에 켜져요' and the time left (mm:ss) under it (the day's emoji is not drawn).
 export function paintTeaser(canvas, t = {}) {
   const T = GIFT_THEMES[t?.th] || GIFT_THEMES.party, to = arr(t?.to).slice(0, 12).join('').trim() || '당신';
   const { c, W, H, k, x0, x1, pad } = paintGround(canvas, T);
   const top = pad * 0.5 + 52 * k;
   paintLabel(c, k, String(t?.chip || CER_TEXT.soon), x0, top, false, T.t);
-  paintLabel(c, k, 'WISH BOARD', x1, top, true, T.t);
+  paintLabel(c, k, 'Wish Board', x1, top, true, T.t);
   const big = (t?.by ? 'by ' : 'To. ') + to; // by: a board of one's own (cerTeaser)
   c.textAlign = 'left';
   const ts = fitSize(c, big, x1 - x0, 112 * k, 46 * k, 900);

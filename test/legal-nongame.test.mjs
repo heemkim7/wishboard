@@ -1,4 +1,4 @@
-// The non-game WISH BOARD (2026-11-23, docs/non-game-plan-2026-11-22.md): what the terms and the privacy policy promise, and the page
+// The non-game Wish Board (2026-11-23, docs/non-game-plan-2026-11-22.md): what the terms and the privacy policy promise, and the page
 // titles, meta, manifest and sign-in window that no longer call the service a game. An AI draft of the legal text, not a lawyer's:
 // docs/grac-inquiry.md carries the lawyer's checklist. The rest of the game wording is listed in docs/wording-sweep.md.
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const GAME = /점령|땅따먹|K-점령전|게임|코인|플레이|붕어빵|빼
 describe('terms of the non-game service', () => {
   it('say what the service is, that it is not a game, and that it is not the real Times Square', () => {
     const s = sec('terms', '서비스');
-    assert.match(s, /^WISH BOARD\(모두의 전광판\)는 뉴욕 타임스퀘어를 본뜬 3D 가상 광장/);
+    assert.match(s, /^Wish Board\(모두의 전광판\)는 뉴욕 타임스퀘어를 본뜬 3D 가상 광장/);
     for (const w of ['선물 전광판', '롤링페이퍼', '응원 팀', '명당', '이 서비스는 게임이 아닙니다', '보상이 없습니다', '정해진 리액션만', '실제 타임스퀘어와 그곳의 건물·단체·광고와는 관계가 없습니다']) assert.ok(s.includes(w), w);
   });
   it('응원 포인트: earned without play, never sold, never sent, no cash value, taken back for abuse', () => {
@@ -117,7 +117,7 @@ describe('pages, meta and manifest no longer call it a game', () => {
   });
   it('the sign-in window, the admin title and the ad pages', () => {
     assert.equal(/게임/.test(read('oauth.html').replace(/\/\/.*$/gm, '')), false);
-    assert.match(read('admin.html'), /<title>사진 전광판 검수 · WISH BOARD<\/title>/);
+    assert.match(read('admin.html'), /<title>사진 전광판 검수 · Wish Board<\/title>/);
     for (const f of ['ads.html', 'adspage.js']) assert.equal(/게임|코인|점령/.test(read(f).replace(/\/\/.*$/gm, '')), false, f);
     assert.equal(read('adsale.js').match(/export const AD_COUNTED = '([^']+)'/)[1], '광장이 센 수');
   });

@@ -51,7 +51,7 @@ describe('the welcome card', () => {
   it('draws the chip, the name and the line; nothing else of the newcomer', () => {
     const cv = fakeCanvas();
     paintWelcome(cv, { name: '네온후드77', line: WELCOME.line });
-    assert.deepEqual(cv.words, ['어서 와요', 'WISH BOARD', '네온후드77 님', '오늘 밤, 가상 타임스퀘어의 주인공']);
+    assert.deepEqual(cv.words, ['어서 와요', 'Wish Board', '네온후드77 님', '오늘 밤, 가상 타임스퀘어의 주인공']);
   });
   it('cuts the name to 12 code points and still draws a card without one', () => {
     const long = fakeCanvas();
@@ -63,7 +63,7 @@ describe('the welcome card', () => {
     assert.ok(emoji.words.includes('😀'.repeat(12) + ' 님'), 'code points, not UTF-16 units');
     const none = fakeCanvas();
     paintWelcome(none);
-    assert.deepEqual(none.words, ['어서 와요', 'WISH BOARD', '환영해요']);
+    assert.deepEqual(none.words, ['어서 와요', 'Wish Board', '환영해요']);
   });
   it('shares the gift board\'s ground and frame (the 밤하늘 theme), on any canvas size', () => {
     const a = fakeCanvas(), b = fakeCanvas(384, 216);
@@ -92,10 +92,10 @@ describe('the LED board painter is unchanged by sharing its ground', () => {
     assert.ok(cv.words.includes('To. 민지'));
     assert.ok(cv.words.includes('선물 전광판'));
     // The digests were taken from giftart.js after the A. LED 전광판 restyle (2026-11-28: a flat board, left-aligned words, the band).
-    assert.equal(digest(cv), '354ddab523e89ff12123b734dc34acb18fd78a9b');
+    assert.equal(digest(cv), 'e03a0a7512efaaf5da8f9580335e452a6cb2351b');
     const card = fakeCanvas(1200, 630);
     paintLed(card, { ...GIFT, from: '' }, { brand: true, glow: 0.5 });
-    assert.equal(digest(card), '30c1ffa5ac64c77f98734ce4b1bdc536474d1b95');
+    assert.equal(digest(card), '2ae8af1f99bbd1c9db51a4e83784819dfbb4d6b5');
     const strip = fakeCanvas(384, 216);
     paintLed(strip, { ...GIFT, msg: '' }, { strip: '그날 공개돼요', chip: false });
     assert.equal(digest(strip), '9e14228529f0677383fb0a6f2f56068a4fefbc31');
@@ -153,7 +153,7 @@ describe('the welcome pin on the plaza screens', () => {
     const at = { x: p.xOf('STREET_5') + 2, z: 30 };
     const slot = p.boards.pinWelcome('네온후드77', WELCOME.ms, at);
     assert.equal(slot, 'STREET_5');
-    assert.deepEqual(p.words(slot).slice(-4), ['어서 와요', 'WISH BOARD', '네온후드77 님', WELCOME.line]);
+    assert.deepEqual(p.words(slot).slice(-4), ['어서 와요', 'Wish Board', '네온후드77 님', WELCOME.line]);
     assert.equal(ROW.filter((id) => p.shows(id)).join(), 'STREET_5', 'one screen only');
     assert.equal(p.boards.giftSlot('aaaaaaa1'), '', 'no gift is placed by it');
     // The moving strip of the near boards: the 환영 tag and the welcome line, never the gift words.
@@ -471,10 +471,10 @@ describe('the ceremony teaser card', () => {
   const board = (o = {}) => { const w = windowFor('2026-12-25', 18, KST('2026-12-25T08:00:00')); return { id: 'abcd1234', to: '민지', from: '지수', occ: 'bday', msg: '비밀 문구 🤫', th: '', day: '2026-12-25', a: w.a, b: w.b, ...o }; };
   // Every string the painter hands the context (fillText and strokeText alike).
   const drawn = (cv) => cv.calls.filter((c) => c[0] === 'fillText' || c[0] === 'strokeText').map((c) => String(c[1]));
-  it('draws the chip, WISH BOARD, the name, when it lights and the time left, in that order', () => {
+  it('draws the chip, Wish Board, the name, when it lights and the time left, in that order', () => {
     const cv = fakeCanvas();
     paintTeaser(cv, cerTeaser(board(), S - 90000));
-    assert.deepEqual(cv.words, ['곧 켜져요', 'WISH BOARD', 'To. 민지', '18:00에 켜져요', '01:30']);
+    assert.deepEqual(cv.words, ['곧 켜져요', 'Wish Board', 'To. 민지', '18:00에 켜져요', '01:30']);
   });
   it('never draws the message or the sender, on any canvas size, even when they are passed in', () => {
     for (const [w, h] of [[1024, 576], [384, 216], [512, 288]]) {
@@ -491,7 +491,7 @@ describe('the ceremony teaser card', () => {
     assert.equal(cv.words.some((s) => s.includes('파')), false);
     const none = fakeCanvas();
     paintTeaser(none);
-    assert.deepEqual(none.words, ['곧 켜져요', 'WISH BOARD', 'To. 당신']);
+    assert.deepEqual(none.words, ['곧 켜져요', 'Wish Board', 'To. 당신']);
   });
   it('shares the gift board\'s ground in the board\'s theme', () => {
     const a = fakeCanvas(), g = fakeCanvas();

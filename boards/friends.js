@@ -777,7 +777,7 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   words(c, P, g, opts.lay || LAY0, x0, x1, occ === 'bday' ? 96 : 52, n ? 518 : 528, me);
   // the maker's mark, small, bottom left, and the count of friends' messages after it
   c.font = `18px ${NAME_FONT}`; c.fillStyle = P.mark || shade(P.bg, -0.38); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-  const mark = opts.share || opts.brand ? 'WISH BOARD · 뉴욕 타임스퀘어 가상 광장' : 'WISH BOARD';
+  const mark = opts.share || opts.brand ? 'Wish Board · 뉴욕 타임스퀘어 가상 광장' : 'Wish Board';
   c.fillText(mark, x0, 546);
   if (n) {
     const t = (me ? '응원 메시지 ' : '친구 메시지 ') + (n > 999 ? '999+' : n) + '개';

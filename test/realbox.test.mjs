@@ -163,7 +163,7 @@ describe('the room\'s colours per theme', () => {
     }
     const card = fs.readFileSync(new URL('../realcard.js', import.meta.url), 'utf8');
     assert.equal(/createRadialGradient|shadowBlur = lw|glow: \{/.test(card), false, 'the card: no light, no glowing frame or words');
-    assert.equal((card.match(/createLinearGradient/g) || []).length, 1, 'one gradient left: the sheen over the headline\'s letters, not the ground');
+    assert.equal((card.match(/createLinearGradient/g) || []).length, 0, 'the screen is the maker\'s board, not a sheen card');
   });
 });
 

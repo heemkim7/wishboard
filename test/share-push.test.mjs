@@ -205,7 +205,7 @@ describe('share pages', () => {
       await admin({ id: w.id, hide: true });
       const hr = await get('/rt/s/' + id), hid = await hr.text();
       assert.equal(hr.headers.get('cache-control'), 'public, max-age=30');
-      assert.equal(metaOf(hid, 'property', 'og:title'), 'WISH BOARD : 모두의 전광판');
+      assert.equal(metaOf(hid, 'property', 'og:title'), 'Wish Board : 모두의 전광판');
       assert.equal(metaOf(hid, 'property', 'og:image'), 'https://sq.example/og.jpg?v=6');
       assert.equal(metaOf(hid, 'name', 'twitter:image'), 'https://sq.example/og.jpg?v=6');
       assert.match(hid, /location\.replace\("\/"\)/);
@@ -218,7 +218,7 @@ describe('share pages', () => {
       const env = makeEnv(), { guest, snap, get } = harness(env), a = await guest();
       const id = (await (await snap('', a.token)).json()).url.slice(-32);
       const html = await (await get('/rt/s/' + id)).text();
-      assert.equal(metaOf(html, 'property', 'og:title'), 'WISH BOARD : 모두의 전광판');
+      assert.equal(metaOf(html, 'property', 'og:title'), 'Wish Board : 모두의 전광판');
       assert.equal(metaOf(html, 'property', 'og:description'), '생일 축하·응원·소원을 가상 타임스퀘어 전광판에 걸어 보세요!');
       assert.match(html, /content="0;url=\/"/);
       for (const bad of ['0'.repeat(32), 'zz', id + 'a', '%2E%2E%2Fsnap']) {

@@ -1291,7 +1291,7 @@ export function createUI(root, hooks) {
 
   // ---------------------------------------------------------------- bake minigame
   // One bake is BAKE_FLIPS rounds of BAKE_ROUND_MS: one flip per round (a round with no flip burns), the best flip is the
-  // result. It pays nothing (WISH BOARD is not a game). The rounds start when the panel opens.
+  // result. It pays nothing (Wish Board is not a game). The rounds start when the panel opens.
   const MARK = { gold: '★', good: '●', miss: '✕' };
   function paintBakeMarks() {
     if (!baking) return;
@@ -1710,7 +1710,7 @@ export function createUI(root, hooks) {
       } });
       const share = h('button', { class: 'btn gold', type: 'button', text: '공유하기', disabled: true, onclick: async () => {
         if (!page || shareBusy) return;
-        const payload = { title: 'WISH BOARD : 모두의 전광판', text: SHARE_TEXT, url: invited(page, hooks.inviteCode?.()) };
+        const payload = { title: 'Wish Board : 모두의 전광판', text: SHARE_TEXT, url: invited(page, hooks.inviteCode?.()) };
         if (navigator.share && navigator.canShare?.({ files: [file] })) {
           shareBusy = true;
           try {
@@ -1727,7 +1727,7 @@ export function createUI(root, hooks) {
       } });
       const kakao = kakaoButton(async () => {
         if (!page || shareBusy) return;
-        const words = { kind: 'shot', title: 'WISH BOARD : 모두의 전광판', text: SHARE_TEXT, url: page };
+        const words = { kind: 'shot', title: 'Wish Board : 모두의 전광판', text: SHARE_TEXT, url: page };
         const how = (await sendKakao(words)) || (await sendLink({ ...words, native: true, into: copyBox }));
         if (how === 'busy') return;
         if (how === 'copied') note('공유 링크를 복사했어요', 'ok', null, { key: 'copied' });
@@ -1764,7 +1764,7 @@ export function createUI(root, hooks) {
   // (a second tap during an open share sheet must not fall through to the clipboard or pay twice).
   let shareBusy = false;
   // invite: false keeps my invite code off the link (shares of someone else's board or wish, which pay nothing).
-  async function sendLink({ kind, text = '', url = '', title = 'WISH BOARD : 모두의 전광판', native = false, into = null, invite = true }) {
+  async function sendLink({ kind, text = '', url = '', title = 'Wish Board : 모두의 전광판', native = false, into = null, invite = true }) {
     if (shareBusy) return 'busy';
     shareBusy = true;
     if (invite) url = invited(url, hooks.inviteCode?.()); // every link of my own is also my invite
@@ -3914,7 +3914,7 @@ export function createUI(root, hooks) {
         h('div', { class: 'field' }, h('label', null, '실사 사진 (Wikimedia Commons)'), list),
         h('div', { class: 'field' }, h('label', null, '3D 에셋'),
           h('div', { class: 'credits' },
-            h('div', { class: 'c' }, h('b', { text: '쥐 · 고양이 · 곰' }), ' — WISH BOARD를 위해 만든 모델'),
+            h('div', { class: 'c' }, h('b', { text: '쥐 · 고양이 · 곰' }), ' — Wish Board를 위해 만든 모델'),
             h('div', { class: 'c' }, h('b', { text: '캐릭터 동작과 뼈대' }), ' — Adobe Mixamo (걷기·뛰기·춤 등 동작 열 가지)'),
             h('div', { class: 'c' }, h('b', { text: 'three.js' }), ' — MIT License'))),
       );
@@ -4913,7 +4913,7 @@ export function createUI(root, hooks) {
     g.font = '900 28px sans-serif';
     g.fillText('THE NEW YORK WISH TIMES - BREAKING NEWS', 540, 62);
     g.font = '700 22px sans-serif';
-    g.fillText('TIMES SQUARE  ·  WISH BOARD', 540, 112);
+    g.fillText('TIMES SQUARE  ·  Wish Board', 540, 112);
     const board = boardById(slot) || { slot_id: slot, emoji: '🔥', bg_theme: 'gold_luxury', text_color: '#fff6d0', line1: nick, holder_name: nick, holder_id: 'preview' };
     const art = makeCanvas(960, 540);
     paintBillboard(art, board);
@@ -5445,8 +5445,8 @@ export function createUI(root, hooks) {
         // The most useful link: today's wish, else one of my lit boards, else the site. The bonus only after it really went out.
         const pick = vipShareLink({ origin: location.origin, wish: wishView.mine, boards: world.billboards, me: hooks.actorId?.(), now: Date.now() });
         const words = pick.kind === 'wish' ? wishShareText(wishView.mine)
-          : pick.kind === 'board' ? { title: 'WISH BOARD : 모두의 전광판', text: '가상 타임스퀘어 전광판에 내 자리를 걸었어요. 같이 보러 와요 👉' }
-            : { title: 'WISH BOARD : 모두의 전광판', text: SHARE_TEXT };
+          : pick.kind === 'board' ? { title: 'Wish Board : 모두의 전광판', text: '가상 타임스퀘어 전광판에 내 자리를 걸었어요. 같이 보러 와요 👉' }
+            : { title: 'Wish Board : 모두의 전광판', text: SHARE_TEXT };
         share.disabled = true;
         const how = await sendLink({ kind: 'vip', native: true, title: words.title, text: words.text, url: pick.url, into: shareBox });
         if (how !== 'shared' && how !== 'copied') {

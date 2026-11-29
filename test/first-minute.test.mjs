@@ -289,7 +289,7 @@ describe('public numbers', () => {
 });
 
 describe('copy', () => {
-  // There is no lottery any more (WISH BOARD is not a game): no draw, no tickets, no words of chance.
+  // There is no lottery any more (Wish Board is not a game): no draw, no tickets, no words of chance.
   it('has no draw: never 추첨, 복권, 잭팟, 당첨, 🎰, 로또 in the plaza screens', () => {
     for (const f of ['ui.js', 'main.js', 'index.html', 'ftue.js', 'net.js']) {
       const src = read(f);

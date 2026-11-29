@@ -279,7 +279,7 @@ async function adminApi(req, env, u, k) {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function page(title, body, status = 200, extra = {}) {
   const html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
-    + '<title>' + esc(title) + ' · WISH BOARD</title><style>'
+    + '<title>' + esc(title) + ' · Wish Board</title><style>'
     + 'body{margin:0;background:#070a18;color:#eef0fb;font:15px/1.6 "Pretendard Variable",Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}'
     + 'main{max-width:640px;margin:0 auto;padding:28px 16px 48px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px;color:#ffb020}'
     + '.sub{color:#9aa3c7;margin:0 0 20px}.card{background:#10152b;border:1px solid #232a4a;border-radius:14px;padding:14px 16px;margin:10px 0}'

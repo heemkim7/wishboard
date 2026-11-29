@@ -208,12 +208,12 @@ describe('the teaser card never carries the message', () => {
 
 describe('the group photo', () => {
   it('the band', () => {
-    assert.equal(cerBand(board()), 'To. 민지 · 2026.12.25 · WISH BOARD 가상 광장');
-    assert.equal(cerBand(board({ day: '2027-01-03', hr: 9 })), 'To. 민지 · 2027.01.03 · WISH BOARD 가상 광장');
-    assert.equal(cerBand(board({ to: '가나다라마바사아자차카타파' })), 'To. 가나다라마바사아자차카타 · 2026.12.25 · WISH BOARD 가상 광장');
+    assert.equal(cerBand(board()), 'To. 민지 · 2026.12.25 · Wish Board 가상 광장');
+    assert.equal(cerBand(board({ day: '2027-01-03', hr: 9 })), 'To. 민지 · 2027.01.03 · Wish Board 가상 광장');
+    assert.equal(cerBand(board({ to: '가나다라마바사아자차카타파' })), 'To. 가나다라마바사아자차카타 · 2026.12.25 · Wish Board 가상 광장');
   });
   it('the share words', () => {
-    assert.equal(cerPhotoText(board()), '🎆 민지님 선물 전광판 점등식에서 · WISH BOARD 가상 광장');
+    assert.equal(cerPhotoText(board()), '🎆 민지님 선물 전광판 점등식에서 · Wish Board 가상 광장');
   });
   it('the arrival toast', () => {
     assert.equal(cerArriveNote(board(), S - 60000), '🎆 민지님 선물 전광판 점등식 · 18:00에 켜져요');

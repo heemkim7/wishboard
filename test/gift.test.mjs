@@ -997,7 +997,7 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
     }
     // 광장 가기 and the paper's 신고 keep their look; ::after carries the size: (line + 2 × pad) tall, (min-width + 2 × pad) wide.
     const pad = (sel) => { assert.equal(S.get(sel, 'position'), 'absolute'); assert.equal(S.get(sel, 'content'), '""'); return String(S.get(sel, 'inset')).split(' ').map((x) => -px(x)); };
-    const [bv] = pad('.brand::after'); assert.ok(px(S.get('.brand', 'line-height')) + 2 * bv >= 44, 'WISH BOARD'); assert.equal(S.get('.brand', 'position'), 'relative');
+    const [bv] = pad('.brand::after'); assert.ok(px(S.get('.brand', 'line-height')) + 2 * bv >= 44, 'Wish Board'); assert.equal(S.get('.brand', 'position'), 'relative');
     const [rv, rh] = pad('.note .rp::after'); assert.ok(px(S.get('.note .rp', 'line-height')) + 2 * rv >= 44, '신고, tall'); assert.ok(px(S.get('.note .rp', 'min-width')) + 2 * rh >= 44, '신고, wide'); assert.equal(S.get('.note .rp', 'position'), 'relative');
     assert.ok(px(S.get('input[type=checkbox]', 'width')) >= 22, 'the consent box (its whole line is the label)');
     // The card styles (D1, 2026-11-28: six, the first thing on step 2): on a phone one row that scrolls sideways, each card a third of the row

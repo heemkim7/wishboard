@@ -163,7 +163,7 @@ function rubberStamp(c, cx, cy, r, rot, O, rnd, admit) {
       a += (top ? 1 : -1) * (half + sp / rr);
     });
   };
-  ring('WISH BOARD', true);
+  ring('Wish Board', true);
   ring(admit ? 'ADMITTED' : 'APPROVED', false);
   for (const sx of [-1, 1]) { starPath(c, sx * (r - 19), 0, 6); c.fill(); }
   // the middle
@@ -206,7 +206,7 @@ function barcode(c, x, y0, y1, w, rnd) { // a vertical barcode: bars run across,
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // g: { occ, to, msg, from, n (friends' messages, shown as a small chip when > 0), date (optional, shown in the DATE cell; else 오늘) }.
-// opts: { share: the 1200 x 630 link card (the canvas is set to that size) with the plaza's name, brand: the WISH BOARD mark (default on) }.
+// opts: { share: the 1200 x 630 link card (the canvas is set to that size) with the plaza's name, brand: the Wish Board mark (default on) }.
 export function drawBoard(canvas, g = {}, opts = {}) {
   if (opts.share && (canvas.width !== 1200 || canvas.height !== 630)) { canvas.width = 1200; canvas.height = 630; }
   const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
@@ -275,8 +275,8 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   c.font = `700 17px ${BODY_FONT}`; const chipW = n ? c.measureText(chipT).width + 46 + 18 : 0;
   if (brand) { // the long mark on the link card, the short one when the chip needs the room
     c.font = `700 14px ${BODY_FONT}`; c.globalAlpha = 0.85;
-    let mk = opts.share ? 'WISH BOARD · 타임스퀘어 가상 광장' : 'WISH BOARD';
-    if (rx - spacedW(c, mk, 2.4) - chipW < bx + 30) mk = 'WISH BOARD';
+    let mk = opts.share ? 'Wish Board · 타임스퀘어 가상 광장' : 'Wish Board';
+    if (rx - spacedW(c, mk, 2.4) - chipW < bx + 30) mk = 'Wish Board';
     if (rx - spacedW(c, mk, 2.4) - chipW > bx + 30) rx -= spaced(c, mk, rx, bandY + 1, 2.4, 'right') + 18;
     c.globalAlpha = 1;
   }

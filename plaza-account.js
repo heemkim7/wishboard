@@ -29,7 +29,7 @@ export function brandDomain(env, reqUrl = '') {
 // BRAND_MARK_DEFAULT. A name we can stand behind, never a domain we do not own: the host beside it stays brandDomain / BRAND_DISPLAY_DOMAIN.
 // Plain English type only (letters, digits, a space, . & ' + -; 2-24 characters), since it is drawn in a broadcast bar at a fixed width;
 // anything else (or no var at all) reads the default, so the Worker works with or without it.
-export const BRAND_MARK_DEFAULT = 'WISH BOARD';
+export const BRAND_MARK_DEFAULT = 'Wish Board';
 /** A watermark text when v is a clean one, else ''. */
 export function markText(v) {
   const s = String(v ?? '').trim().replace(/\s+/g, ' ');
@@ -350,7 +350,7 @@ export function otherShare({ board = null, wish = null, me = '', own = false, no
     const slot = String(board.slot_id || ''), holder = String(board.holder_id || '');
     if (!/^[A-Z]+_[A-Z0-9_]+$/.test(slot) || !holder || (me && holder === me) || !(Date.parse(String(board.lit_until || board.expires_at || '')) > now)) return null;
     const who = String(board.holder_name || '').trim() || '누군가';
-    return { kind: 'board_other', title: 'WISH BOARD : 모두의 전광판', text: `${who}님의 전광판이 가상 타임스퀘어에 걸려 있어요`, url: base + '/rt/card/' + slot };
+    return { kind: 'board_other', title: 'Wish Board : 모두의 전광판', text: `${who}님의 전광판이 가상 타임스퀘어에 걸려 있어요`, url: base + '/rt/card/' + slot };
   }
   if (wish) {
     const id = String(wish.id || '');

@@ -9,26 +9,26 @@
 <link rel="manifest" href="./manifest.webmanifest" />
 <meta name="description" content="뉴욕 타임스퀘어를 본뜬 3D 가상 광장의 전광판에 생일 축하·응원·소원을 거는 무료 웹 서비스. 설치 없이 친구에게 선물 전광판을 걸어 주세요." />
 <link rel="canonical" href="https://studio.wishboard.workers.dev/" />
-<meta property="og:title" content="WISH BOARD : 모두의 전광판" />
+<meta property="og:title" content="Wish Board : 모두의 전광판" />
 <meta property="og:description" content="생일 축하·응원·소원을 가상 타임스퀘어 전광판에 걸어 보세요!" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://studio.wishboard.workers.dev/" />
-<meta property="og:site_name" content="WISH BOARD" />
+<meta property="og:site_name" content="Wish Board" />
 <meta property="og:locale" content="ko_KR" />
 <meta property="og:image" content="https://studio.wishboard.workers.dev/og.jpg?v=6" />
 <meta property="og:image:secure_url" content="https://studio.wishboard.workers.dev/og.jpg?v=6" />
 <meta property="og:image:type" content="image/jpeg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="WISH BOARD : 모두의 전광판 — 가상 타임스퀘어에 거는 생일·응원 전광판" />
+<meta property="og:image:alt" content="Wish Board : 모두의 전광판 — 가상 타임스퀘어에 거는 생일·응원 전광판" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="WISH BOARD : 모두의 전광판" />
+<meta name="twitter:title" content="Wish Board : 모두의 전광판" />
 <meta name="twitter:description" content="생일 축하·응원·소원을 가상 타임스퀘어 전광판에 걸어 보세요!" />
 <meta name="twitter:image" content="https://studio.wishboard.workers.dev/og.jpg?v=6" />
-<meta name="twitter:image:alt" content="WISH BOARD : 모두의 전광판 — 가상 타임스퀘어에 거는 생일·응원 전광판" />
-<title>WISH BOARD : 모두의 전광판</title>
+<meta name="twitter:image:alt" content="Wish Board : 모두의 전광판 — 가상 타임스퀘어에 거는 생일·응원 전광판" />
+<title>Wish Board : 모두의 전광판</title>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","name":"WISH BOARD : 모두의 전광판","url":"https://studio.wishboard.workers.dev/","description":"뉴욕 타임스퀘어를 본뜬 3D 가상 광장의 전광판에 생일 축하·응원·소원을 거는 무료 웹 서비스.","applicationCategory":"LifestyleApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebGL","inLanguage":"ko","image":"https://studio.wishboard.workers.dev/og.jpg?v=6","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}
+{"@context":"https://schema.org","@type":"WebApplication","name":"Wish Board : 모두의 전광판","url":"https://studio.wishboard.workers.dev/","description":"뉴욕 타임스퀘어를 본뜬 3D 가상 광장의 전광판에 생일 축하·응원·소원을 거는 무료 웹 서비스.","applicationCategory":"LifestyleApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebGL","inLanguage":"ko","image":"https://studio.wishboard.workers.dev/og.jpg?v=6","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}
 </script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" crossorigin />
@@ -412,7 +412,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .linkbtn { position: relative; color: var(--info); font-weight: 700; text-decoration: underline; }
 
   /* ---------- news ---------- */
-  /* The news line (속보) has the slot to itself (the 5-minute draw line that shared it is gone: WISH BOARD has no lottery).
+  /* The news line (속보) has the slot to itself (the 5-minute draw line that shared it is gone: Wish Board has no lottery).
      It shows for 4.4 s, longer while a long line crawls. Where the slot is, per screen, is in the blocks "Desktop top-centre
      column" and "Touch bottom lane" below. */
   .news { position: absolute; top: calc(68px + var(--safe-t)); left: calc(378px + var(--safe-l)); right: calc(222px + var(--safe-r)); width: auto; max-width: 440px; height: 40px; margin: 0 auto; min-width: 0; transform: translateY(-8px); transition: transform .35s cubic-bezier(.16,1,.3,1), opacity .25s ease; opacity: 0; display: flex; align-items: stretch; overflow: hidden; pointer-events: none; }
@@ -2154,7 +2154,7 @@ const CLARITY_ID = '';
 <body>
 <canvas id="view" aria-label="타임스퀘어 3D 광장" tabindex="0"></canvas>
 <div id="ui"></div>
-<div id="boot" role="dialog" aria-label="WISH BOARD">
+<div id="boot" role="dialog" aria-label="Wish Board">
   <!-- A board, a wish or a gift board in the address (html.deeplink, set in <head>): this calm line instead of the card, then the plaza. -->
   <div class="bootgo" role="status">전광판으로 가는 중…</div>
   <div class="wrap">

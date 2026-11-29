@@ -5,7 +5,7 @@
 // cheering crew (timesSquare3d.js giftShow), drawn into a 9:16 frame with the words and the free watermark, recorded with
 // MediaRecorder (MP4 where it can, WebM otherwise) and uploaded to the board when the Worker has the R2 store (else kept on the device).
 // main.js calls mountGift once and gift.apply(remote.gifts) with every world; ui.js is not touched (the button is put next to 🌠); the frame asks it for ui.layer.
-import { GIFT_ID, OCCASIONS, windowText, plazaLook, plazaNote, CER, CER_TEXT, cerStart, cerArrive, cerBack, cerDebugStart, cerSteps, cerDigit, cerPinMs, cerArriveNote, cerBand, cerPhotoText, beaconOnce, kstDay, revealAt, isMe, filmMark, toLine, brandHost } from './giftrules.js';
+import { GIFT_ID, OCCASIONS, windowText, plazaLook, plazaNote, CER, CER_TEXT, cerStart, cerArrive, cerBack, cerDebugStart, cerSteps, cerDigit, cerPinMs, cerArriveNote, cerBand, cerPhotoText, beaconOnce, kstDay, revealAt, isMe, filmMark, toLine, brandHost, paintWash } from './giftrules.js';
 import { towerLook } from './towerrules.js';
 import { nowMs, clock, skewOf } from './live.js';
 import { GIFT_SANS, fitSize, cardReady } from './giftart.js?v=202611300040';
@@ -296,6 +296,7 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
   // The opening line, the closing words, the bar of friends' lines and the watermark: the same as the drawn film's (giftfilm.js paintTicker,
   // filmrules.js filmHeadline; no plate on a clean board: giftrules.js filmMark). tr: seconds into the recording (-1 before it starts).
   function words(c, W, H, t, g, O, lines = null, tr = -1) {
+    if (lines?.mark) paintWash(c, W, H, lines.word);
     const a1 = Math.max(0, Math.min(1, (t - 2.6) / 0.6)) * (1 - Math.max(0, Math.min(1, (t - 5.8) / 0.6)));
     c.textAlign = 'center'; c.textBaseline = 'middle';
     if (a1 > 0) { // 2026-11-29: below the story apps' top 15 %, as in the drawn film (HEAD_Y)

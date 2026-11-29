@@ -83,7 +83,7 @@
   - 수는 바로 보이고, 내용은 그날 0시에 열린다.
   - 연락처(이메일, 인스타 아이디)는 받지 않는다. 대기 신청은 푸시 알림으로만 받는다.
   - 사실이 아닌 문구는 쓰지 않는다("10초 만에", "영구 소장" 등. 페이지는 7일 간다).
-  - 영상 워터마크는 Worker 변수 `BRAND_WATERMARK_TEXT`(기본 WISH BOARD)다.
+  - 영상 워터마크는 Worker 변수 `BRAND_WATERMARK_TEXT`(기본 Wish Board)다. 서비스 이름도 Wish Board다.
   - 이벤트는 `/rt/event`와 `plaza-account.js`의 `EVENT_NAMES`로만 센다. 새 테이블은 만들지 않는다.
   - 업그레이드 가짜 문 카드는 `FAKE_DOOR_ON`이 정확히 `1`일 때만 켜진다. 주인이 켜기 전에는 꺼 둔다.
   - 유료 옵션은 숨긴다(`PAY_ON`을 넣지 않는다).

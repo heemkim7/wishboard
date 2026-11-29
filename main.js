@@ -311,7 +311,7 @@ const ui = createUI(document.getElementById('ui'), {
   forgetLogin: () => net.forgetLogin(), // asked again when the withdrawal sheet opens
   signOut: () => signOutAccount(),
   handoverFired: () => handoverFired(),
-  // 붕어빵 pays nothing (WISH BOARD is not a game): the round ends on the page. A good flip pops a fish from the stall.
+  // 붕어빵 pays nothing (Wish Board is not a game): the round ends on the page. A good flip pops a fish from the stall.
   bakeFlip: (result) => world?.bake?.(result === 'gold'),
   claim: (payload) => claim(payload),
   relight: (slot) => relight(slot),
@@ -1592,7 +1592,7 @@ function paintCrown() {
   const sig = tag + '|' + headlines.join('|');
   if (sig === crownSig) return;
   crownSig = sig;
-  const head = tag ? `👑 지금 가장 많이 응원받는 팀: ${tag}` : 'WISH BOARD · 모두의 전광판';
+  const head = tag ? `👑 지금 가장 많이 응원받는 팀: ${tag}` : 'Wish Board · 모두의 전광판';
   world?.setTicker?.([head, ...headlines].join('      ✦      '));
 }
 function headline(text) {

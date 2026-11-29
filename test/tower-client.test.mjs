@@ -97,7 +97,7 @@ describe('the main tower minute on the plaza', () => {
     assert.match(strip[0], /^메인 타워 축하 1분 {3}· {3}To\. 민지 {3}· {3}생일/);
     assert.ok(drawn.includes('선물'), 'the gift tag');
     for (const s of strip) assert.doesNotMatch(s, /2,000|친구 응원|포인트/, 'nothing about how it was won, nor the house line about points');
-    assert.match(strip[0], /WISH BOARD {2}· {2}모두의 전광판 {2}· {2}$/, 'a fixed tail');
+    assert.match(strip[0], /Wish Board {2}· {2}모두의 전광판 {2}· {2}$/, 'a fixed tail');
   }));
   it('a tap in that minute is the gift\'s, not the team\'s: primeOf is null, towerOf names the board; after it, the team again', () => withClock(at('14:30') + 1000, async () => {
     const { boards, cam } = await boardsFor();

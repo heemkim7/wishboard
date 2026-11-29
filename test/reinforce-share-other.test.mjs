@@ -11,7 +11,7 @@ const between = (a, b) => ui.slice(ui.indexOf(a), ui.indexOf(b, ui.indexOf(a)));
 
 it('gives a visitor the board card page with the holder named, and nothing to the owner or on a dark board', () => {
   assert.deepEqual(otherShare({ board: board(), me: 'guest:visitor', now: NOW }), {
-    kind: 'board_other', title: 'WISH BOARD : 모두의 전광판', text: '지민님의 전광판이 가상 타임스퀘어에 걸려 있어요', url: SITE.replace(/\/+$/, '') + '/rt/card/PLOT_9' });
+    kind: 'board_other', title: 'Wish Board : 모두의 전광판', text: '지민님의 전광판이 가상 타임스퀘어에 걸려 있어요', url: SITE.replace(/\/+$/, '') + '/rt/card/PLOT_9' });
   assert.equal(otherShare({ board: board({ holder_name: '' }), me: 'guest:visitor', now: NOW }).text, '누군가님의 전광판이 가상 타임스퀘어에 걸려 있어요');
   assert.equal(otherShare({ board: board(), me: 'guest:holder', now: NOW }), null); // the owner
   assert.equal(otherShare({ board: board({ lit_until: new Date(NOW - 1).toISOString() }), me: 'guest:visitor', now: NOW }), null); // dark

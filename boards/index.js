@@ -30,7 +30,7 @@ import { headline, secondLine, SOFT, HEAD_TEXT, LAY } from './headline.js?v=2026
 const V = (() => { try { return new URL(import.meta.url).search; } catch { return ''; } })();
 const hasOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 // Every word a board can draw apart from the sender's: the days' labels and hints, the marks, digits and Latin (font slices to ask for).
-const COMMON = Object.values(OCCASIONS).map((o) => o.head + o.hint).join('') + HEAD_TEXT + 'To.by From.from WISH BOARD·뉴욕 타임스퀘어 가상 광장 친구 응원 메시지 개 나 당신 합격 파이팅!…'
+const COMMON = Object.values(OCCASIONS).map((o) => o.head + o.hint).join('') + HEAD_TEXT + 'To.by From.from Wish Board·뉴욕 타임스퀘어 가상 광장 친구 응원 메시지 개 나 당신 합격 파이팅!…'
   + ' ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,!?+-&\'"';
 // The modules share one call (2026-11-28): drawBoard(canvas, { occ, to, msg, from, n, av, day }, { brand, share }), every day of
 // giftrules.js OCCASIONS (내 전광판 'me' by the name), a table of their days (table), FIXED_TEXT (their own words) and boardFontsReady

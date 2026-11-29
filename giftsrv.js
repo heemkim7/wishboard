@@ -1597,7 +1597,7 @@ export async function giftPage(req, env, ctx, u, k) {
   if (req.method === 'GET' && !h && !down && live) hitAdd(botAgent(req.headers.get('user-agent')), now);
   if (!down) hitsFlush(env, ctx, k, h); // in waitUntil
   const view = live ? publicView(giftView(g, now), now) : null; // before the reveal: no line, no sender (the page is public and cached)
-  const words = live ? giftShareText(view, now) : { title: down ? '잠시 뒤에 다시 열어 주세요 · WISH BOARD' : '선물 전광판 · WISH BOARD', text: down ? '지금은 광장이 붐벼요.' : '뉴욕 타임스퀘어를 본뜬 가상 광장에 친구를 위한 전광판을 ' + spanText(GIFT.hours) + ' 무료로 걸어 보세요.' };
+  const words = live ? giftShareText(view, now) : { title: down ? '잠시 뒤에 다시 열어 주세요 · Wish Board' : '선물 전광판 · Wish Board', text: down ? '지금은 광장이 붐벼요.' : '뉴욕 타임스퀘어를 본뜬 가상 광장에 친구를 위한 전광판을 ' + spanText(GIFT.hours) + ' 무료로 걸어 보세요.' };
   const desc = words.text; // giftShareText says the window and how long the page stays
   // ?t=1: the teaser card (a preview fetched now keeps no line). ?c=: the tier that card was drawn at, from 2 (2026-11-29, growth plan
   // module 3): a new picture is a new address, so KakaoTalk and the others fetch it again instead of keeping the tier-1 card. The card's own
@@ -1606,7 +1606,7 @@ export async function giftPage(req, env, ctx, u, k) {
   const cc = Number((view?.hide ? g?.cd?.t : g?.cd?.c) || 0), bust = cc >= 2 ? (view?.hide ? '&' : '?') + 'c=' + cc : '';
   const img = live ? origin + '/rt/gift/' + id + '/card.jpg' + (view.hide ? '?t=1' : '') + bust : origin + OG_IMAGE;
   const meta = '<title>' + esc(words.title) + '</title><meta name="robots" content="noindex, nofollow"><meta name="description" content="' + esc(desc) + '">'
-    + '<meta property="og:type" content="website"><meta property="og:site_name" content="WISH BOARD"><meta property="og:title" content="' + esc(words.title) + '"><meta property="og:description" content="' + esc(desc) + '">'
+    + '<meta property="og:type" content="website"><meta property="og:site_name" content="Wish Board"><meta property="og:title" content="' + esc(words.title) + '"><meta property="og:description" content="' + esc(desc) + '">'
     + '<meta property="og:url" content="' + esc(origin + '/g/' + id) + '"><meta property="og:image" content="' + esc(img) + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
     + '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + esc(words.title) + '"><meta name="twitter:description" content="' + esc(desc) + '"><meta name="twitter:image" content="' + esc(img) + '">'
     + '<meta name="wb-brand" content="' + esc(brandDomain(env, req.url)) + '"><meta name="wb-mark" content="' + esc(brandMark(env)) + '">'; // the films' mark: its host (giftrules.js brandHost) and its words (brandWord: BRAND_WATERMARK_TEXT)

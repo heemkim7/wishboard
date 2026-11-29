@@ -3102,7 +3102,7 @@ async function admServe(env, req) {
 }
 function admLogin(note = '', status = 200, head = {}) {
   const html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    + '<meta name="robots" content="noindex, nofollow"><title>운영자 로그인 · WISH BOARD</title><style>'
+    + '<meta name="robots" content="noindex, nofollow"><title>운영자 로그인 · Wish Board</title><style>'
     + 'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f4f6;color:#1c2128;font:400 14px/1.5 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}'
     + 'form{width:min(360px,calc(100% - 32px));display:grid;gap:10px;padding:24px;background:#fff;border:1px solid #e4e7eb;border-radius:8px}h1{margin:0 0 4px;font-size:16px;font-weight:650}'
     + 'input,button{height:36px;border-radius:6px;font:inherit}input{padding:0 10px;border:1px solid #cfd4da;background:#fff;color:inherit}'
@@ -3773,7 +3773,7 @@ async function sendPushItems(env, items, drop) {
 // WAU: a wish's author. All 60 s per isolate, ≤300 keys; uploader and author ids stay in the Worker.
 const snapM = env => env.METER.get(env.METER.idFromName('snaps'));
 const SNX = new Map(), SNC = new Map(), WAU = new Map(), SNAP_HEX = /^[0-9a-f]{32}$/;
-const SITE = { title: 'WISH BOARD : 모두의 전광판', desc: '생일 축하·응원·소원을 가상 타임스퀘어 전광판에 걸어 보세요!' }; // index.html's og:title / og:description
+const SITE = { title: 'Wish Board : 모두의 전광판', desc: '생일 축하·응원·소원을 가상 타임스퀘어 전광판에 걸어 보세요!' }; // index.html's og:title / og:description
 const memo = (m, key, v) => { if (m.size > 300) m.clear(); m.set(key, { at: Date.now(), v }); return v; };
 const memoHit = (m, key) => { const hit = m.get(key); return hit && Date.now() - hit.at < 60000 ? hit : null; };
 async function snapFor(env, k, r, owner) {

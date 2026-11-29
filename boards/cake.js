@@ -601,7 +601,7 @@ function cached(W, H, k, occ, S, D) {
 }
 
 // g: { occ, to, msg, from, n (friends' messages, a small chip when > 0) }. opts: { share: the 1200 x 630 link card (the canvas is set to
-// that size) with the plaza's name; brand: the "WISH BOARD" mark (default on); cache: false paints the background afresh }.
+// that size) with the plaza's name; brand: the "Wish Board" mark (default on); cache: false paints the background afresh }.
 export function drawBoard(canvas, g = {}, opts = {}) {
   if (opts.share && (canvas.width !== 1200 || canvas.height !== 630)) { canvas.width = 1200; canvas.height = 630; }
   const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height, k = H / 576, D = W / k;
@@ -642,7 +642,7 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   // the maker's mark, small, bottom left, and the count of friends' messages after it
   let mx = 28;
   if (opts.brand !== false || opts.share) {
-    const mark = opts.share ? 'WISH BOARD · 뉴욕 타임스퀘어 가상 광장' : 'WISH BOARD';
+    const mark = opts.share ? 'Wish Board · 뉴욕 타임스퀘어 가상 광장' : 'Wish Board';
     c.font = `17px ${NAME_FONT}`; const w = c.measureText(mark).width + 24;
     c.beginPath(); c.roundRect(mx, 528, w, 28, 14); c.fillStyle = 'rgba(255,253,248,0.9)'; c.fill();
     c.fillStyle = shade(K.ink, 0.15); c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(mark, mx + 12, 543);

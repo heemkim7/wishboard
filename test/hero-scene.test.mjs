@@ -73,7 +73,7 @@ describe('the board high on a tower (giftscene.js, giftart.js paintStreet)', () 
   it('the ticker under the board says the plaza\'s own words; the neighbours\' billboards carry no words at all', () => {
     const c = canvas(); paintStreet(c, BOARD);
     assert.ok(c.log.words.length === 0, 'the scene\'s words are on its kept layer, not on the page canvas');
-    assert.match(HERO_TICKER, /WISH BOARD/); assert.match(HERO_TICKER, /TIMES SQUARE/);
+    assert.match(HERO_TICKER, /Wish Board/); assert.match(HERO_TICKER, /TIMES SQUARE/);
     const scene = read('giftscene.js');
     assert.equal((scene.match(/fillText\(/g) || []).length, 1, 'the one fillText is the ticker');
   });
@@ -140,7 +140,7 @@ describe('a wish on /discover (wishcard.js): a paper note, not a lit sign', () =
     c = canvas(640, 360); paintWish(c, {}); assert.match(c.log.words.join(' '), /소원을 빌어 보세요/);
     assert.equal(c.log.words.includes('— '), false, 'no signature without a nick');
     assert.match(wishWords({ big: 'A', by: 'B' }), /AB/);
-    assert.equal(/fillText\([^)]*'(?:WISH BOARD · TIMES SQUARE|광장 전광판)'/.test(read('wishcard.js')), false, 'never the board\'s masthead');
+    assert.equal(/fillText\([^)]*'(?:Wish Board · TIMES SQUARE|광장 전광판)'/.test(read('wishcard.js')), false, 'never the board\'s masthead');
   });
   it('the page draws a wish on a canvas in the paper faces, with the heart, 공유, 3D에서 보기 and 나도 만들기', () => {
     const page = read('discoverpage.js');

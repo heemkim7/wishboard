@@ -204,7 +204,7 @@ export function paintNeonRect(c, x, y, w, h, hex, lw, alpha = 1) {
 // Where on each card style (2026-11-29, the phone pass: the top left corner sat on the cake's ribbon banner, the ticket's plane and
 // BOARDING PASS, the pixel title's first letter and against the poster's masthead): the place its own words leave free, in 1024 x 576
 // units. side 'l' from the left (x), 'r' from the right edge; y3: the place at tier 3, when the ★ 메인 타워 badge holds the top right.
-// friends and paper: their top left is bunting or blank. poster: a little higher, off WISH BOARD PRESENTS. cake: top right (confetti),
+// friends and paper: their top left is bunting or blank. poster: a little higher, off Wish Board PRESENTS. cake: top right (confetti),
 // under the badge at tier 3. ticket: under the band, right of "PASSENGER / To." (the band's middle holds its own 친구 메시지 chip).
 // pixel: the top left too, compact (smaller type, less padding), so it ends left of an 11-letter pixel title (STAGE CLEAR, NEW CHAPTER);
 // its right column holds its own 친구 메시지 chip. Any other (the LED board, an unknown style): the top left.

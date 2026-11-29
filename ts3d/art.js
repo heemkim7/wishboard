@@ -699,7 +699,7 @@ export function paintTaxiDecal(canvas) {
   g.textAlign = 'right';
   g.fillStyle = '#111111';
   g.font = `800 ${Math.round(26 * k)}px ${SANS}`;
-  g.fillText('WISH BOARD', x1, y + 2 * k);
+  g.fillText('Wish Board', x1, y + 2 * k);
   return canvas;
 }
 
@@ -1477,7 +1477,7 @@ export function paintWish(canvas, data = {}, opts = {}) {
 
 // 응원 팀 명당 card (primerules.js primeCard): a prime screen showing the team that earned it. card: { chip, head, sub, foot }. opts.wide: a main
 // tower face; opts.part 0 is its top face (a crown before the name); opts.last its bottom face (the way in: "팀 페이지에서 함께 응원해요").
-// Text and the WISH BOARD look only: no photo, logo or picture of anyone (report: 아이돌 이름은 응원 라벨로만).
+// Text and the Wish Board look only: no photo, logo or picture of anyone (report: 아이돌 이름은 응원 라벨로만).
 export function paintPrime(canvas, card = {}, opts = {}) {
   const g = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height, k = W / 1024;

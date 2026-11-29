@@ -523,7 +523,7 @@ function bottomStrip(c, f, L, D, g, me, n, opts) {
   const rowB = s.y1 - 9;
   let mx = x0;
   if (opts.brand !== false || opts.share) {
-    const wm = bitMask('WISH BOARD', 1); stamp(c, wm, mx, rowB + 1, 'r'); mx += wm.width + 6;
+    const wm = bitMask('Wish Board', 1); stamp(c, wm, mx, rowB + 1, 'r'); mx += wm.width + 6;
     if (opts.share) mx += koPut(c, f, '뉴욕 타임스퀘어 가상 광장', 9.5, mx, rowB + 4.5, 'r') + 8;
   }
   if (!barA) bar(mx, rowB + 1, b.x1);
@@ -536,7 +536,7 @@ function bottomStrip(c, f, L, D, g, me, n, opts) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // g: { occ, to, msg, from, n (friends' messages: a chip when > 0), av (me: 1 mouse, 2 cat, 3 bear; else from the name) }.
-// opts: { share: the 1200 x 630 link card (the canvas is set to that size), brand: false hides the small WISH BOARD }.
+// opts: { share: the 1200 x 630 link card (the canvas is set to that size), brand: false hides the small Wish Board }.
 const cacheBoard = lru(16); // whole boards (both grids) by their words, so a board drawn again is two scaled copies
 export function drawBoard(canvas, g = {}, opts = {}) {
   if (opts.share && (canvas.width !== 1200 || canvas.height !== 630)) { canvas.width = 1200; canvas.height = 630; }

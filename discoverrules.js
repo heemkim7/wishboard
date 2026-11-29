@@ -14,7 +14,7 @@ export const TABS = Object.freeze([
   Object.freeze({ k: 'hot', name: '지금 인기' }), Object.freeze({ k: 'new', name: '새로 걸린' }), Object.freeze({ k: 'bday', name: '생일' }),
   Object.freeze({ k: 'cheer', name: '응원' }), Object.freeze({ k: 'me', name: '개인 전광판' }), Object.freeze({ k: 'wish', name: '소원' }),
 ]);
-export const SAMPLE_LABEL = '예시 · WISH BOARD';
+export const SAMPLE_LABEL = '예시 · Wish Board';
 const WISH_ID = /^[0-9a-z]{10}$/, SLOT = /^[A-Z]+_[A-Z0-9_]+$/;
 const arr = (v) => (Array.isArray(v) ? v : []);
 const str = (v, n = 40) => Array.from(String(v ?? '').replace(/\s+/g, ' ').trim()).slice(0, n).join('');

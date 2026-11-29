@@ -156,7 +156,7 @@ describe('team names', () => {
     assert.equal(nameFault('방탄 아미'), ''); assert.equal(nameFault('TWICE ONCE ♡'), ''); assert.equal(nameFault('トゥワイス'), '');
     assert.equal(nameFault(''), 'name_empty'); assert.equal(nameFault('가'.repeat(17)), 'name_long');
     assert.equal(nameFault('my.site.com'), 'name_chars'); assert.equal(nameFault('a/b'), 'name_chars'); assert.equal(nameFault('<b>'), 'name_chars');
-    assert.equal(nameFault('WISH BOARD 팀'), 'name_blocked'); assert.equal(nameFault('운영자팀'), 'name_blocked');
+    assert.equal(nameFault('Wish Board 팀'), 'name_blocked'); assert.equal(nameFault('운영자팀'), 'name_blocked');
     assert.equal(nameKey('Aa  Bb!'), nameKey('aabb')); assert.equal(cleanName('  a​  b '), 'a b');
   });
 });

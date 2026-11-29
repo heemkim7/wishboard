@@ -201,7 +201,7 @@ export function cardWords(g) {
   const key = occOf(g?.occ), O = OCCASIONS[key];
   const to = String(g?.to ?? '').trim(), from = String(g?.from ?? '').trim(), msg = String(g?.msg ?? '').trim();
   // 내 전광판: the name with "by" and no sender (toLine)
-  return { key, to: toLine({ occ: key, to }), occ: O.name, head: headOf(key), line: msg || O.hint, from: from && !isMe({ occ: key }) ? 'From. ' + from : '', brand: 'WISH BOARD' };
+  return { key, to: toLine({ occ: key, to }), occ: O.name, head: headOf(key), line: msg || O.hint, from: from && !isMe({ occ: key }) ? 'From. ' + from : '', brand: 'Wish Board' };
 }
 
 // ---- the corner's gift box (corner.py GiftPop.state) -------------------------------------------------------------------------

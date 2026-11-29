@@ -217,7 +217,7 @@ describe('the ceremony, step by step on one device', () => {
       const rounds = of(P, 'cheer').map((c) => c[2]);
       assert.equal(rounds.length, 6); rounds.forEach((t, k) => assert.ok(t >= k * CER.roundMs && t < k * CER.roundMs + 250, 'round ' + k + ' at ' + t)); // on the first tick of its moment
       assert.deepEqual(of(P, 'pose'), [['pose', 'STREET_31', CER.pose]]);
-      assert.deepEqual(of(P, 'capture'), [['capture', CER.shot, 'STREET_31', 'To. 민지 · 2026.12.25 · WISH BOARD 가상 광장']], 'the ceremony photo of that board');
+      assert.deepEqual(of(P, 'capture'), [['capture', CER.shot, 'STREET_31', 'To. 민지 · 2026.12.25 · Wish Board 가상 광장']], 'the ceremony photo of that board');
       assert.ok(kinds(P).indexOf('end') > kinds(P).indexOf('capture'), 'the pose ends after the shot');
       assert.equal(P.hudHidden(), false, 'the HUD is back for the card');
       const card = P.card(); assert.ok(card, 'the photo card');
@@ -237,7 +237,7 @@ describe('the ceremony, step by step on one device', () => {
       const card = P.card();
       await P.press(P.btn(/^공유하기$/, card));
       assert.equal(P.shared.length, 1);
-      assert.equal(P.shared[0].text, '🎆 민지님 선물 전광판 점등식에서 · WISH BOARD 가상 광장');
+      assert.equal(P.shared[0].text, '🎆 민지님 선물 전광판 점등식에서 · Wish Board 가상 광장');
       assert.equal(P.shared[0].url, 'https://studio.wishboard.workers.dev/g/abcd1234');
       assert.equal(P.shared[0].files[0].name, 'wishboard-abcd1234.jpg');
       await P.press(P.btn(/^공유하기$/, card));
@@ -247,7 +247,7 @@ describe('the ceremony, step by step on one device', () => {
     } finally { P.done(); }
     // No file sharing and no share sheet: the link is copied.
     const Q = await plaza({ at: S - 30000 });
-    try { Q.gift.arrive(); await Q.settle(); Q.run(9000); await Q.press(Q.btn(/^공유하기$/, Q.card())); assert.deepEqual(Q.copied, ['🎆 민지님 선물 전광판 점등식에서 · WISH BOARD 가상 광장 https://studio.wishboard.workers.dev/g/abcd1234']); assert.deepEqual(await events(Q), ['cer', 'cershot']); } finally { Q.done(); }
+    try { Q.gift.arrive(); await Q.settle(); Q.run(9000); await Q.press(Q.btn(/^공유하기$/, Q.card())); assert.deepEqual(Q.copied, ['🎆 민지님 선물 전광판 점등식에서 · Wish Board 가상 광장 https://studio.wishboard.workers.dev/g/abcd1234']); assert.deepEqual(await events(Q), ['cer', 'cershot']); } finally { Q.done(); }
   });
   it('a sheet or a layer open at the shot: the photo is still taken, a notice opens the card later', async () => {
     const P = await plaza({ at: S - 30000 });

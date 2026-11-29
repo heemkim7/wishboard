@@ -61,7 +61,7 @@ function h(tag, props, ...kids) {
 const put = (...nodes) => $app.append(...nodes.filter(Boolean)); // h() skips null children; append() would print them
 const card = (...kids) => h('section', { class: 'card' }, ...kids);
 // me: a page of 내 전광판 (the maker at /gift?me=1, a board with occ me). 둘러보기 is /discover (not over the plaza: the plaza has its own lists).
-const top = (me = false) => h('div', { class: 'top' }, h('a', { class: 'brand', href: '/', onclick: (e) => toPlaza(e, 'close', '') }, 'WISH BOARD', h('small', { text: '모두의 전광판' })),
+const top = (me = false) => h('div', { class: 'top' }, h('a', { class: 'brand', href: '/', onclick: (e) => toPlaza(e, 'close', '') }, 'Wish Board', h('small', { text: '모두의 전광판' })),
   h('span', { class: 'toplinks' }, EMBED ? null : h('a', { class: 'linkbtn toplink', href: '/discover', text: '둘러보기' }), h('span', { class: 'tag' }, icon(me ? 'wish' : 'gift'), me ? '내 전광판' : '선물 전광판')));
 // The page's last lines: what a page has to say but nobody needs before acting (more: lines of that page, above the two every page has).
 const foot = (...more) => h('footer', { class: 'foot' }, ...more.map((t) => h('p', { text: t })),
@@ -386,7 +386,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   clear();
   const q = new URLSearchParams(location.search), ref = refOf(q.get('ref')), re = refOf(answers);
   const ME = !re && (prefill.occ === 'me' || q.get('me') === '1');
-  try { document.title = (answers ? '답장 전광판' : ME ? '내 전광판' : '선물 전광판') + ' · WISH BOARD'; } catch { /* the tab keeps its name */ } // a reply opens here from a board page: not that board's title
+  try { document.title = (answers ? '답장 전광판' : ME ? '내 전광판' : '선물 전광판') + ' · Wish Board'; } catch { /* the tab keeps its name */ } // a reply opens here from a board page: not that board's title
   if (ref) { ls.set('kts_gref', JSON.stringify({ id: ref, at: Date.now() })); history.replaceState(null, '', ME ? '/gift?me=1' : '/gift'); }
   started(re || keptRef(ls.get('kts_gref'), Date.now()) ? 1 : 0);
   const today = kstDay(now()), sendLabel = re ? '답장 걸기' : '무료로 걸기';
@@ -583,7 +583,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   if (FINE && re && !f.to) setTimeout(() => { try { toIn.focus({ preventScroll: true }); } catch { toIn.focus(); } }, 50);
 }
 // The maker's top: the brand, and the two makers side by side (선물하기 | 내 전광판) as the switch between them; a reply has neither switch.
-const makerTop = (me, re) => h('div', { class: 'top' }, h('a', { class: 'brand', href: '/', onclick: (e) => toPlaza(e, 'close', '') }, 'WISH BOARD'),
+const makerTop = (me, re) => h('div', { class: 'top' }, h('a', { class: 'brand', href: '/', onclick: (e) => toPlaza(e, 'close', '') }, 'Wish Board'),
   re ? h('span', { class: 'tag' }, icon('envelope'), '답장 전광판') : h('nav', { class: 'seg', 'aria-label': '무엇을 만들까요' },
     h('a', { class: 'chip seg1', href: '/gift', 'aria-current': me ? null : 'page' }, '선물하기'),
     h('a', { class: 'chip seg1', href: '/gift?me=1', 'aria-current': me ? 'page' : null }, '내 전광판')));

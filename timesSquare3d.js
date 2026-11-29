@@ -2010,7 +2010,7 @@ void main(){
     // The band: a strip at the bottom (9 % of the height), its words made smaller until they fit.
     const bar = Math.round(H * 0.09);
     g.fillStyle = 'rgba(5,6,16,0.82)'; g.fillRect(0, H - bar, W, bar);
-    const words = String(band || '') || 'WISH BOARD · 모두의 전광판';
+    const words = String(band || '') || 'Wish Board · 모두의 전광판';
     let fs = Math.round(bar * 0.42);
     g.textAlign = 'left'; g.font = `800 ${fs}px sans-serif`;
     while (fs > 12 && g.measureText(words).width > W - 2 * Math.round(bar * 0.4)) { fs -= 1; g.font = `800 ${fs}px sans-serif`; }
@@ -3212,7 +3212,7 @@ void main(){
     exitTaxi,
     startStars, removeStar, clearStars,
     // The picture, as a JPEG blob (1280 px wide at most) with a band across the bottom. Default: without my own name tag and the band
-    // 'WISH BOARD · 모두의 전광판' (ui.js openShot). The ceremony's group photo (gift.js): { me: true } keeps my tag in it (forced on for
+    // 'Wish Board · 모두의 전광판' (ui.js openShot). The ceremony's group photo (gift.js): { me: true } keeps my tag in it (forced on for
     // this one render: a scripted camera hides it every frame), band: its own words, made smaller until they fit the width.
     // photo: a board's slot: the ceremony's group photo instead (cerPicture: its own 3:2 render; null when it cannot be taken now).
     capture({ me: withMe = false, band = '', photo = '' } = {}) {
@@ -3233,7 +3233,7 @@ void main(){
       g.fillRect(0, out.height - bar, out.width, bar);
       g.textBaseline = 'middle';
       g.fillStyle = '#ffe7a8';
-      const words = String(band || '') || 'WISH BOARD · 모두의 전광판';
+      const words = String(band || '') || 'Wish Board · 모두의 전광판';
       let size = Math.max(15, Math.round(bar * 0.4));
       g.font = `800 ${size}px sans-serif`;
       if (band) while (size > 12 && g.measureText(words).width > out.width - 32) { size -= 1; g.font = `800 ${size}px sans-serif`; }

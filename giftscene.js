@@ -36,7 +36,7 @@ export function heroRect(W, H) {
   w = Math.round(w); const h = Math.round(w * 9 / 16);
   return { x: Math.round((W - w) / 2), y: Math.round(H * HERO.top), w, h };
 }
-export const HERO_TICKER = 'WISH BOARD  ★  TIMES SQUARE  ★  NEW YORK  ★  오늘의 전광판  ★  ';
+export const HERO_TICKER = 'Wish Board  ★  TIMES SQUARE  ★  NEW YORK  ★  오늘의 전광판  ★  ';
 
 // The neighbours' billboards: invented shapes in a few colours, never words.
 const SIGNS = [

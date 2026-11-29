@@ -115,7 +115,7 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
   const boards = new Map();
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const plates = new WeakMap();
-  let liveHead = 'WISH BOARD  ·  모두의 전광판  ·  응원 포인트를 모아 이 화면에 소원을 거세요  ·  ';
+  let liveHead = 'Wish Board  ·  모두의 전광판  ·  응원 포인트를 모아 이 화면에 소원을 거세요  ·  ';
   let liveAcc = 0, liveTick = 0;
   const towerOpen = false; // the main tower takes no claims at any hour now (a prime screen): wish cards may rotate there when no team is on
   // 오늘의 소원: idle boards alternate their notice with a wish card. Rotation repaints happen only on the 0.64 s cadence
@@ -157,7 +157,7 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x15171d, roughness: 0.38, metalness: 0.85 });
   const backMat = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.6, metalness: 0.6, side: THREE.DoubleSide });
   const tickerCanvas = makeCanvas(4096, 64);
-  paintTicker(tickerCanvas, 'WISH BOARD  ·  모두의 전광판  ·  응원 포인트를 모아 이 화면에 소원을 거세요');
+  paintTicker(tickerCanvas, 'Wish Board  ·  모두의 전광판  ·  응원 포인트를 모아 이 화면에 소원을 거세요');
   const tickerTex = new THREE.CanvasTexture(tickerCanvas);
   tickerTex.colorSpace = THREE.SRGBColorSpace;
   tickerTex.wrapS = THREE.RepeatWrapping;
@@ -675,7 +675,7 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
   function setTicker(text) {
     paintTicker(tickerCanvas, text);
     tickerTex.needsUpdate = true;
-    if (text) liveHead = `${text}      ·      WISH BOARD  ·  모두의 전광판  ·  `;
+    if (text) liveHead = `${text}      ·      Wish Board  ·  모두의 전광판  ·  `;
   }
 
   function repaintAll() {
@@ -688,7 +688,7 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
   // The 10 nearest boards every 0.08 s; on the phone tier the 3 nearest every 0.16 s (every other tick: the 0.08 s tick
   // itself stays, so the king and wish cadences that count ticks are the same on every tier).
   const LIVE_HOT = quality === 'low' ? 3 : 10, LIVE_EVERY = quality === 'low' ? 2 : 1;
-  const TOWER_TAIL = 'WISH BOARD  ·  모두의 전광판  ·  ';
+  const TOWER_TAIL = 'Wish Board  ·  모두의 전광판  ·  ';
   const TAGS = { prime: ['명당', '#ffb020', '#1c1300'], gift: ['선물', '#ff4fa3', '#ffffff'], welcome: ['환영', '#48d6f0', '#06202a'], done: ['완료', '#ffcf5a', '#1c1300'], king: ['소원왕', 'rgba(255,176,32,0.16)', '#ffb020'], wish: ['소원', 'rgba(255,176,32,0.16)', '#ffb020'], live: ['LIVE', '#ff4fa3', '#ffffff'], dark: ['꺼짐', '#1c2440', '#8f96b8'], free: ['빈칸', '#1c2440', '#b9bfdc'] };
   function drawLive(b, t) {
     const canvas = b.canvas;

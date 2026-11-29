@@ -183,9 +183,9 @@ for (const [w, h] of SIZES) {
         assert.ok(Math.abs(d) < 0.05, 'facing the camera: ' + d);
         // The photo: my own tag is drawn for it (and off again after), the band carries the ceremony's words.
         drawn.length = 0;
-        const blob = world.capture({ me: true, band: 'To. 민지 · 2026.12.25 · WISH BOARD 가상 광장' });
+        const blob = world.capture({ me: true, band: 'To. 민지 · 2026.12.25 · Wish Board 가상 광장' });
         assert.equal(blob.type, 'image/jpeg');
-        assert.ok(drawn.includes('To. 민지 · 2026.12.25 · WISH BOARD 가상 광장'), drawn.join(' | '));
+        assert.ok(drawn.includes('To. 민지 · 2026.12.25 · Wish Board 가상 광장'), drawn.join(' | '));
         world.cerEnd();
         run(0.8);
         assert.ok(world.camera.position.distanceTo(new THREE.Vector3(pose.cam.x, pose.cam.y, pose.cam.z)) > 1, 'cerEnd brings the camera back');
@@ -195,7 +195,7 @@ for (const [w, h] of SIZES) {
     it('capture() with no argument is today\'s: my tag off for the render, the plaza\'s band', () => {
       drawn.length = 0;
       world.capture();
-      assert.ok(drawn.includes('WISH BOARD · 모두의 전광판'));
+      assert.ok(drawn.includes('Wish Board · 모두의 전광판'));
     });
     it('the photo is its own render: the lit card even when no frame was drawn since the start, the names and the band on it', () => {
       world.goToSlot('STREET_31');
@@ -209,12 +209,12 @@ for (const [w, h] of SIZES) {
       try {
         Date.now = () => t0 + 11000; // the start passed: no frame drawn since
         drawn.length = 0;
-        const blob = world.capture({ photo: slot, band: 'To. 민지 · 2026.11.24 · WISH BOARD 가상 광장' });
+        const blob = world.capture({ photo: slot, band: 'To. 민지 · 2026.11.24 · Wish Board 가상 광장' });
         assert.equal(blob?.type, 'image/jpeg');
         assert.ok(drawn.includes('비밀 문구 🤫'), 'the lit card was painted for the photo: ' + drawn.slice(0, 12).join(' | '));
         assert.equal(drawn.includes('곧 켜져요'), false, 'never the teaser');
         assert.ok(drawn.includes('시험'), 'my name drawn on the picture');
-        assert.ok(drawn.includes('To. 민지 · 2026.11.24 · WISH BOARD 가상 광장'));
+        assert.ok(drawn.includes('To. 민지 · 2026.11.24 · Wish Board 가상 광장'));
         assert.ok(world.camera.position.distanceTo(camAt) < 1e-6, 'the live camera is where it was');
         globalThis.document.hidden = true;
         assert.equal(world.capture({ photo: slot, band: 'x' }), null, 'refused while the page is hidden');
