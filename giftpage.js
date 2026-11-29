@@ -1,7 +1,7 @@
 // 선물 전광판 light pages (gift.html): the maker at /gift and the board page at /g/<id> (owner preview with the price ladder, the
 // recipient page, the 롤링페이퍼). No three.js, no realtime room, no Supabase client: what the page needs from the Worker comes inline in
 // #gift-data (the Worker renders /g/<id>), the rest is a few small JSON calls. Text people wrote is only set with textContent.
-import { GIFT, GIFT_ID, GIFT_SCREENS, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard, spanText } from './giftrules.js';
+import { GIFT, GIFT_ID, GIFT_SCREENS, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard, spanText, dayStart } from './giftrules.js';
 import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText, towerBands, towerBandOf } from './towerrules.js';
 import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './giftart.js?v=202611291248';
 import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611291248';
@@ -10,6 +10,7 @@ import { SCENES, REAL_DIR, plateUrls, musicUrls, plateFault, realFileName, realR
 import { isInAppWebView } from './plaza-account.js'; // the Worker bundles it: no query
 import { SOFT } from './boards/headline.js?v=202611291248';
 import { soonBlock } from './soon.js?v=202611291248'; // 출시 예정: the four coming features and their interest button (owner pages only)
+import { ENABLE_COMING_SOON } from './soonrules.js'; // 2026-11-29: the one switch of the landing and /discover; the owner page follows it too
 
 const $app = document.getElementById('app');
 // Opened over the plaza (gift.js, ?in=1 in a frame): links into the plaza tell the plaza instead of loading a second one in the frame.
@@ -150,7 +151,7 @@ setInterval(() => { for (const f of TICK) { try { f(); } catch { /* one bad line
 // for its first second, seen on a slow phone as an empty D-3), then every second while it is on the page.
 // fn gives the words, or [an icon, the words] (the icon is made again each second, like the words).
 function live(el, fn) { const set = (v) => { if (Array.isArray(v)) el.replaceChildren(...v); else el.textContent = v; }; const run = () => { if (!el.isConnected) { TICK.delete(run); return; } set(fn()); }; set(fn()); TICK.add(run); return el; }
-function clear() { BAR = null; try { document.documentElement.classList.remove('mkpage'); document.documentElement.classList.remove('hasbar'); } catch { /* a page without classes */ } TICK.clear(); STAGES.forEach((s) => s.stop()); STAGES.clear(); REAL_RUN?.ctl.abort(); $app.replaceChildren(); window.scrollTo(0, 0); } // a 실사 영상 being made stops with its view
+function clear() { BAR = null; BAR_RO?.disconnect(); BAR_RO = null; PAPER_IO?.disconnect(); PAPER_IO = null; PAPER_SEEN = false; try { document.documentElement.classList.remove('mkpage'); document.documentElement.classList.remove('hasbar'); document.documentElement.style.removeProperty('--barh'); } catch { /* a page without classes */ } TICK.clear(); STAGES.forEach((s) => s.stop()); STAGES.clear(); REAL_RUN?.ctl.abort(); $app.replaceChildren(); window.scrollTo(0, 0); } // a 실사 영상 being made stops with its view
 const STAGES = new Set();
 
 // The 9:16 stage: the stored video when there is one this browser can play, else the drawn film. opts: { watermark, auto, quiet,
@@ -185,8 +186,14 @@ function stage(g, opts = {}) {
   return api;
 }
 // "영상 저장": the stored file, else the drawn film recorded on this device (it plays while it records).
+// 2026-11-29 (the owner: "각 팝업 별 입력하거나 볼 때 스크롤이나 버튼 위치가 불편한 부분이 많아… 모바일 위주로, 가로 세로 모두"): the recording
+// says how far it is in two places, on the film (● 영상 만드는 중 N) and on the button that started it (만드는 중 N초, pressed off meanwhile), and
+// 영상 만들기 취소 right after the film (outside it: a phone on its side shows the film too narrow for a second button on it) stops it at once:
+// nothing is saved, the film keeps playing, and the button comes back as it was.
 async function saveVideo(g, st, btn, note) {
   btn.disabled = true;
+  const face = [...(btn.childNodes || btn.kids || [])]; // the button's own words, put back at the end
+  let tag = null, stop = null, tick = 0;
   try {
     if (st.video) {
       say(note, '영상을 받는 중…', true);
@@ -195,18 +202,24 @@ async function saveVideo(g, st, btn, note) {
       beacon(g.id, 'save'); say(note, how === 'cancel' ? '' : '영상을 저장했어요.', true); return;
     }
     if (!canRecord()) { say(note, '이 브라우저에서는 영상을 만들 수 없어요. 화면 녹화로 저장해 주세요.'); return; }
-    const tag = h('div', { class: 'rec' }, '● 영상 준비 중…'); st.box.append(tag);
+    const ctl = new AbortController(); let stopped = false;
+    tag = h('div', { class: 'rec', role: 'status' }, '● 영상 준비 중…'); st.box.append(tag);
+    stop = h('button', { class: 'btn sm recstop', type: 'button', onclick: (e) => { e?.stopPropagation?.(); stopped = true; ctl.abort(); } }, icon('close'), '영상 만들기 취소');
+    try { st.box.after(stop); } catch { /* the film's own place: the button stays off the page */ }
+    say(note, '');
     st.film.stop(); await st.film.ready(); // the board in its card style and fonts first (FILM_READY_MS at most), so the file never keeps the LED board
-    let left = Math.ceil(FILM_MS / 1000); const tick = setInterval(() => { left = Math.max(1, left - 1); tag.textContent = '● 영상 만드는 중 ' + left; }, 1000); tag.textContent = '● 영상 만드는 중 ' + left;
-    st.film.play();
-    const ctl = new AbortController(), onHide = () => { if (document.hidden) ctl.abort(); }; document.addEventListener('visibilitychange', onHide);
-    const blob = await recordCanvas(st.canvas, FILM_MS + 150, { signal: ctl.signal }); document.removeEventListener('visibilitychange', onHide);
-    clearInterval(tick); tag.remove();
-    if (!blob) { say(note, ctl.signal.aborted ? '다른 화면으로 가면 영상 만들기가 멈춰요. 이 화면을 켜 둔 채로 다시 해 주세요.' : '영상을 만들지 못했어요. 다시 해 주세요.'); return; }
+    let left = Math.ceil(FILM_MS / 1000);
+    const show = () => { tag.textContent = '● 영상 만드는 중 ' + left; btn.replaceChildren(icon('film'), '만드는 중 ' + left + '초'); };
+    tick = setInterval(() => { left = Math.max(1, left - 1); show(); }, 1000); show();
+    if (!ctl.signal.aborted) st.film.play();
+    const onHide = () => { if (document.hidden) ctl.abort(); }; document.addEventListener('visibilitychange', onHide);
+    const blob = ctl.signal.aborted ? null : await recordCanvas(st.canvas, FILM_MS + 150, { signal: ctl.signal }); document.removeEventListener('visibilitychange', onHide);
+    clearInterval(tick); tick = 0; tag.remove(); stop.remove(); btn.replaceChildren(...face);
+    if (!blob) { say(note, stopped ? '영상 만들기를 멈췄어요. 저장한 파일은 없어요.' : ctl.signal.aborted ? '다른 화면으로 가면 영상 만들기가 멈춰요. 이 화면을 켜 둔 채로 다시 해 주세요.' : '영상을 만들지 못했어요. 다시 해 주세요.', stopped); return; }
     const how = await saveBlob(blob, fileName(g, blob));
     beacon(g.id, 'save'); say(note, how === 'cancel' ? '' : '영상을 저장했어요. 스토리에 바로 올릴 수 있는 세로 영상이에요.', true);
   } catch { say(note, '영상을 저장하지 못했어요. 다시 해 주세요.'); }
-  finally { btn.disabled = false; }
+  finally { if (tick) clearInterval(tick); tag?.remove(); stop?.remove(); if (face.length && !face.every((n) => n.parentNode === btn || n.parent === btn)) btn.replaceChildren(...face); btn.disabled = false; }
 }
 // made: the board's making time (only the owner's read has it): a "지금" board made in the first minutes after a start hour is no ceremony.
 async function share(g, url, note, made) {
@@ -327,6 +340,7 @@ function twoTap(btn, label, run) {
 // refused field brings its step back. Enter in a field of step 2 goes to the next step (a phone's 이동 key must not hang a board unseen).
 // Each step a person moves to is an entry in the browser's history (stepPush): back goes to the step before, and from the first step leaves.
 const STEP_OF = { occ: 1, to: 2, from: 2, msg: 2, day: 3, at: 3 };
+const AUTO_MS = 400; // a day tapped on step 1: its check is seen this long, then the names come up (it was 260 ms: the move read as a slip)
 let MK = null, MKN = 0, MKRO = null; // the maker on screen ({ pop }: a popstate within its steps), a count for its history entries, its preview's ResizeObserver
 function maker({ re: answers = '', ...prefill } = {}) {
   clear();
@@ -358,15 +372,17 @@ function maker({ re: answers = '', ...prefill } = {}) {
   const occRow = h('div', { class: 'chips', role: 'group', 'aria-label': ME ? '무엇을 걸까요' : '무슨 날' });
   // A day (or a kind) chosen on the first step: the preview changes at once and, a moment later, the names come up.
   // autoN: any move between steps (go) outdates a wait still running, so 다음 then ‹ 이전 within the moment stays on step 1.
-  let auto = 0, autoN = 0; const onOn = () => { if (step !== 1) return; clearTimeout(auto); const n = ++autoN; auto = setTimeout(() => { if (n === autoN && step === 1 && occRow.isConnected) { go(2); stepPush(); } }, 260); };
+  // 2026-11-29 (the audit: "칩이 저절로 넘어가 다음이 헷갈린다"): the step says so under its question, and the chip pressed shows a check
+  // (icon check in place of its own) for the moment before the names come up (AUTO_MS), so the move is seen as the answer taken.
+  let auto = 0, autoN = 0; const onOn = () => { if (step !== 1) return; clearTimeout(auto); const n = ++autoN; auto = setTimeout(() => { if (n === autoN && step === 1 && occRow.isConnected) { go(2); stepPush(); } }, AUTO_MS); };
   // 내 전광판's kinds: a press puts the kind's example in the line when the line is empty or still another kind's example.
   const seeds = new Set(ME_KINDS.map((x) => x.msg));
   const paintKind = () => occRow.replaceChildren(...ME_KINDS.map((x) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(kind === x.k), onclick: () => {
     kind = x.k; msgIn.placeholder = x.msg;
     if (!norm(msgIn.value) || seeds.has(norm(msgIn.value))) { msgIn.value = x.msg; f.msg = x.msg; flag(msgIn, false); if (errs.msg) errs.msg.textContent = ''; msgIn.dispatchEvent?.(new Event('input')); }
     paintKind(); repaint(); onOn();
-  } }, x.name)));
-  const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = softOf(k); paintOcc(); repaint(); onOn(); } }, icon(OCCASIONS[k].icon), OCCASIONS[k].name))); };
+  } }, kind === x.k ? icon('check') : null, x.name)));
+  const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = softOf(k); paintOcc(); repaint(); onOn(); } }, icon(f.occ === k ? 'check' : OCCASIONS[k].icon), OCCASIONS[k].name))); };
   // 카드 스타일 (2026-11-28, the owner: "다양한 스타일을 선택할수있게"): the first thing on the second step, right under the held preview, so the
   // six styles are in sight when the step opens on a 375x812 phone (D1: a row that scrolls sideways there, the chosen one brought into view
   // and the next one peeking at the edge; three to a row beside the preview on a desk). One card a style in CARD_STYLES order, each a small
@@ -406,8 +422,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   let step = 1;
   const label = (text, small = null, forId = '') => h(forId ? 'label' : 'div', forId ? { for: forId, class: 'qlabel' } : { class: 'label' }, text, small);
   const steps = [null,
-    h('div', { class: 'step' }, h('h2', { class: 'q', text: ME ? '무엇을 걸까요?' : '무슨 날이에요?' }), ME ? h('p', { class: 'fine hint', text: '고르면 한마디 예시를 채워 드려요. 그냥 다음으로 가도 돼요.' }) : null, occRow, err('occ'),
-      EMBED || re ? null : h('a', { class: 'linkbtn more', href: '/discover', text: '다른 사람 전광판 둘러보기 ›' })),
+    h('div', { class: 'step' }, h('h2', { class: 'q', text: ME ? '무엇을 걸까요?' : '무슨 날이에요?' }), h('p', { class: 'fine hint', text: ME ? '고르면 한마디 예시를 채우고 다음으로 넘어가요. 안 골라도 돼요.' : '고르면 바로 다음으로 넘어가요.' }), occRow, err('occ')),
     h('div', { class: 'step', hidden: true },
       re ? h('p', { class: 'fine hint', text: f.to ? '받는 사람과 한마디를 채워 두었어요. 고쳐 써도 되고, 그대로 걸어도 돼요.' : '한마디를 채워 두었어요. 받는 사람 이름만 적으면 돼요.' }) : null,
       h('div', { class: 'field fstyles' }, label('카드 스타일', h('small', { text: '선택' })), styleRow),
@@ -417,6 +432,8 @@ function maker({ re: answers = '', ...prefill } = {}) {
     h('div', { class: 'step', hidden: true },
       h('div', { class: 'field' }, label('언제 걸까요?', h('small', { text: '한국 시간' })), dayRow, dateIn, h('div', { style: 'height:6px' }), atRow, whenLine, err('day'), err('at'))),
   ];
+  // 다른 사람 전광판 둘러보기 (2026-11-29, the audit: 6px under the day chips, read as one of them): under the card, on step 1 only.
+  const browse = EMBED || re ? null : h('p', { class: 'mkmore' }, h('a', { class: 'linkbtn', href: '/discover', text: '다른 사람 전광판 둘러보기 ›' }));
   const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
   const stepNo = h('span', { class: 'stepno' });
   // ← 이전: the browser's back when this step is an entry this maker pushed (the entry before is the step before), else the step before.
@@ -446,6 +463,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
     stepNo.textContent = step + ' / ' + LAST;
     if (step === STYLE_STEP) { paintThumbs(); requestAnimationFrame(showPicked); } // the styles' pictures, of what was typed; the chosen one in view
     back.hidden = topBack.hidden = step === 1; next.hidden = topNext.hidden = step === LAST; send.hidden = step !== LAST; fine.hidden = step !== LAST; rules.hidden = step !== LAST;
+    if (browse) browse.hidden = step !== 1;
     if (step !== LAST) { say(sendErr, ''); nextBtn.hidden = true; }
     if (focus && step === 2 && FINE) setTimeout(() => { try { toIn.focus({ preventScroll: true }); } catch { toIn.focus(); } }, 50);
   }
@@ -494,15 +512,17 @@ function maker({ re: answers = '', ...prefill } = {}) {
     // The teaser card (the name and when, never the line): what a link preview shows until the reveal (giftsrv.js cardGet).
     giftCardJpeg(teaserCard(r.gift, now())).then(async (jpg) => { const tok = await token(false); if (jpg && tok) fetch('/rt/gift/' + r.id + '/card?t=1', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'image/jpeg' }, body: jpg }).catch(() => { }); });
   } },
+  // 2026-11-29 (하8): the buttons are the card's last row (the refusal line, the free hour and the rules above them), so the held foot is
+  // the card's own foot with its rounded corners, never a band in the middle of the card.
   head, steps[1], steps[2], steps[3],
-  h('div', { class: 'nav' }, back, next, send), sendErr, nextBtn, h('div', { class: 'mkfoot' }, fine, rules));
+  sendErr, nextBtn, h('div', { class: 'mkfoot' }, fine, rules), h('div', { class: 'nav' }, back, next, send));
   paintOcc(); paintDay(); repaint();
   // 어디에 걸리나 (the owner, 2026-11-28: "무료로 걸면 어디 걸리는 건지 와닿지 않는다"): the preview is the board on the virtual street, and
   // the line under it says where and how long, in the code's numbers (giftrules.js GIFT.hours, GIFT_SCREENS: the street and lot screens).
   const pv = h('div', { class: 'pv' }, cv, h('p', { class: 'place' }, icon('pin'), PLACE_LINE));
   const lead = h('div', { class: 'pvcol' }, h('h1', { class: 'mkh', text: re ? '답장 전광판을 걸어요' : ME ? '내 이름을 타임스퀘어 전광판에 걸어요' : '친구 이름을 타임스퀘어 전광판에 걸어요' }), pv);
   const cols = h('div', { class: 'cols mk' }, lead, h('section', { class: 'card mkcard' }, form));
-  put(makerTop(ME, !!re), cols);
+  put(makerTop(ME, !!re), cols, browse);
   // The step bar is held right under the held preview on an upright phone (gift.html: top: var(--pvh)); the preview's height is the
   // width of the phone and its place line (one or two lines), so it is measured, not guessed. No ResizeObserver: top 0, under the preview.
   // On the root: the page's scroll padding (a field the keyboard scrolls to) counts it too.
@@ -599,7 +619,8 @@ function owner(g, { fresh = false, mine: extra = null, media = false, signNudge 
     h('div', { class: 'row' }, h('button', { class: 'btn gold', type: 'button', onclick: () => sendOr(() => share(g, url, note, extra?.at)) }, icon('share'), '공유하기'),
       h('button', { class: 'btn', type: 'button', onclick: () => sendOr(async () => { try { await navigator.clipboard.writeText(url); say(note, '링크를 복사했어요.', true); } catch { say(note, '아래 주소를 길게 눌러 복사해 주세요.'); } }) }, '링크 복사')),
     vfirst ? nudge : null, linkBox, note,
-    h('p', { class: 'fine', text: (ME ? '친구들에게 보내 응원 메시지를 모아 보세요. ' : '친구들에게 먼저 보내 메시지를 모으고, 그날 ' + g.to + '님에게 보내세요. ') + (g.lk ? '메시지는 그날(' + dayText(g.day) + ') 0시에 함께 열려요.' : '메시지는 남기는 대로 바로 보여요.') }));
+    // 2026-11-29 (하2): the day said once, without brackets in brackets, and never a midnight already gone (a board hung for today).
+    h('p', { class: 'fine', text: (ME ? '친구들에게 보내 응원 메시지를 모아 보세요. ' : '친구들에게 먼저 보내 메시지를 모으고, 그날 ' + g.to + '님에게 보내세요. ') + (g.lk && now() < dayStart(g.day) ? '메시지는 ' + dayText(g.day) + ' 0시에 함께 열려요.' : '메시지는 남기는 대로 바로 보여요.') }));
   const stats = h('div', { class: 'stats' }, h('div', {}, h('b', { text: String(g.v || 0) }), h('span', { text: '열어 본 사람' })), h('div', {}, h('b', { text: String(g.n || 0) }), h('span', { text: ME ? '응원 메시지' : '친구 메시지' })), h('div', {}, h('b', { text: String(g.hearts || 0) }), h('span', { text: '하트' })), h('div', {}, h('b', { text: String(extra?.kids || 0) }), h('span', { text: '이어서 걸린 전광판' })));
   const del = twoTap(h('button', { class: 'linkbtn', type: 'button' }, '이 선물 전광판 지우기'), '한 번 더 누르면 지워요(되돌릴 수 없어요)', async () => {
     const r = await post('/rt/gift/' + g.id + '/delete', {});
@@ -618,11 +639,14 @@ function owner(g, { fresh = false, mine: extra = null, media = false, signNudge 
     media && g.phase !== 'after' && canRecord() ? card(h('h2', {}, icon('camera'), '받는 사람 페이지에 광장 영상 올리기'), recLink('btn', [icon('camera'), '광장에서 영상 찍기 · 약 25초']),
       h('p', { class: 'fine', text: g.vid ? '찍은 영상이 받는 사람 페이지에 올라가 있어요. 다시 찍으면 바뀌어요(3번까지).' : '광장에서 이 전광판 앞의 폭죽과 환호를 찍어 받는 사람 페이지에 올려요. 그날이 지나고 7일 뒤에 지워져요.' })) : null,
     card(h('button', { class: 'btn', type: 'button', onclick: () => visit(g, { preview: true }) }, icon('eye'), '받는 사람에게 보이는 화면'), h('div', { style: 'text-align:center;margin-top:8px' }, del)),
-    fresh ? null : soonBlock({ src: 'more' }));
+    ENABLE_COMING_SOON && !fresh ? soonBlock({ src: 'more' }) : null);
   // 출시 예정 (soon.js): right after a board was hung, under everything the owner does now (never in the making steps, never on the
-  // recipient's page); on a later visit only inside 더 보기, above.
-  put(top(ME), h('div', { class: 'cols' }, h('div', { class: 'sticky' }, head),
-    h('div', {}, replyCard, shareCard, videoCard(g), paidCard(g, extra?.ladder), more, fresh ? soonBlock({ src: ME ? 'me' : 'owner' }) : null)), foot());
+  // recipient's page); on a later visit only inside 더 보기, above. Both only while soonrules.js ENABLE_COMING_SOON is on (2026-11-29, the
+  // audit: the switch was off and the owner page still showed the four cards).
+  const side = h('div', { class: 'sticky' }, head);
+  put(top(ME), h('div', { class: 'cols' }, side,
+    h('div', {}, replyCard, shareCard, videoCard(g), paidCard(g, extra?.ladder), more, ENABLE_COMING_SOON && fresh ? soonBlock({ src: ME ? 'me' : 'owner' }) : null)), foot());
+  holdSide(side);
 }
 // 어디에 걸리나, on a board's own pages: the screen by its plaza name and where it stands, the window, the board drawn on the street, and the
 // way into the 3D plaza (gift.js land: 'live' takes the camera to it for everyone's same screen; on its day before the window and after it
@@ -636,7 +660,7 @@ function whereBlock(g, { owner: own = false } = {}) {
   tag.textContent = tagText(); live(tag, tagText); // live() paints from the next second on (the tag is not on the page yet)
   const zone = screenZone(g.scr);
   const line = h('p', { class: 'where' }, icon('pin'), h('b', { text: screenName(g.scr) }), zone ? ' · ' + zone : '', ' ', tag);
-  const when = h('p', { class: 'fine whenl', text: windowText(g.a, g.b) + ' · ' + hours + ' · 누가 그 화면을 켜면 빈 거리 전광판으로 옮겨요' });
+  const when = h('p', { class: 'fine whenl', text: windowText(g.a, g.b) + ' · ' + hours + ' · 누가 그 자리에 전광판을 걸면 다른 빈 전광판으로 옮겨 가요' }); // 2026-11-29 (하2): "누가 그 화면을 켜면" read as nothing
   const scene = h('canvas', { class: 'preview scene', width: 1024, height: 576, role: 'img', 'aria-label': `${screenName(g.scr)}에 걸린 ${boardTitle(g)}` });
   const paint = () => paintStreet(scene, g, null); repaintOn(scene, paint)(); // giftscene.js draws the street itself (no photo to fetch)
   const label = () => { const l = plazaLook(g, now()); return l === 'live' ? '3D 광장에서 내 전광판 보기' : l === 'replay' ? (now() < Number(g.a) ? '3D 광장에서 미리 보기' : '3D 광장에서 다시 보기') : ''; };
@@ -795,12 +819,12 @@ async function payLadder(g, box) {
   const first = back && !RESUME_SHOWN ? back.line : null; RESUME_SHOWN = true;
   await draw(first);
 }
-// DISCOVER에 보이기 (the owner's share card): off by default. On, the board is listed on /discover while it hangs, with its name, line
+// 둘러보기에 보이기 (the owner's share card; it was 'DISCOVER에 보이기', 2026-11-29: the page is 둘러보기 everywhere it is named): off by default. On, the board is listed on /discover while it hangs, with its name, line
 // and sender for anyone to read; the Worker keeps the switch (POST /rt/gift/<id>/discover). on: the owner's read (mine.dc).
 function discoverBtn(g, on0, note, me) {
   let on = !!Number(on0), busy = false;
   const btn = h('button', { class: 'btn', type: 'button' });
-  const paint = () => { btn.replaceChildren(icon(on ? 'eye' : 'eyeOff'), on ? 'DISCOVER에 보이기 · 켜짐' : 'DISCOVER에 보이기 · 꺼짐'); btn.setAttribute('aria-pressed', String(on)); };
+  const paint = () => { btn.replaceChildren(icon(on ? 'eye' : 'eyeOff'), on ? '둘러보기에 보이기 · 켜짐' : '둘러보기에 보이기 · 꺼짐'); btn.setAttribute('aria-pressed', String(on)); };
   btn.addEventListener('click', async () => {
     if (busy) return; busy = true; btn.disabled = true;
     const r = await post('/rt/gift/' + g.id + '/discover', { on: !on });
@@ -809,7 +833,7 @@ function discoverBtn(g, on0, note, me) {
     else say(note, r.error || '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.');
   });
   paint();
-  return h('div', {}, btn, h('p', { class: 'fine', text: (me ? '켜면 이 전광판이 걸려 있는 동안 둘러보기(DISCOVER)에서 이름과 문구를 누구나 볼 수 있어요.' : '켜면 이 전광판이 걸려 있는 동안 둘러보기(DISCOVER)에서 받는 사람 이름과 문구, 보내는 사람을 누구나 볼 수 있어요. 받는 사람에게 먼저 물어봐 주세요.') + ' 기본은 꺼져 있고, 언제든 끌 수 있어요.' }));
+  return h('div', {}, btn, h('p', { class: 'fine', text: (me ? '켜면 이 전광판이 걸려 있는 동안 둘러보기에서 이름과 문구를 누구나 볼 수 있어요.' : '켜면 이 전광판이 걸려 있는 동안 둘러보기에서 받는 사람 이름과 문구, 보내는 사람을 누구나 볼 수 있어요. 받는 사람에게 먼저 물어봐 주세요.') + ' 기본은 꺼져 있고, 언제든 끌 수 있어요.' }));
 }
 // Web push for the "열리면 알림": the plaza's own flow (push.js subscribePush, the same service worker and /rt/push), loaded only when that
 // button is pressed, with this page's token. 2026-11-29: the flow ends every tap within its budget with a line and shows a test notification.
@@ -850,7 +874,8 @@ function visit(g, { preview = false, swap = null } = {}) {
     const right = swap?.right || h('div', {}, paper, cta(g));
     if (swap) swapLeft(swap, left, null);
     else put(top(ME), back, h('div', { class: 'cols' }, left, right), foot());
-    setBar(actBar(g, { paper }));
+    holdSide(left);
+    setBar(actBar(g, { paper }), paper);
     // A 점등식 board: at its start the page becomes the board (the reveal), and at midnight of its day the hidden preview says the time.
     // Any other board turns at 00:00 of its day too when the page came without its line (g.hide: the Worker keeps the line and the sender
     // from anyone but the owner until the reveal, giftrules.js publicView): at the reveal the page reads the board again (one GET; a few
@@ -898,14 +923,17 @@ function visit(g, { preview = false, swap = null } = {}) {
   const cardNote = h('p', { class: 'okmsg', role: 'status' });
   const more = h('details', { class: 'more' }, h('summary', { class: 'btn' }, '더 보기'), h('div', { class: 'stack' }, go, saveBtn, saveNote, cardBtn(g, cardNote), cardNote));
   const acts = h('div', { class: 'stack', hidden: !preview && !st.ended }, reply, pass, nudge, copyBox, shareNote, more);
-  const skip = h('button', { class: 'linkbtn', type: 'button', onclick: () => { acts.hidden = false; skip.remove(); } }, '영상 건너뛰기');
+  const skip = h('button', { class: 'linkbtn skip', type: 'button', onclick: () => { acts.hidden = false; skip.remove(); } }, '영상 건너뛰기');
   st.ends.add(() => { acts.hidden = false; skip.remove(); });
   const rp = twoTap(h('button', { class: 'linkbtn', type: 'button' }, '이 전광판 신고'), '한 번 더 누르면 신고해요', async () => { const r = await fetch('/rt/gift/' + g.id + '/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((x) => x.json()).catch(() => null); rp.textContent = r?.ok ? '신고했어요' : '신고하지 못했어요'; rp.disabled = true; });
-  const left = h('div', { class: 'sticky' }, h('h1', {}, icon(O.icon), ME ? boardTitle(g) : g.to + '님, ' + O.head), where, friendsLine(g.friends), towerLine(g), cer, st.box, acts.hidden ? skip : null, h('div', { style: 'height:10px' }), acts);
+  // .filmbox (2026-11-29): the film and what goes with it (영상 건너뛰기, 영상 만들기 취소); on a phone on its side they stand beside the film,
+  // so the film can be as tall as the screen above the bar allows (gift.html).
+  const left = h('div', { class: 'sticky' }, h('h1', {}, icon(O.icon), ME ? boardTitle(g) : g.to + '님, ' + O.head), where, friendsLine(g.friends), towerLine(g), cer, h('div', { class: 'filmbox' }, st.box, acts.hidden ? skip : null), h('div', { style: 'height:10px' }), acts);
   const posted = card(h('h2', {}, icon('board'), '광장에 걸린 글'), h('p', { class: 'big', style: 'font-size:22px', text: toLine(g) }), h('p', { style: 'font-weight:800;margin:4px 0', text: g.msg || O.hint }), g.from && !ME ? h('p', { class: 'sub', text: 'From. ' + g.from }) : null, rp);
   if (swap) swapLeft(swap, left, posted);
   else put(top(ME), back, h('div', { class: 'cols' }, left, h('div', {}, posted, paper, cta(g))), foot());
-  setBar(actBar(g, { st, paper }));
+  holdSide(left);
+  setBar(actBar(g, { st, paper }), paper);
 }
 // The page turning by itself (visit swap): the new left column in place of the old one, the 📺 card (or nothing) at the top of the right
 // column. The 롤링페이퍼 card is never taken out of the page. When the person is in it (a field focused or holding text) it is kept where
@@ -928,23 +956,57 @@ function swapLeft(swap, left, lead) {
 // short how-to), ③ a free board of one's own (/gift, the gold one). Before the reveal there is no film yet: ② says when it opens and does
 // nothing. The owner's own page keeps its own actions (링크 보내기 first) and has no bar. While a field has the cursor, or the keyboard
 // takes the screen, the bar steps aside so it never covers what is being typed.
-let BAR = null;
+// 2026-11-29 (the owner: "각 팝업 별 입력하거나 볼 때 스크롤이나 버튼 위치가 불편한 부분이 많아… 모바일 위주로, 가로 세로 모두"; the audit: on a phone
+// on its side the bar was a third of the screen and lay over 메시지 남기기, 영상 건너뛰기 and 신고; upright it was 15% with two gold buttons in
+// sight): one row of three everywhere (short words on an upright phone, gift.html .lw), its measured height on the root (--barh: the page's
+// room at the foot and where a scroll stops), and on a phone it steps aside too while the 롤링페이퍼 form is on the screen (PAPER_SEEN), so
+// the form's own gold 메시지 남기기 is the one gold button there and nothing lies over it.
+let BAR = null, BAR_RO = null, PAPER_IO = null, PAPER_SEEN = false;
 const IN_APP_SAVE = '오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장하세요';
 const inAppNow = () => { const ua = navigator?.userAgent; return isInAppWebView(ua) || inAppBrowser(ua); };
-function setBar(bar) {
-  BAR?.remove(); BAR = bar;
+const PHONE_Q = '(max-width: 899px), (max-height: 520px)'; // a phone, upright or on its side (gift.html's phone layouts)
+function setBar(bar, paper = null) {
+  BAR?.remove(); BAR = bar; BAR_RO?.disconnect(); BAR_RO = null; PAPER_IO?.disconnect(); PAPER_IO = null; PAPER_SEEN = false;
   if (bar) $app.append(bar);
   try { document.documentElement.classList[bar ? 'add' : 'remove']('hasbar'); } catch { /* a page without classes */ }
+  if (!bar) return;
+  try { BAR_RO = new ResizeObserver(() => { if (bar.isConnected) document.documentElement.style.setProperty('--barh', Math.round(bar.getBoundingClientRect().height) + 'px'); }); BAR_RO.observe(bar); } catch { BAR_RO = null; /* gift.html's own guess */ }
+  const form = paper?.paperForm;
+  if (form) {
+    try {
+      PAPER_IO = new IntersectionObserver((es) => { const e = es[es.length - 1]; PAPER_SEEN = !!e?.isIntersecting && matchMedia(PHONE_Q).matches; barAside(); });
+      PAPER_IO.observe(form);
+    } catch { PAPER_IO = null; /* the bar stays; the page's room at the foot still lets the form scroll above it */ }
+  }
 }
 function barAside() {
   if (!BAR) return;
   const a = document.activeElement, typing = !!a?.matches?.('input, textarea, select, [contenteditable]');
   const vv = window.visualViewport, keys = !!vv && Number(window.innerHeight) > 0 && vv.height < window.innerHeight * 0.75; // a phone's keyboard is up
-  BAR.className = 'actbar' + (typing || keys ? ' off' : '');
+  BAR.className = 'actbar' + (typing || keys || PAPER_SEEN ? ' off' : '');
 }
-document.addEventListener('focusin', barAside);
-document.addEventListener('focusout', () => setTimeout(barAside, 0)); // the next field may take the cursor right after
-try { window.visualViewport?.addEventListener('resize', barAside); } catch { /* no visual viewport: focus alone decides */ }
+// 키보드 (2026-11-29, 상8): the pages keep the browser's own viewport (as index.html does: no interactive-widget in the meta), and follow the
+// keyboard themselves. html.kb while it is up (the visual viewport a quarter shorter than the window) or while a text field has the cursor on
+// a phone (FINE is a mouse: a desk has no on-screen keyboard); --vvh is the visual viewport's height. gift.html then shrinks the maker's held
+// preview to a band and lets its foot buttons go with the form, so the field and the step bar's 이전 / 다음 stay in sight above the keys.
+function kbSync() {
+  const a = document.activeElement, typing = !!a?.matches?.('input[type=text], textarea');
+  const vv = window.visualViewport, keys = !!vv && Number(window.innerHeight) > 0 && vv.height < window.innerHeight * 0.75;
+  try { document.documentElement.classList.toggle('kb', keys || (typing && !FINE)); if (vv) document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px'); } catch { /* a page without classes */ }
+  barAside();
+}
+document.addEventListener('focusin', kbSync);
+document.addEventListener('focusout', () => setTimeout(kbSync, 0)); // the next field may take the cursor right after
+try { window.visualViewport?.addEventListener('resize', kbSync); } catch { /* no visual viewport: focus alone decides */ }
+// A board page's left column on a phone on its side (gift.html): held in sight while the right column scrolls; one taller than the screen
+// is held by its foot instead (--lefth, its measured height), so what is at its end (the film's buttons) is never out of reach.
+let SIDE_RO = null;
+function holdSide(el) {
+  SIDE_RO?.disconnect(); SIDE_RO = null;
+  try { SIDE_RO = new ResizeObserver(() => { if (el.isConnected) el.style.setProperty('--lefth', Math.round(el.getBoundingClientRect().height) + 'px'); }); SIDE_RO.observe(el); } catch { SIDE_RO = null; /* top: 8px */ }
+}
+// Words of a bar button an upright phone leaves out of sight (gift.html .actbar .lw: still read out, so the button's name stays whole).
+const lw = (t) => h('span', { class: 'lw', text: t });
 function actBar(g, { st = null, paper = null } = {}) {
   const ME = isMe(g), note = h('p', { class: 'okmsg', role: 'status' });
   const word = ME ? '응원 메시지' : '롤링페이퍼';
@@ -952,15 +1014,15 @@ function actBar(g, { st = null, paper = null } = {}) {
     const field = g.takes ? paper?.paperField : null;
     try { paper?.scrollIntoView?.({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch { /* the page stays */ }
     if (field) setTimeout(() => { try { field.focus({ preventScroll: true }); } catch { field.focus(); } }, 350); // after the scroll, so the keyboard does not jump it
-  } }, icon('envelope'), g.takes ? word + ' 한 줄 남기기' : word + ' 보기');
+  } }, icon('envelope'), g.takes ? h('span', {}, lw(word + ' '), '한 줄 남기기') : word + ' 보기');
   const film = st
     ? h('button', { class: 'btn', type: 'button', onclick: () => {
       if (inAppNow()) { say(note, IN_APP_SAVE, true); return; }
       try { st.box.scrollIntoView?.({ block: 'center' }); } catch { /* the film is on the page either way */ }
       saveVideo(g, st, film, note);
-    } }, icon('share'), h('span', {}, '15초 축하 영상 ', h('span', { class: 'nw', text: '저장·공유' }))) // a narrow phone breaks it before 저장·공유, never inside
-    : h('button', { class: 'btn', type: 'button', disabled: true, 'aria-label': '15초 축하 영상 저장·공유 · ' + dayText(g.day) + '에 열려요' }, icon('film'), h('span', {}, '15초 영상 ', h('span', { class: 'nw', text: dayText(g.day).replace(/ \(.\)$/, '') + '에 열려요' })));
-  const give = h('a', { class: 'btn gold', href: '/gift?ref=' + g.id, onclick: () => beacon(g.id, 'cta') }, icon('gift'), '나도 친구에게 무료로 전광판 선물하기');
+    } }, icon('share'), h('span', {}, lw('15초 축하 '), '영상 ', h('span', { class: 'nw', text: '저장·공유' }))) // a narrow phone breaks it before 저장·공유, never inside
+    : h('button', { class: 'btn', type: 'button', disabled: true, 'aria-label': '15초 축하 영상 저장·공유 · ' + dayText(g.day) + '에 열려요' }, icon('film'), h('span', {}, lw('15초 '), '영상 ', dayText(g.day).replace(/ \(.\)$/, '') + '에 열려요'));
+  const give = h('a', { class: 'btn gold', href: '/gift?ref=' + g.id, onclick: () => beacon(g.id, 'cta') }, icon('gift'), h('span', {}, '나도 ', lw('친구에게 '), '무료로 ', lw('전광판 '), '선물하기'));
   return h('div', { class: 'actbar', role: 'region', 'aria-label': '이 페이지에서 할 수 있는 일' }, h('div', { class: 'in' }, note, line, film, give));
 }
 // ---- 실사 축하 영상 (realvideo.js) -----------------------------------------------------------------------------------------------
@@ -1015,6 +1077,9 @@ function realBody(g) {
     if (pct >= 0) bar.setAttribute('aria-valuenow', String(Math.round(pct))); barText.textContent = text;
   };
   const makeBtn = h('button', { class: 'btn gold', type: 'button', disabled: true, onclick: () => make() }, '장면을 먼저 골라 주세요');
+  // 2026-11-29 (상7, as the 15-second film's): the making can be stopped at once; nothing is kept and the scene stays picked.
+  let stopped = false;
+  const stopBtn = h('button', { class: 'btn sm recstop', type: 'button', hidden: true, onclick: () => { stopped = true; REAL_RUN?.ctl.abort(); } }, icon('close'), '영상 만들기 취소');
   const result = h('div', { hidden: true });
   const live = h('div', { class: 'stage sm', hidden: true, style: 'margin-top:10px', role: 'img', 'aria-label': '만들고 있는 실사 축하 영상' }); // the video being made, as it is drawn
   const btns = new Map();
@@ -1072,7 +1137,7 @@ function realBody(g) {
     const run = REAL_RV.startRun(e.url, live); // inside the tap: the sound is unlocked here
     const scene = btns.get(pick.id)?.s.name || pick.name, ctl = new AbortController();
     REAL_RUN = { ctl };
-    makeBtn.disabled = true; makeBtn.textContent = '영상 만드는 중…'; result.hidden = true; say(note, '');
+    makeBtn.disabled = true; makeBtn.textContent = '영상 만드는 중…'; result.hidden = true; say(note, ''); stopped = false; stopBtn.hidden = false;
     if (made) { URL.revokeObjectURL(made.url); made = null; }
     const onHide = () => { if (document.hidden) ctl.abort(); };
     document.addEventListener('visibilitychange', onHide);
@@ -1092,11 +1157,11 @@ function realBody(g) {
           break;
         }
       }
-    } finally { document.removeEventListener('visibilitychange', onHide); run.done(); live.hidden = true; REAL_RUN = null; }
+    } finally { document.removeEventListener('visibilitychange', onHide); run.done(); live.hidden = true; REAL_RUN = null; stopBtn.hidden = true; }
     if (!makeBtn.isConnected) return; // the page moved on (clear() stopped the run): nothing more to say
     if (!out) {
-      beacon(g.id, 'real_fail'); refresh(); makeBtn.textContent = '다시 만들기'; makeBtn.disabled = false;
-      say(note, fail === 'aborted' ? '다른 화면으로 가면 영상 만들기가 멈춰요. 이 화면을 켜 둔 채로 다시 만들어 주세요.' : fail === 'tooslow' ? '이 기기에서는 실사 영상을 부드럽게 만들기 어려워요. 위의 15초 축하 영상을 저장해 보세요.' : '영상을 만들지 못했어요. 다시 만들어 주세요.');
+      if (!stopped) beacon(g.id, 'real_fail'); refresh(); makeBtn.textContent = '다시 만들기'; makeBtn.disabled = false;
+      say(note, fail === 'aborted' && stopped ? '영상 만들기를 멈췄어요. 장면은 골라 둔 그대로예요.' : fail === 'aborted' ? '다른 화면으로 가면 영상 만들기가 멈춰요. 이 화면을 켜 둔 채로 다시 만들어 주세요.' : fail === 'tooslow' ? '이 기기에서는 실사 영상을 부드럽게 만들기 어려워요. 위의 15초 축하 영상을 저장해 보세요.' : '영상을 만들지 못했어요. 다시 만들어 주세요.', fail === 'aborted' && stopped);
       return;
     }
     made = { blob: out.blob, url: URL.createObjectURL(out.blob), name: realFileName(g, scene, out.type) };
@@ -1114,7 +1179,7 @@ function realBody(g) {
     result.hidden = false;
     say(note, '영상을 만들었어요. 저장하거나 바로 보내 보세요.', true);
   }
-  return [h('p', { class: 'fine', text: '장면을 고르면 이 전광판을 넣은 10초 세로 영상을 이 기기에서 만들어요. 서버에는 올리지 않아요.' }), grid, bar, barText, makeBtn, live, result, note,
+  return [h('p', { class: 'fine', text: '장면을 고르면 이 전광판을 넣은 10초 세로 영상을 이 기기에서 만들어요. 서버에는 올리지 않아요.' }), grid, bar, barText, makeBtn, stopBtn, live, result, note,
     h('p', { class: 'fine', text: '장면을 누르면 그 장면만 받아요(3~8MB). 만드는 동안(10초 남짓) 이 화면을 켜 두어야 해요. 영상 오른쪽 아래에 ‘AI 합성’ 표시가 들어가요.' })];
 }
 
@@ -1294,8 +1359,10 @@ function paperCard(g, sent = null) {
   };
   paint();
   if (!g.takes) return card(head(), list, h('p', { class: 'fine', text: '메시지를 받는 시간이 끝났어요.' }));
-  const nick = h('input', { type: 'text', maxlength: 20, autocomplete: 'nickname', placeholder: '닉네임 (선택)', 'aria-label': '닉네임', 'aria-describedby': 'paper-msg', oninput: () => flag(nick, false) });
-  const txt = h('textarea', { maxlength: 120, placeholder: g.to + '님에게 한마디', 'aria-label': '메시지', 'aria-describedby': 'paper-msg' });
+  // 2026-11-29 (중7): the fields stop where the Worker stops (giftrules.js GIFT.paper: 10 and 60, paperFault), so nothing typed is refused
+  // for its length after the press (they took 20 and 120 before).
+  const nick = h('input', { type: 'text', maxlength: GIFT.paper.nickMax, autocomplete: 'nickname', placeholder: '닉네임 (선택)', 'aria-label': '닉네임', 'aria-describedby': 'paper-msg', oninput: () => flag(nick, false) });
+  const txt = h('textarea', { maxlength: GIFT.paper.txtMax, placeholder: g.to + '님에게 한마디', 'aria-label': '메시지', 'aria-describedby': 'paper-msg' });
   const cnt = h('small', { text: '0/' + GIFT.paper.txtMax }); txt.addEventListener('input', () => { flag(txt, false); cnt.textContent = cpLen(norm(txt.value)) + '/' + GIFT.paper.txtMax; });
   const msg = h('p', { class: 'err', id: 'paper-msg', role: 'alert' }), btn = h('button', { class: 'btn gold', type: 'submit' }, icon('envelope'), '메시지 남기기');
   const form = h('form', { novalidate: true, onsubmit: async (e) => {
@@ -1313,6 +1380,7 @@ function paperCard(g, sent = null) {
   h('p', { class: 'fine', text: '닉네임과 메시지는 링크를 받은 사람 누구나 볼 수 있어요. 계정 번호는 다른 사람에게 보이지 않아요. 한 사람이 3개까지 남길 수 있고, 그날이 지나고 7일 뒤에 지워져요.' }));
   const box = card(head(), list, h('div', { style: 'height:12px' }), form);
   box.paperField = txt; // the action bar's 롤링페이퍼 한 줄 남기기 brings the cursor here
+  box.paperForm = form; // while it is on a phone's screen the action bar steps aside (setBar)
   return box;
 }
 

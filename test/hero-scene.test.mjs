@@ -114,7 +114,7 @@ describe('a plaza board on /discover (plazacard.js)', () => {
     const page = read('discoverpage.js');
     assert.match(page, /if \(it\.kind === 'board'\) \{/);
     assert.match(page, /paintPlaza\(cv, p\)/); assert.match(page, /loadFonts\('poster', plazaWords\(p\)\)\.then\(paint/);
-    assert.match(page, /h\('a', \{ class: 'btn', href: it\.view \}, '3D에서 보기'\), h\('a', \{ class: 'btn gold', href: it\.make \}, '나도 만들기'\)/);
+    assert.match(page, /h\('a', \{ class: 'btn', href: it\.view \}, '3D에서 보기'\), h\('a', \{ class: 'btn make1', href: it\.make \}, '나도 만들기'\)/); // 2026-11-29: not gold (one gold button a screen: 선물하기)
     assert.match(page, /onclick: \(\) => share\(it, note\) \}, icon\('share'\), '공유'\)/);
   });
   it('a board item carries its theme (bg_theme) from the world read', async () => {

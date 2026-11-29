@@ -107,6 +107,8 @@
   .stage .play:focus-visible { outline-offset: -4px; box-shadow: inset 0 0 0 3px #fff6e6; } /* inside the film's rounded, clipped box */
   .stage .play span { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: var(--r-pill); background: rgba(20,18,16,.82); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
   .stage .rec { position: absolute; left: 12px; top: 12px; padding: 6px 12px; border-radius: var(--r-pill); background: #b5121b; color: #fff; font-weight: 700; font-size: 13px; }
+  /* 2026-11-29 (상7): 영상 만들기 취소 while the film is recorded (giftpage.js saveVideo, realBody), right after the film. */
+  .btn.recstop { display: flex; margin: 8px auto 0; }
   /* 실사 축하 영상 (giftpage.js realCard): the seven scenes as 9:16 stills, four to a row (two rows on a 360px phone, each 66px wide and
      117px tall), the name over a dark band at the foot; the chosen one has the amber ring of a chosen chip. The bar: how far a scene's
      download or the making is (a slow back and forth when the size is not known). */
@@ -200,7 +202,7 @@
   h2.q { font-size: 17px; margin: 0 0 10px; }
   .hint { margin: 0 0 10px; }
   .step .field:last-child { margin-bottom: 4px; }
-  .linkbtn.more { margin-top: 6px; padding: 0 2px; }
+  .mkmore { display: flex; justify-content: center; margin: 10px 0 0; } /* 다른 사람 전광판 둘러보기, under the maker's card (2026-11-29: it sat 6px under the day chips) */
   .nav { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
   .nav .btn { flex: 1; } .nav .back { flex: none; color: var(--text); text-decoration: none; font-weight: 700; padding: 0 12px; }
   details.rules > summary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 8px; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; border-radius: var(--r-pill); }
@@ -232,21 +234,38 @@
     .mk > .pvcol { display: contents; }
     .mk .pv { position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: 6px 16px 6px; background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); }
     .mk .stephead { top: var(--pvh, 0px); }
-    .mk .nav { position: sticky; bottom: 0; z-index: 2; margin: 8px -16px -14px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-radius: 0 0 var(--r-sheet) var(--r-sheet); background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); }
     html.mkpage { scroll-padding-top: calc(var(--pvh, calc((min(100vw, 520px) - 32px) * 9 / 16 + 44px)) + 60px); scroll-padding-bottom: 96px; } /* a field the keyboard scrolls to lands between the held preview with the step bar and the held buttons */
+    /* 키보드 (2026-11-29, 상8; giftpage.js kbSync: html.kb, --vvh): the held preview becomes a band (the board still changes as one types),
+       its place line goes, and --pvh follows it, so the field and the step bar's 이전 / 다음 stay above the keys at 375 x 430. */
+    html.kb .mk .pv { padding: 4px 16px; }
+    html.kb .mk .pv .preview { width: auto; height: clamp(48px, calc(var(--vvh, 430px) * 0.16), 72px); margin: 0 auto; }
+    html.kb .mk .pv .place { display: none; }
+    html.kb.mkpage { scroll-padding-bottom: 16px; }
+    /* The recipient bar on an upright phone: the short words (the rest is still read out). */
+    .actbar .lw { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
-  /* The recipient page's action bar (giftpage.js actBar): glass at the foot, over the safe area; two plain actions side by side, the gold
-     one under them. The page keeps room for it, and the film is a little smaller so its foot is not under the bar. While a field has the
-     cursor or the keyboard is up (.off) it slides away. */
-  .actbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 -8px 24px rgba(0,0,0,.28); transition: transform .2s, visibility .2s; }
-  .actbar .in { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .actbar .btn { min-height: 48px; padding: 6px 10px; font-size: 13px; line-height: 1.25; text-align: center; }
-  .actbar .btn.gold { grid-column: 1 / -1; font-size: 15px; }
+  /* The maker's step buttons on any phone (2026-11-29, 상1: on its side 다음 was 538px down a 375px screen): held at the foot of the form
+     while the form is longer than the screen, the card's own foot (the last row of the form, giftpage.js maker). With the keyboard up they
+     go with the form (the keys would cover them): the step bar at the top has 이전 and 다음. */
+  @media (max-width: 899px) {
+    .mk .nav { position: sticky; bottom: 0; z-index: 2; margin: 8px -16px -14px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-radius: 0 0 var(--r-sheet) var(--r-sheet); background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); }
+    html.kb .mk .nav { position: static; }
+  }
+  /* The recipient page's action bar (giftpage.js actBar): glass at the foot, over the safe area; its 3 actions in one row, the gold one
+     last and a little wider (2026-11-29: it was two rows, 124px, a third of a phone on its side and over the page's own buttons; one row is
+     64px upright, 56px on its side). The page keeps room for it (--barh: its measured height; the guess is the upright one), a scroll stops
+     above it, and the film is a little smaller so its foot is not under the bar. While a field has the cursor, the keyboard is up, or the
+     롤링페이퍼 form is on a phone's screen (.off) it slides away. */
+  .actbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 -8px 24px rgba(0,0,0,.28); transition: transform .2s, visibility .2s; }
+  .actbar .in { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px; }
+  .actbar .btn { gap: 6px; min-height: 48px; padding: 4px 8px; font-size: 13px; line-height: 1.2; text-align: center; }
+  .actbar .btn.gold { font-size: 14px; }
   .actbar .nw { white-space: nowrap; }
   .actbar .okmsg { grid-column: 1 / -1; margin: 0; } .actbar .okmsg:empty { display: none; }
   .actbar.off { transform: translateY(110%); visibility: hidden; }
-  html.hasbar main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
-  html.hasbar .stage { max-width: min(100%, calc((100vh - 300px) * 9 / 16)); max-width: min(100%, calc((100dvh - 300px) * 9 / 16)); }
+  html.hasbar { scroll-padding-bottom: calc(var(--barh, 64px) + 8px); }
+  html.hasbar main { padding-bottom: calc(var(--barh, calc(64px + env(safe-area-inset-bottom))) + 24px); }
+  html.hasbar .stage { max-width: min(100%, calc((100vh - 264px) * 9 / 16)); max-width: min(100%, calc((100dvh - var(--barh, 64px) - 200px) * 9 / 16)); }
   /* No live blur where it cannot be drawn, where the person asked for less see-through, or on a low-memory phone (giftpage.js lowfx). */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .mk .pv, .mk .stephead, .mk .nav, .actbar { background: var(--mat-solid); } }
   @media (prefers-reduced-transparency: reduce) { .mk .pv, .mk .stephead, .mk .nav, .actbar { background: var(--mat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } .card { background: var(--surface); } }
@@ -254,13 +273,25 @@
   .hidden, [hidden] { display: none !important; }
   @media (min-width: 900px) { main { max-width: 980px; } .cols { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; } .cols > .sticky { position: sticky; top: 16px; } h1 { font-size: 30px; }
     .stage.sm { max-width: min(100%, calc(72vh * 9 / 16)); border-radius: var(--r-lg); }
-    .actbar .in { max-width: 980px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); } .actbar .btn.gold { grid-column: auto; } html.hasbar main { padding-bottom: 110px; } /* the action bar on a desk: one row (the film keeps the phone's room for it) */
+    .actbar .in { max-width: 980px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); } /* the action bar on a desk: wider (the film keeps the phone's room for it) */
     html.mkpage main { max-width: 1120px; padding-top: 20px; } .cols.mk { grid-template-columns: minmax(0, 1fr) 420px; gap: 40px; } .mk > .pvcol { position: sticky; top: 24px; } h1.mkh { font-size: 28px; margin-bottom: 14px; }
     .mk .preview { border-radius: var(--r-lg); box-shadow: var(--shadow-2); } .card.mkcard { padding: 22px 24px; }
     .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; } .stylec { flex: none; } } /* the maker on a desk: the board large on the left, the form beside it */
   /* A phone on its side: the picture on the left, what to press on the right, so the first screen is not the picture alone. */
   @media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) and (max-width: 899px) { main { max-width: 900px; } .cols { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 20px; align-items: start; } .stage { max-width: min(100%, calc(46vh * 9 / 16)); } .mk > .pvcol { position: sticky; top: 8px; }
-    html.embed .mk .stephead { padding-right: 44px; } } /* the plaza's close button (gift.js, 38px, 10px in) sits over the right of the held bar: 다음 stays clear of it */
+    html.embed .mk .stephead { padding-right: 44px; } /* the plaza's close button (gift.js, 38px, 10px in) sits over the right of the held bar: 다음 stays clear of it */
+    /* 2026-11-29 (상2, 하9): a board page's left column stays in sight while the right one scrolls (held by its foot when it is taller than
+       the room above the bar: --lefth, giftpage.js holdSide), the film is as tall as that room allows with 영상 건너뛰기 beside it, and a
+       field lands below the held step bar. */
+    .cols > .sticky { position: sticky; top: 8px; top: min(8px, calc(100dvh - var(--barh, 0px) - var(--lefth, 0px) - 8px)); }
+    .filmbox { display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
+    .filmbox > .stage { flex: 0 1 auto; margin: 0; }
+    .filmbox > .btn, .filmbox > .linkbtn { flex: none; margin: 0; }
+    html.hasbar .stage { max-width: min(100%, calc((100vh - 236px) * 9 / 16)); max-width: min(100%, calc((100dvh - var(--barh, 56px) - 180px) * 9 / 16)); }
+    html.mkpage { scroll-padding-top: 64px; scroll-padding-bottom: 96px; } }
+  /* The recipient bar on any phone on its side: one slim row (56px), the whole words. */
+  @media (orientation: landscape) and (max-height: 520px) { .actbar { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); } .actbar .in { max-width: 900px; } .actbar .btn { min-height: 44px; } }
+  @media (max-width: 359px) { .actbar .btn .ico { display: none; } } /* a 320px phone: the words keep the room (저장·공유 never breaks) */
   @media (prefers-reduced-motion: reduce) { .btn, .chip, .stylec, .tier, .linkbtn, .brand, .note .rp, .stage .play span { transition: none; } .bar.wait > i { animation: none; width: 100%; opacity: .5; } .actbar { transition: none; } } /* the pressed state stays (it is a state, not a movement); only its fade goes */
 </style>
 </head>
