@@ -195,7 +195,7 @@ describe('메인 타워 주인공: the minute booked directly', () => {
       const early = await H.post('/rt/gift/' + bid + '/tower', { m, how: 'paid' }, A.token); assert.equal(early.status, 403); assert.equal((await early.json()).code, 'paid', 'not before the order is published');
       assert.equal((await (await H.get('/rt/gift/' + bid + '/tower', A.token)).json()).paid, undefined);
       const o = await buy(H, A.token, bid, 'gift_tower'); assert.deepEqual(o.gives, ['long', 'clean', 'tower']);
-      const card = await (await H.get('/rt/gift/' + bid + '/tower', A.token)).json(); assert.equal(card.paid, true); assert.equal(card.friends, 0);
+      const card = await (await H.get('/rt/gift/' + bid + '/tower', A.token)).json(); assert.equal(card.paid, true); assert.equal(card.friends, 1); // 2026-11-29 (협동 승격): the participants, the maker counted
       // the minute rules still hold: on the hour is the teams'
       const hour = Math.ceil((clock.now() + 36e5) / 36e5) * 36e5;
       assert.equal((await H.post('/rt/gift/' + bid + '/tower', { m: hour, how: 'paid' }, A.token)).status, 400);

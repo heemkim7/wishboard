@@ -23,6 +23,7 @@ import { sharePage } from './sharepage.js'; // /rt/card/<slot> and /rt/w/<id>: t
 import { friendsText } from './towerrules.js';
 import { GIFT_ID } from './giftrules.js';
 import { towerWire } from './towerrules.js'; // 메인 타워 축하 1분: the rooms' TOWER push
+import { CROWD } from './crowdrules.js'; // 협동 승격 (2026-11-29): the maker's push at the CROWD.t3-th participant
 import { teamApi, teamDb, teamPath, teamWorld, teamMove, teamForget } from './teamsrv.js'; // 응원 팀과 명당 (docs/prime-screens.md)
 import { isPrime, BOARD_ERR, PLOT_HOLD_MS } from './primerules.js';
 // 주문·결제 (ordersrv.js, payrules.js; docs/payments-setup.md): sandbox first, invisible until PAY_ON=1. Its routes, its Meter instance 'order',
@@ -1832,7 +1833,9 @@ function pushText(row) {
   if (row?.kind === 'invite') return `초대한 친구가 소원을 걸었어요. +${Math.max(0, Math.floor(Number(row.amount)) || 0)} 응원 포인트가 들어왔어요`;
   if (row?.kind === 'giftopen') return /^\(광고\) /.test(String(row.text || '')) ? clip(row.text, 90) : ''; // 선물 전광판 "열리면 알림": advertising, labelled (giftsrv.js)
   if (row?.kind === 'giftreply') return name ? `${name}님이 답장 전광판을 걸었어요` : '답장 전광판이 도착했어요'; // 답장 전광판: informational, to the answered board's owner, once per board (giftsrv.js make: never 21:00-08:00 KST)
-  if (row?.kind === 'gifttower') return '친구 응원 10곳이 모였어요. 메인 타워 1분을 고르세요'; // 메인 타워 축하 1분: informational (no "(광고)", any hour), to the board's owner, once per board (giftsrv.js react)
+  // 메인 타워 축하 1분: informational (no "(광고)", any hour), to the board's owner, once per board. 2026-11-29 (협동 승격): from the line that made
+  // the CROWD.t3-th participant (giftsrv.js giftDb.paper); m: the minute it booked by itself, none when no minute was free (the gold badge only).
+  if (row?.kind === 'gifttower') return Number(row.m) > 0 ? `롤링페이퍼 참여가 ${CROWD.t3}명이 됐어요. 메인 타워 1분이 잡혔어요` : `롤링페이퍼 참여가 ${CROWD.t3}명이 됐어요. 금색 배지가 달렸어요`;
   return '';
 }
 // Where a notification click lands (same origin, validated ids only); '' leaves it to the service worker's default '/'.

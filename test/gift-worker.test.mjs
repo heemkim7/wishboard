@@ -387,7 +387,7 @@ describe('선물 전광판 on the Worker', { concurrency: false }, () => {
       clock.add(61000);
       w = await (await H.get('/rt/world')).json();
       assert.deepEqual(w.gifts.map((g) => g.id), [now.id]);
-      assert.deepEqual(Object.keys(w.gifts[0]).sort(), ['a', 'b', 'cs', 'from', 'id', 'msg', 'n', 'occ', 'scr', 'th', 'to']);
+      assert.deepEqual(Object.keys(w.gifts[0]).sort(), ['a', 'b', 'cs', 'ct', 'from', 'id', 'msg', 'n', 'occ', 'scr', 'th', 'to']); // ct: 협동 승격's tier (2026-11-29)
       void later;
     } finally { done(); }
   });
@@ -546,7 +546,7 @@ describe('답장 전광판 on the Worker', { concurrency: false }, () => {
       assert.equal(JSON.stringify(theirs).includes(first.id), false, 'a reply\'s public view does not say what it answers');
       clock.add(61000);
       const w = await (await H.get('/rt/world')).json();
-      assert.deepEqual(Object.keys(w.gifts.find((g) => g.id === first.id)).sort(), ['a', 'b', 'cs', 'from', 'id', 'msg', 'n', 'occ', 'scr', 'th', 'to']);
+      assert.deepEqual(Object.keys(w.gifts.find((g) => g.id === first.id)).sort(), ['a', 'b', 'cs', 'ct', 'from', 'id', 'msg', 'n', 'occ', 'scr', 'th', 'to']); // ct: 협동 승격's tier (2026-11-29)
       // Taken down by its maker: the mark goes with it, at once for the owner.
       assert.equal((await H.post('/rt/gift/' + reply.id + '/delete', {}, B.token, '2.2.2.2')).status, 200);
       assert.equal(reOf(env, first.id), '');

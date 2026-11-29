@@ -38,14 +38,15 @@ export function madeBoard({ occ = '', me = false, re = false, ref = false } = {}
 const PAPER_KEY = 'kts_fpaper', PAPER_MAX = 20;
 const signedIds = () => { try { const a = JSON.parse(ss.get(PAPER_KEY) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
 export const signed = (id) => !!id && signedIds().includes(String(id));
-// rolling_paper_submit: POST /rt/gift/<id>/paper answered ok (r: that answer; paperProps reads n and, later, tier_upgraded).
+// rolling_paper_submit: POST /rt/gift/<id>/paper answered ok (r: that answer; paperProps reads n and tier_upgraded, 0/1 since 협동 승격).
 export function paperSent(id, r) {
   if (id) ss.set(PAPER_KEY, JSON.stringify([String(id), ...signedIds().filter((x) => x !== String(id))].slice(0, PAPER_MAX)));
   trackEvent('rolling_paper_submit', paperProps(r));
 }
 // post_sign_create_click: a make-one button on a board's page (where: bar, the action bar's 선물하기 | card, 나도 걸어 주기 | me, 내 전광판
-// 만들기 | reply, 답장), only once this tab has left a line on that board. Every press counts.
-export const MAKE_WHERE = Object.freeze(['bar', 'card', 'me', 'reply']);
+// 만들기 | reply, 답장 | paper, the sheet right after the line: 다른 친구 전광판도 무료로 만들기, 협동 승격 2026-11-29), only once this tab has left a
+// line on that board. Every press counts.
+export const MAKE_WHERE = Object.freeze(['bar', 'card', 'me', 'reply', 'paper']);
 export function makeAfterSign(id, where) {
   if (signed(id) && MAKE_WHERE.includes(where)) trackEvent('post_sign_create_click', { where });
 }
