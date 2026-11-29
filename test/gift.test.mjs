@@ -1118,7 +1118,7 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
       '.tag': [tag], '.tag.live': [tagLive], '.tier': [tier, tierOn], '.tier .price': [tier, tierOn], '.tier ul': [tier, tierOn], '.tier .best': best, '.tier .hint': [tier, tierOn],
       '.note': notes, '.note b': notes, '.note .rp': notes, '.lock': [lock], '.lock b': [lock], '.link': [link], '.stats span': [stat], '.boot': [page], '.foot': [page],
       '.linkbtn.toplink': [page], '.nudge .linkbtn': [page, card], '.tier .soon': [tier, tierOn], // 2026-11-27: 둘러보기, 계정에 남겨 두기, 결제가 열리면
-      '.btn.go3d': [btn], '.chip.seg1': [page], '.chip.seg1[aria-current=page]': [page], '.nav .back': [card], '.place': [page], '.stepno': [card], '.where': [page], 'details.rules > summary': [card], // 2026-11-28: the maker's steps, 어디에 걸리나
+      '.btn.go3d': [btn], '.chip.seg1': [page], '.chip.seg1[aria-current=page]': [page], '.nav .back': [card], '.stephead .sbtn': [card],'.place': [page], '.stepno': [card], '.where': [page], 'details.rules > summary': [card], // 2026-11-28: the maker's steps, 어디에 걸리나
       '.linkbtn': [page, card, ask], '.linkbtn:active': [pressed, lay(rgb(S.vars['--press']), ask)], '.note .rp:active': notes.map((n) => lay(colours(S.get('.note .rp:active', 'background'))[0], n)),
     };
     const coloured = S.rules.filter((r) => 'color' in r.decl).map((r) => r.sels.join(', '));
@@ -1299,6 +1299,47 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
       assert.equal(history.index, n0, 'the steps went: the board right after the maker\'s first entry');
       assert.equal(history.length, n0 + 1);
     } finally { P.done(); }
+  });
+  // 2026-11-29 (the owner: "이전 다음을 쉽게 누를 수 있도록 상단에 버튼을 넣는 게 좋겠는데?"): the step header is a bar with ‹ 이전 and 다음 ›.
+  it('the step bar: ‹ 이전 · the dots and n / 3 · 다음 ›, quiet, the same check and history as the foot; no 다음 on the last step; 이전 right after a tap never goes on again', async () => {
+    const P = maker();
+    try {
+      await P.load('giftpage.js');
+      const form = P.all('form')[0], head = form.kids[0], steps = form.kids.filter((n) => n.className === 'step'), up = () => steps.findIndex((n) => !n.hidden) + 1;
+      const [prev, mid, nxt] = head.kids;
+      assert.equal(head.className, 'stephead'); assert.match(prev.className, /\bsprev\b/); assert.equal(mid.className, 'stepmid'); assert.match(nxt.className, /\bsnext\b/);
+      assert.ok(mid.kids.some((n) => n.className === 'stepno') && mid.kids.some((n) => n.className === 'dots'), 'the dots and n / 3 in the middle');
+      assert.ok([prev, nxt].every((b) => b.tag === 'button' && b.attrs.type === 'button' && !/\bgold\b/.test(b.className)), 'quiet buttons, never a submit');
+      assert.equal(prev.textContent, '이전'); assert.equal(nxt.textContent, '다음');
+      assert.equal(P.shown(prev), false, 'nothing before the first step'); assert.equal(P.shown(nxt), true);
+      const n0 = history.length;
+      await P.press(nxt); assert.equal(up(), 2, 'the top 다음 goes on'); assert.equal(history.length, n0 + 1, 'an entry of its own, as the foot\'s');
+      assert.equal(P.shown(prev), true);
+      await P.press(nxt); assert.equal(up(), 2, 'no name: the step stays'); assert.equal(P.says(/받는 사람 이름을 적어 주세요/), true, 'the same check');
+      P.input('to').value = '수아'; for (const f of P.input('to').on.input) f();
+      await P.press(nxt); assert.equal(up(), 3);
+      assert.equal(P.shown(nxt), false, 'no 다음 up here on the last step'); assert.deepEqual(P.controls(form).filter((n) => /\bgold\b/.test(n.className)).map((n) => n.textContent), ['무료로 걸기'], 'the one gold button at the foot');
+      assert.equal(P.sent.some((s) => s.url === '/rt/gift' && s.method === 'POST'), false, 'the bar never hangs a board');
+      await P.press(prev); assert.equal(up(), 2); assert.equal(history.index, n0, '‹ 이전 goes back in the history'); assert.equal(P.input('to').value, '수아');
+      await P.press(prev); assert.equal(up(), 1);
+      // A day tapped, then 다음 › and ‹ 이전 within the moment: the wait from the tap is outdated, step 1 stays.
+      await P.press(P.btn(/^생일$/)); await P.press(nxt); assert.equal(up(), 2); await P.press(prev); assert.equal(up(), 1);
+      await P.timers(); assert.equal(up(), 1, 'back on step 1, nothing carries on by itself');
+      await P.press(P.btn(/^생일$/)); await P.timers(); assert.equal(up(), 2, 'a new tap still goes on by itself');
+    } finally { P.done(); }
+  });
+  it('the step bar on a phone: three fixed columns, held at the top of the form (under the held preview when upright), glass with the solid fallbacks', () => {
+    const S = SHEET, rule = (sel, list = S.rules) => list.find((r) => r.sels.includes(sel))?.decl || {};
+    assert.equal(rule('.stephead')['grid-template-columns'], 'minmax(0, 1fr) auto minmax(0, 1fr)');
+    assert.equal(rule('.stephead .sprev')['grid-column'], '1'); assert.equal(rule('.stephead .snext')['grid-column'], '3');
+    assert.ok(parseFloat(rule('.stephead .sbtn')['min-width']) >= 44 && parseFloat(rule('.linkbtn')['min-height']) >= 44, '44px or more to press');
+    const phone = S.media.find((m) => m.q === '(max-width: 899px)'), up = S.media.find((m) => m.q === '(max-width: 899px) and (orientation: portrait)');
+    assert.equal(rule('.mk .stephead', phone.rules).position, 'sticky'); assert.equal(rule('.mk .stephead', phone.rules).top, '0');
+    assert.equal(rule('.mk .stephead', up.rules).top, 'var(--pvh, 0px)', 'right under the held preview');
+    assert.ok(Number(rule('.mk .pv', up.rules)['z-index']) > Number(rule('.mk .stephead', phone.rules)['z-index']), 'the preview stays on top of it');
+    assert.match(src('giftpage.js'), /document\.documentElement\.style\.setProperty\('--pvh', Math\.round\(pv\.getBoundingClientRect\(\)\.height\) \+ 'px'\)/);
+    const side = S.media.find((m) => /orientation: landscape/.test(m.q));
+    assert.equal(rule('html.embed .mk .stephead', side.rules)['padding-right'], '44px', 'in the plaza\'s frame, 다음 clear of its close button');
   });
   // 2026-11-28 (the owner: "내 전광판을 무료로 걸면 어디 걸리는 건지 와닿지 않는다", "항목이 많다", "유료 옵션은 숨겨 줘"): where it hangs first,
   // then the three things people do, the rest under 더 보기, nothing paid while checkout is off.

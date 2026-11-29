@@ -22,7 +22,7 @@ import { codeStart, codeStep, codeView, otpField } from './mailcode.js?v=2026112
 import { policyDoc } from './legal.js?v=202611291248';
 import { setOperator, operatorInfo } from './legal.js?v=202611291248';
 import { SUPPORT_KINDS, SUPPORT_TEXT, SUPPORT_CONSENT, SUP, supportFault, textLen, maintOf, maintLines, operatorLine } from './opsrules.js';
-import { subscribePush, resendPush } from './push.js?v=202611291248';
+import { subscribePush, resendPush, readPush, testPush, unsubscribePush, pushView } from './push.js?v=202611291248';
 import { bindSfx, bindMusic, play, setSound, haptic, musicVisible } from './audio.js?v=202611291248';
 import { createBgm } from './bgm.js?v=202611291248';
 import { radioAt, spanBucket } from './dance.js?v=202611291248';
@@ -2660,6 +2660,10 @@ export function createUI(root, hooks) {
           leadBtn = share;
           syncLead();
           kids.push(share, kakaoButton((b) => shareMine(m, b, true)));
+          // 2026-11-29 (the owner: "소원 무료로 건 거는 화면 어디서 볼 수 있는 거야?"): a way to see it on a board now, and where wishes show
+          // (the lists of /discover have a 소원 tab: the day's wishes without the 3D, in a new tab so the plaza stays).
+          kids.push(h('button', { class: 'btn ghost wish-see', type: 'button', onclick: () => seeMine(m) }, ...withIcon('pin', '광장에서 내 소원 보기')));
+          kids.push(h('p', { class: 'note wish-where' }, '불 꺼진 전광판에 돌아가며 떠요 · ', h('a', { class: 'linkbtn', href: '/discover?tab=wish', target: '_blank', rel: 'noopener', text: '오늘의 소원 모두 보기' })));
           const invLine = inviteView({ on: !!hooks.inviteOn?.(), sum: hooks.inviteSum?.() }).line; if (invLine) kids.push(h('p', { class: 'note wish-inv', text: invLine }));
           if (!(Number(m.hearts) > 0)) kids.push(h('button', { class: 'btn ghost wish-edit', type: 'button', text: '고쳐 쓰기', onclick: () => { editing = true; paintMine(true); input?.focus(); } }));
           if (justPosted) { justPosted = false; setTimeout(() => { if (share.isConnected) share.focus(); }, 80); }
@@ -2669,6 +2673,17 @@ export function createUI(root, hooks) {
           kids.push(shareBox);
         }
         fill(mineBox, h('div', { class: 'wish-card mine' }, ...kids));
+      }
+      // 광장에서 내 소원 보기: the sheet goes, my wish goes up on the nearest idle boards (main.js showWish: boards.pinWish, one card long)
+      // and the camera turns to the nearest of them; one line says what happened. No board near that may show it: that line instead, and
+      // the camera stays. Before the 3D plaza is there, where it will be.
+      function seeMine(m) {
+        closeSheet();
+        const r = hooks.showWish?.(m.id);
+        const n = r?.slots?.length || 0;
+        if (!r) note('3D 광장에 들어가면 불 꺼진 전광판에서 내 소원을 볼 수 있어요');
+        else if (!n) note('지금 가까이에 불 꺼진 전광판이 없어요. 광장을 걸으면 불 꺼진 전광판에 돌아가며 떠요');
+        else note(r.cam ? '가까운 전광판에 내 소원이 떴어요' : `가까운 전광판 ${n}곳에 내 소원이 떴어요. 주위를 둘러보세요`, 'ok');
       }
       // A picture link first: the wish goes up on the boards near the camera, the frame is uploaded with { wish },
       // and the preview page is shared. Over ~4 s or on any failure, the plain /rt/w/<id> link. No coin for sharing a wish.
@@ -4964,19 +4979,8 @@ export function createUI(root, hooks) {
     askShot();
   }
   async function proofPushOn() {
-    proofPush.disabled = true;
-    try {
-      const r = await subscribePush();
-      if (r?.ok) {
-        trackEvent('push_on');
-        proofPush.hidden = true;
-        note(msgText(r.hint) || '알림을 켰어요', 'ok');
-        return;
-      }
-      if (r?.hint) note(msgText(r.hint));
-      else note('알림 권한이 필요해요', 'err');
-    } catch (err) { note(err?.message || '이 브라우저에서는 알림을 켤 수 없어요', 'err'); }
-    finally { proofPush.disabled = false; }
+    const r = await pushTap(proofPush);
+    if (r?.ok) proofPush.hidden = true;
   }
   // Push offer moments: 'share' (after a photo share), 'wish' (first wish of the day), 'claim' (only when the proof bar,
   // which carries that ask as a button, was skipped). ftue.js pushAsk decides. holdMs: not before this long from now; the
@@ -4994,36 +4998,81 @@ export function createUI(root, hooks) {
     try { return typeof Notification !== 'undefined' && !!navigator.serviceWorker && 'PushManager' in window; } catch { return false; }
   }
   const PUSH_FAIL = '이 브라우저에서는 지금 알림을 켜지 못했어요. 잠시 뒤 다시 누르거나 크롬·사파리 최신 버전에서 해 주세요.';
+  const PUSH_TESTED = '방금 이 기기로 시험 알림을 보냈어요. 화면 위나 알림 센터에 떴는지 보세요.';
+  // 2026-11-29 (the owner: "알림 켜기 하면 뭔가 반응이 아무것도 없는데 켜진 게 맞는지 확인하고 싶어"): every 알림 button says "알림 켜는 중…"
+  // the moment it is pressed (disabled, aria-busy); push.js subscribePush ends every tap within its budget with a line; on success a toast,
+  // a test notification on this device, and where the button was a "알림 켜짐" that is not a button. A failure after the browser allowed it
+  // is said as the server's or the network's (r.granted). One tap at a time across the sheet, the wish card and the proof bar. -> r or null.
+  let pushBusy = false;
+  async function pushTap(btn) {
+    if (pushBusy || btn?.disabled) return null;
+    pushBusy = true;
+    const face = btn ? [...btn.childNodes] : [];
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.replaceChildren(...withIcon('bell', '알림 켜는 중…')); }
+    let r = null;
+    try { r = await subscribePush({ test: true }); } catch { r = { ok: false, code: 'subscribe', hint: PUSH_FAIL, granted: false, tested: false }; }
+    finally { pushBusy = false; if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.replaceChildren(...face); } }
+    if (r.ok) { trackEvent('push_on'); note(r.tested ? '알림을 켰어요. 시험 알림을 보냈어요' : '알림을 켰어요', 'ok'); }
+    else note(msgText(r.hint) || PUSH_FAIL, r.granted ? 'err' : '');
+    pushPaint();
+    return r;
+  }
+  // 설정 › 알림: the row says this device's state (push.js readPush / pushView: 켜짐, 꺼짐, 차단됨, 이 브라우저는 안 돼요) and opens the sheet
+  // that offers what fits it. pushPaint reads it again after anything that may have changed it.
+  let pushEm = null;
+  function pushPaint() {
+    const em = pushEm;
+    if (!em) return;
+    readPush().then((s) => { if (em === pushEm) em.textContent = pushView(s).label; }).catch(() => { });
+  }
+  function pushSetRow() {
+    pushEm = h('em', { text: '확인 중' });
+    pushPaint();
+    return h('button', { type: 'button', onclick: () => openPushSheet() }, h('span', { text: '알림' }), pushEm, icon('chevronRight'));
+  }
+  // The 알림 sheet (an offer, or 설정 › 알림): this device's state first, then what can be done about it: 알림 받기 while off; while on, a
+  // test notification and 알림 끄기 (DELETE /rt/push, the browser's unsubscribe); while blocked, how to allow it and a second look.
   function openPushSheet(kind = '', offer = false) {
     let done = false;
     openSheet('알림', null, (host) => {
       const why = PUSH_WHY[kind] || '';
-      const hint = h('p', { class: 'note', text: '내 전광판 불이 꺼지기 전이나 내 소원에 하트가 오면 알려 드려요.' });
-      host.append(
-        why ? h('p', { class: 'push-why', text: why }) : null,
-        hint,
-        h('button', { class: 'btn gold', type: 'button', text: '알림 받기', onclick: (ev) => busyTap(ev.currentTarget, async () => {
-          try {
-            const r = await subscribePush();
-            if (r?.ok) {
-              done = true;
-              trackEvent('push_on');
-              hint.textContent = msgText(r.hint) || '알림을 켰어요';
-              note('알림을 켰어요', 'ok');
-              return;
-            }
-            if (r?.hint) { hint.textContent = msgText(r.hint); return; }
-            note('알림 권한이 필요해요', 'err');
-          } catch {
-            // The browser's own exception text (often English, e.g. a push service error) is not for players.
-            hint.textContent = PUSH_FAIL;
-          }
-        }) }),
-        offer ? h('button', { class: 'btn ghost', type: 'button', text: '나중에', onclick: () => backSheet() }) : null,
-      );
+      const box = h('div', { class: 'push-box', 'aria-live': 'polite' });
+      host.append(...present([why ? h('p', { class: 'push-why', text: why }) : null, box]));
+      let state = '', said = '';
+      const again = async (line = '') => { state = await readPush(); said = line; paint(); pushPaint(); };
+      function paint() {
+        const v = pushView(state);
+        const kids = [];
+        if (!state) kids.push(h('p', { class: 'note', text: '알림 상태를 확인하는 중…' }));
+        else if (state === 'on') kids.push(h('p', { class: 'push-on' }, icon('check'), h('b', { text: '알림 켜짐' })), h('p', { class: 'note', text: v.line }));
+        else kids.push(h('p', { class: 'note', text: v.line }));
+        if (said && said !== v.line) kids.push(h('p', { class: 'note push-said', role: 'status', text: said }));
+        if (state === 'off') kids.push(h('button', { class: 'btn gold', type: 'button', onclick: async (ev) => {
+          const r = await pushTap(ev.currentTarget);
+          if (!r) return;
+          if (r.ok) { done = true; state = 'on'; said = r.tested ? PUSH_TESTED : ''; paint(); return; }
+          await again(msgText(r.hint));
+        } }, ...withIcon('bell', '알림 받기')));
+        if (state === 'on') {
+          kids.push(h('button', { class: 'btn ghost', type: 'button', onclick: (ev) => busyTap(ev.currentTarget, async () => {
+            said = (await testPush()) ? PUSH_TESTED : '시험 알림을 보내지 못했어요. 브라우저 설정에서 이 사이트의 알림이 켜져 있는지 확인해 주세요.';
+            paint();
+          }) }, ...withIcon('bell', '시험 알림 보내기')));
+          kids.push(h('button', { class: 'linkbtn push-off', type: 'button', text: '알림 끄기', onclick: (ev) => busyTap(ev.currentTarget, async () => {
+            const ok = await unsubscribePush();
+            await again(ok ? '알림을 껐어요. 이 기기로는 더 보내지 않아요.' : '알림을 끄지 못했어요. 브라우저 설정에서 이 사이트의 알림을 꺼 주세요.');
+            if (ok) note('알림을 껐어요', 'ok');
+          }) }));
+        }
+        if (state === 'blocked') kids.push(h('button', { class: 'btn ghost', type: 'button', text: v.btn, onclick: (ev) => busyTap(ev.currentTarget, () => again('')) }));
+        if (offer && state !== 'on') kids.push(h('button', { class: 'btn ghost', type: 'button', text: '나중에', onclick: () => backSheet() }));
+        fill(box, ...kids);
+      }
+      paint();
+      readPush().then((s) => { if (!state) { state = s; paint(); } }).catch(() => { state = 'off'; paint(); });
       // Closed without subscribing: do not offer again for 3 days.
       // Replaced by another sheet is not a "no".
-      return () => { if (offer && !done && !replacingSheet) store(PUSH_ASK_KEY, Date.now()); };
+      return () => { pushPaint(); if (offer && !done && !replacingSheet) store(PUSH_ASK_KEY, Date.now()); };
     }, true);
   }
   function maybeOfferPush() {
@@ -5067,23 +5116,20 @@ export function createUI(root, hooks) {
     const row = h('div', { class: 'wish-push' });
     const paintRow = () => {
       if (pushInline === 'later') { row.remove(); return; }
-      if (pushInline === 'done') { fill(row, h('p', { class: 'note ok', text: msgText(pushInlineMsg) })); return; }
+      // On: a state, not a button (pushTap: the toast and the test notification came with it).
+      if (pushInline === 'done') { fill(row, h('p', { class: 'push-on' }, icon('check'), h('b', { text: '알림 켜짐' })), h('p', { class: 'note ok', text: msgText(pushInlineMsg) })); return; }
       fill(row,
         h('p', { class: 'wish-push-q' }, ...withIcon('bell', '하트가 오면 바로 알려 드릴까요?')),
         h('div', { class: 'wish-push-act' },
           h('button', { class: 'btn ghost', type: 'button', text: '알림 켜기', onclick: async (e) => {
-            const btn = e.currentTarget;
-            btn.disabled = true;
-            try {
-              const r = await subscribePush();
-              if (r?.ok) { pushInline = 'done'; pushInlineMsg = msgText(r.hint) || '알림을 켰어요'; trackEvent('push_on'); }
-              else pushInlineMsg = msgText(r?.hint) || '알림 권한이 필요해요';
-            } catch { pushInlineMsg = PUSH_FAIL; }
-            btn.disabled = false;
+            const r = await pushTap(e.currentTarget);
+            if (!r) return;
+            if (r.ok) { pushInline = 'done'; pushInlineMsg = r.tested ? PUSH_TESTED : msgText(r.hint); }
+            else pushInlineMsg = msgText(r.hint) || PUSH_FAIL;
             paintRow();
           } }),
           h('button', { class: 'wish-push-later', type: 'button', text: '나중에', onclick: () => { store(PUSH_ASK_KEY, Date.now()); pushInline = 'later'; paintRow(); } })),
-        pushInlineMsg ? h('p', { class: 'note', text: msgText(pushInlineMsg) }) : null,
+        pushInlineMsg ? h('p', { class: 'note', role: 'status', text: msgText(pushInlineMsg) }) : null,
       );
     };
     paintRow();
@@ -6040,7 +6086,7 @@ export function createUI(root, hooks) {
         h('div', { class: 'rowlist', style: { marginTop: 0 } }, sound.el, full?.el),
         account.childNodes.length ? account : null,
         h('div', { class: 'rowlist' },
-          open('알림', () => openPushSheet()),
+          pushSetRow(), // 2026-11-29: the row says 켜짐 / 꺼짐 / 차단됨 (the owner: "켜진 게 맞는지 확인하고 싶어")
           open('받은 소식', () => openInboxSheet()),
           open('이번 주 코드', () => openCodeSheet()),
           open('문의하기', () => openSupport())),

@@ -186,7 +186,13 @@
   h1.mkh { font-size: 20px; margin: 0 0 8px; }
   .place { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; font-weight: 600; }
   .card.mkcard { padding: 14px 16px; margin: 8px 0 0; border-radius: var(--r-sheet); }
-  .stephead { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
+  /* The step bar (2026-11-29, the owner: "이전 다음을 쉽게 누를 수 있도록 상단에 버튼"): ‹ 이전 | the dots and n / 3 | 다음 › in 3 fixed
+     columns, so a hidden 이전 (step 1) or 다음 (the last step) leaves the dots where they were. Both are quiet, 44px or more to press;
+     the one gold button stays at the foot. On a phone the bar is held at the top of the form (below). */
+  .stephead { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px; min-height: 48px; margin: 0 -8px 8px; padding: 2px 4px; border-radius: var(--r); }
+  .stephead .sprev { grid-column: 1; justify-self: start; } .stephead .stepmid { grid-column: 2; } .stephead .snext { grid-column: 3; justify-self: end; }
+  .stepmid { display: inline-flex; align-items: center; gap: 10px; }
+  .stephead .sbtn { gap: 2px; min-width: 72px; padding: 0 10px; color: var(--text); font-size: 14px; font-weight: 700; text-decoration: none; }
   .dots { display: inline-flex; gap: 6px; align-items: center; }
   .dots i { width: 8px; height: 6px; border-radius: 3px; background: var(--line-strong); transition: width .2s, background-color .2s; }
   .dots i.done { background: #8a6418; } .dots i.on { width: 24px; background: var(--accent); }
@@ -214,13 +220,20 @@
   .mkfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .mkfoot .fine { margin: 0; flex: 1; }
   details.rules[open] { flex-basis: 100%; } .mkfoot:has(details[open]) { flex-wrap: wrap; }
   .mk .when { margin-top: 4px; }
-  /* A phone held upright: the preview stays at the top while the fields scroll under it, and the step buttons stay at the foot while the
-     form is longer than the screen (the six card styles on step 2). Both are glass: the page shows through, blurred. */
+  /* A phone, upright or on its side (2026-11-29): the step bar is held at the top of the form while a step is longer than the screen
+     (the six card styles on step 2, or the keyboard up), glass like the preview and the foot. */
+  @media (max-width: 899px) {
+    .mk .stephead { position: sticky; top: 0; z-index: 2; background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); }
+  }
+  /* A phone held upright: the preview stays at the top while the fields scroll under it, the step bar right under it (--pvh: the preview's
+     height, measured by giftpage.js maker), and the step buttons stay at the foot while the form is longer than the screen. All glass: the
+     page shows through, blurred. */
   @media (max-width: 899px) and (orientation: portrait) {
     .mk > .pvcol { display: contents; }
     .mk .pv { position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: 6px 16px 6px; background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); }
+    .mk .stephead { top: var(--pvh, 0px); }
     .mk .nav { position: sticky; bottom: 0; z-index: 2; margin: 8px -16px -14px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-radius: 0 0 var(--r-sheet) var(--r-sheet); background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); }
-    html.mkpage { scroll-padding-top: calc((100vw - 32px) * 9 / 16 + 60px); scroll-padding-bottom: 96px; } /* a field the keyboard scrolls to lands between the held preview and the held buttons */
+    html.mkpage { scroll-padding-top: calc(var(--pvh, calc((min(100vw, 520px) - 32px) * 9 / 16 + 44px)) + 60px); scroll-padding-bottom: 96px; } /* a field the keyboard scrolls to lands between the held preview with the step bar and the held buttons */
   }
   /* The recipient page's action bar (giftpage.js actBar): glass at the foot, over the safe area; two plain actions side by side, the gold
      one under them. The page keeps room for it, and the film is a little smaller so its foot is not under the bar. While a field has the
@@ -235,9 +248,9 @@
   html.hasbar main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
   html.hasbar .stage { max-width: min(100%, calc((100vh - 300px) * 9 / 16)); max-width: min(100%, calc((100dvh - 300px) * 9 / 16)); }
   /* No live blur where it cannot be drawn, where the person asked for less see-through, or on a low-memory phone (giftpage.js lowfx). */
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .mk .pv, .mk .nav, .actbar { background: var(--mat-solid); } }
-  @media (prefers-reduced-transparency: reduce) { .mk .pv, .mk .nav, .actbar { background: var(--mat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } .card { background: var(--surface); } }
-  html.lowfx .mk .pv, html.lowfx .mk .nav, html.lowfx .actbar { background: var(--mat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .mk .pv, .mk .stephead, .mk .nav, .actbar { background: var(--mat-solid); } }
+  @media (prefers-reduced-transparency: reduce) { .mk .pv, .mk .stephead, .mk .nav, .actbar { background: var(--mat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } .card { background: var(--surface); } }
+  html.lowfx .mk .pv, html.lowfx .mk .stephead, html.lowfx .mk .nav, html.lowfx .actbar { background: var(--mat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .hidden, [hidden] { display: none !important; }
   @media (min-width: 900px) { main { max-width: 980px; } .cols { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; } .cols > .sticky { position: sticky; top: 16px; } h1 { font-size: 30px; }
     .stage.sm { max-width: min(100%, calc(72vh * 9 / 16)); border-radius: var(--r-lg); }
@@ -246,7 +259,8 @@
     .mk .preview { border-radius: var(--r-lg); box-shadow: var(--shadow-2); } .card.mkcard { padding: 22px 24px; }
     .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; } .stylec { flex: none; } } /* the maker on a desk: the board large on the left, the form beside it */
   /* A phone on its side: the picture on the left, what to press on the right, so the first screen is not the picture alone. */
-  @media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) and (max-width: 899px) { main { max-width: 900px; } .cols { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 20px; align-items: start; } .stage { max-width: min(100%, calc(46vh * 9 / 16)); } .mk > .pvcol { position: sticky; top: 8px; } }
+  @media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) and (max-width: 899px) { main { max-width: 900px; } .cols { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 20px; align-items: start; } .stage { max-width: min(100%, calc(46vh * 9 / 16)); } .mk > .pvcol { position: sticky; top: 8px; }
+    html.embed .mk .stephead { padding-right: 44px; } } /* the plaza's close button (gift.js, 38px, 10px in) sits over the right of the held bar: 다음 stays clear of it */
   @media (prefers-reduced-motion: reduce) { .btn, .chip, .stylec, .tier, .linkbtn, .brand, .note .rp, .stage .play span { transition: none; } .bar.wait > i { animation: none; width: 100%; opacity: .5; } .actbar { transition: none; } } /* the pressed state stays (it is a state, not a movement); only its fade goes */
 </style>
 </head>

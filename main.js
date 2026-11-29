@@ -329,6 +329,8 @@ const ui = createUI(document.getElementById('ui'), {
   // The camera's current board (focus or frame), so a photo of my own board links back to it.
   focusedSlot: () => focusedSlot,
   pinWish: (id) => world?.pinWish?.(id),
+  // 광장에서 내 소원 보기 (ui.js wish sheet): -> { slots, cam }, or null before the plaza is built (no 3D, or not entered yet).
+  showWish: (id) => { const r = world?.showWish?.(id) || null; if (r?.cam) focusedSlot = String(r.slots[0] || ''); return r; },
   buy: (payload) => buy(payload),
   rename(name) {
     state.nick = chars(name, 16) || state.nick;
@@ -1346,9 +1348,15 @@ function applySeason() {
   ui.setSeason?.(s);
   if (world && key !== seasonKeyNow) { seasonKeyNow = key; world.setSeason?.(key); }
 }
+// My own wish is always among this device's board cards (2026-11-29, "광장에서 내 소원 보기": it can only be pinned while it is in the
+// list), also when the day's top and new wishes have left it out of /rt/world's board; a hidden (reported) one is not.
+function wishBoardList(w = state.wish) {
+  const m = w.mine && !w.mine.hidden && WISH_RE.test(String(w.mine.id || '')) ? w.mine : null;
+  return m && !w.board.some((x) => x.id === m.id) ? [m, ...w.board].slice(0, WISH.boardMax) : w.board;
+}
 function paintWish() {
   applySeason();
-  world?.setWishes?.(state.wish.board.map((w) => ({ id: w.id, nick: w.nick, txt: w.txt, hearts: w.hearts })));
+  world?.setWishes?.(wishBoardList().map((w) => ({ id: w.id, nick: w.nick, txt: w.txt, hearts: w.hearts })));
   ui.setWish?.(state.wish);
 }
 function applyWishWorld(src) {

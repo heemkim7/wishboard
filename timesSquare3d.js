@@ -3234,8 +3234,16 @@ void main(){
     setAds(v) { adScreens.set(v); },
     adInfo: (id) => adScreens.info(id),
     adSeen: () => (adScreens.sampled() ? adScreens.seen() : null),
-    // Shows that wish (must be in the current list) on up to 4 nearest idle boards now, for one card duration; true if shown.
+    // Shows that wish (must be in the current list) on up to 4 nearest idle boards now, for one card duration; -> their slots, nearest first.
     pinWish(id) { return boards.pinWish(id); },
+    // 광장에서 내 소원 보기 (2026-11-29, the owner: "소원 무료로 건 거는 화면 어디서 볼 수 있는 거야?"): the wish pinned as above and the camera
+    // on the nearest of those boards the way a board is looked at (focusSlot: free of the HUD on a desk, back by itself before the card
+    // ends, a drag or a step ends it sooner; none from a taxi). -> { slots, cam }: cam false when no board showed it or the camera stayed.
+    showWish(id) {
+      const slots = boards.pinWish(id) || [];
+      const cam = slots.length > 0 && !drive && !!focusSlot(slots[0], { hold: 8000, celebrate: false, free: true });
+      return { slots, cam };
+    },
     // 선물 전광판 (gift.js): /rt/world's live gifts on the street and lot screens; show one alone on a screen for ms (-> its slot);
     // which screen shows a gift now; the 15-second show; a hook after every drawn frame (the recorder), -> its remover.
     setGifts(list) { boards.setGifts(list); },

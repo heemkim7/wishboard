@@ -111,7 +111,8 @@ describe('push re-send', () => {
     const src = read('push.js');
     assert.match(src, /const \{ doToken \} = await import\('\.\/net\.js(\?v=[0-9a-z]+)?'\);/);
     assert.match(src, /localStorage\.getItem\('masil_gt'\)/);
-    assert.match(src, /authorization: 'Bearer ' \+ await bearer\(\)/);
+    assert.match(src, /const tok = env\.token \? await env\.token\(\) : await bearer\(\);/); // 2026-11-29: the gift pages pass their own token
+    assert.match(src, /authorization: 'Bearer ' \+ tok/);
     assert.match(read('main.js'), /ui\.resendPush\?\.\(\);/);
   });
 });

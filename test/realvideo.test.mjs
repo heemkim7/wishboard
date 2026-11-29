@@ -304,6 +304,9 @@ describe('the service worker leaves the plates to the network', () => {
   });
   it('the worker is registered at one new revision in both pages (a new revision drops the old cache with any plates in it)', () => {
     const at = (f) => [...fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').matchAll(/register\('\/sw\.js\?v=(\d+)'\)/g)].map((m) => Number(m[1]));
-    assert.deepEqual([...at('index.html'), ...at('giftpage.js')], [11, 11]);
+    // 2026-11-29: the gift pages register it through push.js (SW_URL), the one flow the plaza uses too
+    const sw = [...fs.readFileSync(new URL('../push.js', import.meta.url), 'utf8').matchAll(/export const SW_URL = '\/sw\.js\?v=(\d+)';/g)].map((m) => Number(m[1]));
+    assert.deepEqual([...at('index.html'), ...sw], [11, 11]);
+    assert.equal(at('giftpage.js').length, 0, 'no second registration in the page');
   });
 });

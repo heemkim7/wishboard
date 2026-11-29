@@ -183,7 +183,10 @@ describe('names and states a screen reader hears', () => {
     assert.match(set, /row\('네온 글로우', 0, 100,/);
     assert.match(set, /row\('화면 밝기', 60, 130,/);
     assert.match(set, /'aria-pressed': String\(s\.quality === q\)/);
-    for (const name of ['알림', '받은 소식', '이번 주 코드', '문의하기']) assert.ok(set.includes(`open('${name}', () => open`), name);
+    for (const name of ['받은 소식', '이번 주 코드', '문의하기']) assert.ok(set.includes(`open('${name}', () => open`), name);
+    // 알림 (2026-11-29): the same row (its name, then a chevron) with this device's state between them (켜짐 / 꺼짐 / 차단됨)
+    assert.ok(set.includes('pushSetRow(),'), '알림');
+    assert.match(ui, /return h\('button', \{ type: 'button', onclick: \(\) => openPushSheet\(\) \}, h\('span', \{ text: '알림' \}\), pushEm, icon\('chevronRight'\)\);/);
     assert.equal(/class: 'btn gold', type: 'button', text: '알림'/.test(set), false); // it read as the sheet's main action
     // hints nobody read at the far edge of a title row are gone
     assert.equal(/눈부시면 낮춰 주세요|반사·해상도|포인트 지급은 이 번호로만/.test(set), false);

@@ -1400,6 +1400,13 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .sheet.wish .wish-push-act .btn { width: auto; margin: 0; }
   .wish-push-later { min-height: 40px; padding: 0 6px; background: none; border: 0; color: var(--text-2); font: 700 13px/1 var(--font); text-decoration: underline; cursor: pointer; }
   .push-why { margin: 0 0 6px; font: 800 17px/1.4 var(--font); letter-spacing: -.01em; color: var(--text); }
+  /* 2026-11-29: "알림 켜짐" where the button was (ui.js pushTap, the 알림 sheet, the wish card): a state with a check, not a button. */
+  .push-on { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--ok); font: 800 15px/1.4 var(--font); }
+  .push-on .ico { width: 18px; height: 18px; flex: none; }
+  .push-box > .btn { width: 100%; margin-top: 10px; }
+  .push-box .push-off { display: block; min-height: 44px; margin: 4px auto 0; padding: 0 12px; background: none; border: 0; font: 700 14px/1 var(--font); cursor: pointer; }
+  .wish-where { margin-top: 8px; }
+  .sheet.wish .wish-see { width: 100%; margin-top: 8px; }
   /* 홈 화면 추가 card (install.js): small and non-modal, in the floating stack (ui.js openHome; see "The floating stack":
      above the prompt and the waypoint pill, under the toasts). It used to be its own box (150px up, 232px on touch) that lay
      on the toasts, and on a phone on the pouch and 멍때리기. ui.js hides it while a sheet or a celebration is up, and while

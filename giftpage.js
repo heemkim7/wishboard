@@ -327,7 +327,7 @@ function twoTap(btn, label, run) {
 // refused field brings its step back. Enter in a field of step 2 goes to the next step (a phone's 이동 key must not hang a board unseen).
 // Each step a person moves to is an entry in the browser's history (stepPush): back goes to the step before, and from the first step leaves.
 const STEP_OF = { occ: 1, to: 2, from: 2, msg: 2, day: 3, at: 3 };
-let MK = null, MKN = 0; // the maker on screen ({ pop }: a popstate within its steps) and a count for its history entries
+let MK = null, MKN = 0, MKRO = null; // the maker on screen ({ pop }: a popstate within its steps), a count for its history entries, its preview's ResizeObserver
 function maker({ re: answers = '', ...prefill } = {}) {
   clear();
   const q = new URLSearchParams(location.search), ref = refOf(q.get('ref')), re = refOf(answers);
@@ -357,7 +357,8 @@ function maker({ re: answers = '', ...prefill } = {}) {
   const fields = ME ? { to: toIn, msg: msgIn } : { to: toIn, msg: msgIn, from: fromIn };
   const occRow = h('div', { class: 'chips', role: 'group', 'aria-label': ME ? '무엇을 걸까요' : '무슨 날' });
   // A day (or a kind) chosen on the first step: the preview changes at once and, a moment later, the names come up.
-  let auto = 0; const onOn = () => { if (step !== 1) return; clearTimeout(auto); auto = setTimeout(() => { if (step === 1 && occRow.isConnected) { go(2); stepPush(); } }, 260); };
+  // autoN: any move between steps (go) outdates a wait still running, so 다음 then ‹ 이전 within the moment stays on step 1.
+  let auto = 0, autoN = 0; const onOn = () => { if (step !== 1) return; clearTimeout(auto); const n = ++autoN; auto = setTimeout(() => { if (n === autoN && step === 1 && occRow.isConnected) { go(2); stepPush(); } }, 260); };
   // 내 전광판's kinds: a press puts the kind's example in the line when the line is empty or still another kind's example.
   const seeds = new Set(ME_KINDS.map((x) => x.msg));
   const paintKind = () => occRow.replaceChildren(...ME_KINDS.map((x) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(kind === x.k), onclick: () => {
@@ -419,8 +420,16 @@ function maker({ re: answers = '', ...prefill } = {}) {
   const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
   const stepNo = h('span', { class: 'stepno' });
   // ← 이전: the browser's back when this step is an entry this maker pushed (the entry before is the step before), else the step before.
-  const back = h('button', { class: 'linkbtn back', type: 'button', onclick: () => { if (ours() && Number(history.state.mk) === step) history.back(); else go(step - 1); } }, icon('chevronLeft'), '이전');
+  const prev = () => { if (ours() && Number(history.state.mk) === step) history.back(); else go(step - 1); };
+  const back = h('button', { class: 'linkbtn back', type: 'button', onclick: prev }, icon('chevronLeft'), '이전');
   const next = h('button', { class: 'btn gold', type: 'button', onclick: () => ahead() }, '다음');
+  // 2026-11-29 (the owner: "선택할 때마다 스텝이 바뀌는데 이전 다음을 쉽게 누를 수 있도록 상단에 버튼을 넣는 게 좋겠는데?"): the step header is a bar,
+  // ‹ 이전 · the dots and n / 3 · 다음 ›, held at the top of the form on a phone (gift.html .stephead). Its two buttons are quiet (the one gold
+  // button stays at the foot) and do what the foot's do: the same history (prev, stepPush) and the same check (ahead). The last step has no
+  // 다음 up here: only the gold 걸기 at the foot hangs a board. A hidden button keeps its column, so the dots never move.
+  const topBack = h('button', { class: 'linkbtn sbtn sprev', type: 'button', onclick: prev }, icon('chevronLeft'), '이전');
+  const topNext = h('button', { class: 'linkbtn sbtn snext', type: 'button', onclick: () => ahead() }, '다음', icon('chevronRight'));
+  const head = h('div', { class: 'stephead' }, topBack, h('div', { class: 'stepmid' }, dots, stepNo), topNext);
   const sendFace = () => [icon(re ? 'envelope' : 'board'), sendLabel];
   const send = h('button', { class: 'btn gold', type: 'submit' }, sendFace());
   const sendErr = h('p', { class: 'err', role: 'alert' });
@@ -430,12 +439,13 @@ function maker({ re: answers = '', ...prefill } = {}) {
     h('p', { class: 'fine', text: '뉴욕 타임스퀘어를 본뜬 가상 광장이에요. 실제 타임스퀘어와는 관계가 없어요. 약관과 개인정보처리방침은 광장의 설정 › 정보에 있어요.' }));
   // Which step is up. focus: the step's first field takes the cursor (a step the person moved to; never on load on a phone).
   function go(n, focus = true) {
+    clearTimeout(auto); autoN++; // a day tapped a moment ago never carries one on after a move of one's own (이전 right after a tap stays on step 1)
     step = Math.max(1, Math.min(LAST, n));
     for (let i = 1; i <= LAST; i++) steps[i].hidden = i !== step;
     [...(dots.children || dots.kids || [])].forEach((d, i) => { d.className = i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''; });
     stepNo.textContent = step + ' / ' + LAST;
     if (step === STYLE_STEP) { paintThumbs(); requestAnimationFrame(showPicked); } // the styles' pictures, of what was typed; the chosen one in view
-    back.hidden = step === 1; next.hidden = step === LAST; send.hidden = step !== LAST; fine.hidden = step !== LAST; rules.hidden = step !== LAST;
+    back.hidden = topBack.hidden = step === 1; next.hidden = topNext.hidden = step === LAST; send.hidden = step !== LAST; fine.hidden = step !== LAST; rules.hidden = step !== LAST;
     if (step !== LAST) { say(sendErr, ''); nextBtn.hidden = true; }
     if (focus && step === 2 && FINE) setTimeout(() => { try { toIn.focus({ preventScroll: true }); } catch { toIn.focus(); } }, 50);
   }
@@ -484,14 +494,19 @@ function maker({ re: answers = '', ...prefill } = {}) {
     // The teaser card (the name and when, never the line): what a link preview shows until the reveal (giftsrv.js cardGet).
     giftCardJpeg(teaserCard(r.gift, now())).then(async (jpg) => { const tok = await token(false); if (jpg && tok) fetch('/rt/gift/' + r.id + '/card?t=1', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'image/jpeg' }, body: jpg }).catch(() => { }); });
   } },
-  h('div', { class: 'stephead' }, dots, stepNo), steps[1], steps[2], steps[3],
+  head, steps[1], steps[2], steps[3],
   h('div', { class: 'nav' }, back, next, send), sendErr, nextBtn, h('div', { class: 'mkfoot' }, fine, rules));
   paintOcc(); paintDay(); repaint();
   // 어디에 걸리나 (the owner, 2026-11-28: "무료로 걸면 어디 걸리는 건지 와닿지 않는다"): the preview is the board on the virtual street, and
   // the line under it says where and how long, in the code's numbers (giftrules.js GIFT.hours, GIFT_SCREENS: the street and lot screens).
-  const lead = h('div', { class: 'pvcol' }, h('h1', { class: 'mkh', text: re ? '답장 전광판을 걸어요' : ME ? '내 이름을 타임스퀘어 전광판에 걸어요' : '친구 이름을 타임스퀘어 전광판에 걸어요' }),
-    h('div', { class: 'pv' }, cv, h('p', { class: 'place' }, icon('pin'), PLACE_LINE)));
-  put(makerTop(ME, !!re), h('div', { class: 'cols mk' }, lead, h('section', { class: 'card mkcard' }, form)));
+  const pv = h('div', { class: 'pv' }, cv, h('p', { class: 'place' }, icon('pin'), PLACE_LINE));
+  const lead = h('div', { class: 'pvcol' }, h('h1', { class: 'mkh', text: re ? '답장 전광판을 걸어요' : ME ? '내 이름을 타임스퀘어 전광판에 걸어요' : '친구 이름을 타임스퀘어 전광판에 걸어요' }), pv);
+  const cols = h('div', { class: 'cols mk' }, lead, h('section', { class: 'card mkcard' }, form));
+  put(makerTop(ME, !!re), cols);
+  // The step bar is held right under the held preview on an upright phone (gift.html: top: var(--pvh)); the preview's height is the
+  // width of the phone and its place line (one or two lines), so it is measured, not guessed. No ResizeObserver: top 0, under the preview.
+  // On the root: the page's scroll padding (a field the keyboard scrolls to) counts it too.
+  try { MKRO?.disconnect(); MKRO = new ResizeObserver(() => { if (pv.isConnected) document.documentElement.style.setProperty('--pvh', Math.round(pv.getBoundingClientRect().height) + 'px'); }); MKRO.observe(pv); } catch { MKRO = null; /* top: 0 */ }
   document.documentElement.classList?.add?.('mkpage');
   const base = re ? 2 : 1, path = location.pathname + location.search;
   go(base, false);
@@ -685,11 +700,13 @@ function ladder(g, arm = null, into = null) {
     once('pick:' + t, { act: 'pick', t });
     const T = TIERS[t], box = h('input', { type: 'checkbox', id: 'adok' }), msg = h('p', { class: 'okmsg', role: 'status' });
     const go = h('button', { class: 'btn gold', type: 'button', disabled: true, onclick: async () => {
-      go.disabled = true; say(msg, '');
+      // 2026-11-29: the press is seen at once (the browser's question and the steps after it can take a few seconds).
+      go.disabled = true; go.setAttribute('aria-busy', 'true'); go.replaceChildren(icon('bell'), '알림 켜는 중…'); say(msg, '');
       const tok = await token(false); const r = tok ? await pushOn(tok) : { ok: false, hint: '잠시 뒤에 다시 해 주세요.' };
+      go.setAttribute('aria-busy', 'false'); go.replaceChildren(icon('bell'), '열리면 알림 받기');
       if (!r.ok) { say(msg, r.hint + ' 관심은 이미 셌어요. 고마워요!'); go.disabled = false; return; }
       const s = await post('/rt/gift/' + g.id + '/interest', { act: 'notify', t, consent: true });
-      if (s.ok) { mark('notify:' + t); say(msg, '열리면 이 기기로 한 번 알려 드릴게요. 고마워요!', true); go.textContent = '알림 신청됨'; } else { say(msg, s.error || '신청하지 못했어요.'); go.disabled = false; }
+      if (s.ok) { mark('notify:' + t); say(msg, '열리면 이 기기로 한 번 알려 드릴게요. 고마워요!' + (r.tested ? ' 방금 시험 알림을 보냈어요.' : ''), true); go.textContent = '알림 신청됨'; } else { say(msg, s.error || '신청하지 못했어요.'); go.disabled = false; }
     } }, icon('bell'), '열리면 알림 받기');
     box.addEventListener('change', () => { go.disabled = !box.checked; });
     ask.hidden = false;
@@ -794,20 +811,13 @@ function discoverBtn(g, on0, note, me) {
   paint();
   return h('div', {}, btn, h('p', { class: 'fine', text: (me ? '켜면 이 전광판이 걸려 있는 동안 둘러보기(DISCOVER)에서 이름과 문구를 누구나 볼 수 있어요.' : '켜면 이 전광판이 걸려 있는 동안 둘러보기(DISCOVER)에서 받는 사람 이름과 문구, 보내는 사람을 누구나 볼 수 있어요. 받는 사람에게 먼저 물어봐 주세요.') + ' 기본은 꺼져 있고, 언제든 끌 수 있어요.' }));
 }
-// Web push for the "열리면 알림" (the plaza's service worker and the same /rt/push the plaza posts to).
+// Web push for the "열리면 알림": the plaza's own flow (push.js subscribePush, the same service worker and /rt/push), loaded only when that
+// button is pressed, with this page's token. 2026-11-29: the flow ends every tap within its budget with a line and shows a test notification.
 async function pushOn(tok) {
-  const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  if (ios && !standalone) return { ok: false, hint: '아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요.' };
-  if (typeof Notification === 'undefined' || !navigator.serviceWorker || !('PushManager' in window)) return { ok: false, hint: '이 브라우저는 알림을 지원하지 않아요.' };
-  if (Notification.permission === 'denied') return { ok: false, hint: '알림이 차단되어 있어요. 주소창의 자물쇠에서 알림을 허용해 주세요.' };
-  try {
-    if ((await Notification.requestPermission()) !== 'granted') return { ok: false, hint: '알림을 허용해야 받을 수 있어요.' };
-    const reg = await navigator.serviceWorker.register('/sw.js?v=11'); await navigator.serviceWorker.ready;
-    const key = await fetch('/rt/push/key').then((r) => r.json());
-    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key.k }));
-    const r = await fetch('/rt/push', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ s: sub.toJSON() }) });
-    return r.ok ? { ok: true } : { ok: false, hint: '알림 등록을 서버에서 받지 못했어요.' };
-  } catch { return { ok: false, hint: '알림을 켜지 못했어요.' }; }
+  let m = null;
+  try { m = await import('./push.js?v=202611291248'); } catch { return { ok: false, hint: '알림을 켜지 못했어요. 페이지를 새로 고친 뒤 다시 눌러 주세요.' }; }
+  const r = await m.subscribePush({ token: () => tok, test: true, url: location.pathname });
+  return r.ok ? { ok: true, tested: r.tested } : { ok: false, hint: r.hint };
 }
 
 // The recipient page (and anyone with the link): before the day a countdown and the 롤링페이퍼; from the day the film first, then

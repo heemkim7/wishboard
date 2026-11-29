@@ -144,14 +144,14 @@ describe('repaint scheduler', () => {
     const now = 1000;
     const c = (ok, pinId = null, pinUntil = 0) => ({ ok, pinId, pinUntil });
     const cands = [c(false), c(true), c(true), c(false), c(true), c(true), c(true), c(true)];
-    assert.deepEqual(wishPinPick(cands, 'w1', now), { covered: 4, paint: [1, 2, 4, 5] });
+    assert.deepEqual(wishPinPick(cands, 'w1', now), { covered: 4, paint: [1, 2, 4, 5], at: [1, 2, 4, 5] });
     // Already pinned to w1 and not expired: counted, not repainted.
     const again = [c(false), c(true, 'w1', 9000), c(true, 'w1', 9000), c(false), c(true, 'w1', 9000), c(true, 'w1', 9000), c(true)];
-    assert.deepEqual(wishPinPick(again, 'w1', now), { covered: 4, paint: [] });
+    assert.deepEqual(wishPinPick(again, 'w1', now), { covered: 4, paint: [], at: [1, 2, 4, 5] });
     // Expired pin, or pinned to another wish: repainted.
-    assert.deepEqual(wishPinPick([c(true, 'w1', 999), c(true, 'w2', 9000)], 'w1', now), { covered: 2, paint: [0, 1] });
-    assert.deepEqual(wishPinPick([c(false), c(false)], 'w1', now), { covered: 0, paint: [] });
-    assert.deepEqual(wishPinPick([], 'w1', now), { covered: 0, paint: [] });
+    assert.deepEqual(wishPinPick([c(true, 'w1', 999), c(true, 'w2', 9000)], 'w1', now), { covered: 2, paint: [0, 1], at: [0, 1] });
+    assert.deepEqual(wishPinPick([c(false), c(false)], 'w1', now), { covered: 0, paint: [], at: [] });
+    assert.deepEqual(wishPinPick([], 'w1', now), { covered: 0, paint: [], at: [] });
     const list = cleanWishes([{ id: 'w1', nick: 'a', txt: '합격' }, { id: 7, nick: 'b', txt: '여행' }]);
     assert.equal(wishPinPlan(list, 'nope', cands, now), null);
     assert.equal(wishPinPlan([], 'w1', cands, now), null);

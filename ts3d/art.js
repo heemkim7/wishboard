@@ -1304,26 +1304,28 @@ export function wishFontTargets(states, count, w, nearN, out) {
   return k;
 }
 /** Boards to pin a wish on: cands in nearest-first order, {ok, pinId, pinUntil}. Up to max boards that may rotate; a board
- *  already pinned to this id (pin not expired) counts but is not repainted. Returns {covered, paint: [indices to paint]}. */
+ *  already pinned to this id (pin not expired) counts but is not repainted. Returns {covered, paint: [indices to paint], at: [indices
+ *  that show it, nearest first]} (at: 2026-11-29, so "광장에서 내 소원 보기" can turn the camera to the nearest of them). */
 export function wishPinPick(cands, id, now, max = WISH_PINS) {
-  const paint = [];
+  const paint = [], at = [];
   let covered = 0;
   for (let i = 0; i < cands.length && covered < max; i++) {
     const c = cands[i];
     if (!c.ok) continue;
     covered++;
+    at.push(i);
     if (!(c.pinId === id && c.pinUntil > now)) paint.push(i);
   }
-  return { covered, paint };
+  return { covered, paint, at };
 }
-/** pinWish(id): null when id is not in the current list (no-op), otherwise {wish, covered, paint}. */
+/** pinWish(id): null when id is not in the current list (no-op), otherwise {wish, covered, paint, at}. */
 export function wishPinPlan(list, id, cands, now, max = WISH_PINS) {
   const key = String(id ?? '');
   let wish = null;
   for (const w of list) if (w.id === key) { wish = w; break; }
   if (!wish) return null;
   const r = wishPinPick(cands, key, now, max);
-  return { wish, covered: r.covered, paint: r.paint };
+  return { wish, covered: r.covered, paint: r.paint, at: r.at };
 }
 /** The first wish of next whose id is not in seen, once the initial load is over (loaded). */
 export function freshWish(seen, next, loaded) {

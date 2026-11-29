@@ -838,7 +838,7 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
       cands.push({ ok: b.mounts.length > 0 && !b.shared && !b.kingOn && !b.gifts && !b.primeKey && wishes.length > 0 && wishRotates(b.slotId, b.row, air, towerOpen, now, b.untilMs), pinId: b.wish?.id ?? null, pinUntil: b.wishPin });
     }
     const plan = wishPinPlan(wishes, id, cands, now);
-    if (!plan) return false;
+    if (!plan) return [];
     for (const i of plan.paint) {
       const b = near[i].b;
       if (!b.wish) wishShown++;
@@ -849,10 +849,11 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
       b.wishDrop = false;
       paintCard(b);
     }
-    return plan.covered > 0;
+    return plan.at.map((i) => near[i].b.slotId); // read before anything else can change lastNear
   }
   /** Shows the wish with this id (must be in the current list) on up to 4 nearest idle boards now, for one card duration.
-   *  Repeated calls inside that time repaint nothing. False when the id is unknown or no board may show it. */
+   *  Repeated calls inside that time repaint nothing. -> the slot ids that show it, nearest first; [] when the id is unknown or no
+   *  board may show it (2026-11-29: it was true / false; "광장에서 내 소원 보기" needs the nearest one for the camera). */
   function pinWish(id) { return pinOn(String(id ?? '')); }
   /** list: 0–24 {id, nick, txt, hearts}. Unchanged list → no work. Boards whose wish left the list or was edited: the
    *  WISH_NOW nearest are repainted in this call, the rest are marked and cleared by the tick (WISH_DROPS per tick). */

@@ -54,6 +54,8 @@ export const RULES = [
   [/^assets\/models\/taxi\.glb$/, 'first'],
   [/^icons\/(lot|tent|pocha|shop|tower)\.jpg$/, 'later'],
   [/^icons\/board\.jpg$/, 'later'],
+  // The test notification's icon (push.js PUSH_TEST, 2026-11-29): the device fetches it only when someone turns notifications on.
+  [/^icons\/app-icon\.jpg$/, 'later'],
   [/^assets\/times-square\/credits\.json$/, 'later'],
   // 카드 스타일 (boards/index.js): a gift board's style module (import() by name) and its font sheets come the first time a gift board is
   // drawn (the gift pages; in the plaza only while a gift board is up on a screen), never at boot. Counted here: the three style modules
