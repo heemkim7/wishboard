@@ -37,6 +37,13 @@
 <script>
 // The same rule as interact.js isTouchUI (ui.js touch controls, main.js lines): a coarse pointer or more than one touch point.
 document.documentElement.classList.toggle('touch', matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1);
+// A board, a wish or a gift board in the address (/discover's 3D에서 보기, a shared link; landingrules.js plazaAuto): from the first paint the
+// calm "전광판으로 가는 중…" line instead of the landing card, and the plaza enters by itself. main.js takes the class away when the focus is
+// not a board after all, and the 2D way forward does when the plaza cannot open.
+try {
+  const q = new URLSearchParams(location.search);
+  if (/^[0-9a-z]{8}$/.test(q.get('gb') || '') || /^[0-9a-z]{10}$/.test(q.get('wish') || '') || /^[A-Z][A-Z0-9_]{1,23}$/.test(q.get('focus') || '')) document.documentElement.classList.add('deeplink');
+} catch { /* the landing card shows */ }
 // The page can be pinch-zoomed (the viewport no longer blocks it; the 3D canvas keeps its own two-finger gesture through
 // touch-action: none). A zoomed visual viewport is a window onto the page, not a new screen size: the layout keeps the
 // unzoomed height (height x scale) and is not shifted, so a zoomed sheet is read by panning. Unzoomed, the keyboard still
@@ -806,51 +813,91 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .shop-note { margin-top: 12px; }
 
   /* ---------- boot ---------- */
-  /* The card is centred while it fits (its auto margins take the free space) and starts at the top and scrolls when it
-     is taller than the screen (a phone on its side): centring a taller card cut 입장하기 off with nothing to scroll. */
+  /* The landing (2026-11-29, gift first): a gift board on a night street (landing.js draws it with the card styles), then the card with the
+     headline, one accent button (무료로 전광판 선물하기), 내 전광판 만들기 under it and two quiet links (둘러보기, 3D 광장 들어가기). No photo of
+     the 3D scene and no 3D behind it: the night street is these gradients (the neon of the boards' colours on a deep blue night, the amber
+     of the street at its foot). The block is centred while it fits (its auto margins take the free space) and starts at the top and scrolls
+     when it is taller than the screen (a phone on its side). */
   #boot { position: fixed; inset: 0; z-index: 50; display: grid; place-items: start center; text-align: left; overflow-x: hidden; overflow-y: auto; padding: max(12px, var(--safe-t)) 0 max(12px, var(--safe-b));
-    background: url('icons/boot.jpg?v=2') 50% 30% / cover no-repeat, var(--bg); box-shadow: inset 0 0 0 100vmax rgba(0,0,0,.18); /* the plaza at night (a capture of the 3D scene), a light dark wash over it */
+    background:
+      radial-gradient(90% 46% at 50% 108%, rgba(255, 176, 32, .20), transparent 62%),
+      radial-gradient(52% 38% at 6% 14%, rgba(255, 61, 154, .26), transparent 72%),
+      radial-gradient(48% 36% at 96% 26%, rgba(63, 230, 255, .18), transparent 72%),
+      radial-gradient(40% 30% at 70% 70%, rgba(184, 77, 255, .12), transparent 72%),
+      linear-gradient(180deg, #0d0b1d 0%, #09080f 58%, #0e0c0a 100%);
+    background-color: var(--bg);
     transition: opacity .8s ease, visibility .8s; }
-  @media (min-aspect-ratio: 1/1) { #boot { background-image: url('icons/street.jpg?v=1'); background-position: 50% 50%; } } /* a wide screen: the street capture, not the upright one */
   #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-  #boot .grid { display: none; }
-  #boot .wrap { position: relative; z-index: 3; width: min(480px, calc(100% - 32px)); margin: auto 0; padding: 6px 22px 20px; border-radius: var(--r-sheet); background: var(--mat-regular); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); border: 1px solid var(--line); box-shadow: var(--shadow-sheet); overflow: hidden; }
-  #boot h1 { margin: 16px 0 6px; font: 800 26px/1.25 var(--font); letter-spacing: -.025em; color: var(--text); word-break: keep-all; text-wrap: balance; } /* the free-first headline, two lines on a phone */
-  #boot .tag { font-size: 15px; font-weight: 500; color: var(--text-2); line-height: 1.45; word-break: keep-all; }
-  #boot .prog { margin: 18px auto 8px; height: 6px; border-radius: var(--r-pill); background: var(--fill); overflow: hidden; }
-  #boot .prog i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .3s ease; }
+  #boot [hidden] { display: none !important; }
+  #boot .wrap { position: relative; z-index: 3; width: min(480px, calc(100% - 32px)); margin: auto 0; display: grid; gap: 14px; }
+  #boot .card { padding: 6px 22px 20px; border-radius: var(--r-sheet); background: var(--mat-regular); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); border: 1px solid var(--line); box-shadow: var(--shadow-sheet); overflow: hidden; }
+  /* The board: a 16:9 screen with a thin dark bezel and the glow it throws on the wet street under it. Until landing.js has drawn the first
+     board (its style and fonts, HERO_WAIT_MS at most) the screen is that board's ground with a slow sheen, never blank. */
+  #boot .hero { margin: 0; display: grid; gap: 8px; justify-items: center; }
+  #boot .screen { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: linear-gradient(135deg, #fde9dc 0%, #f8dccb 60%, #f3d2c0 100%); border: 3px solid #050407; /* the first board's own peach (친구들 · 생일), so it does not jump */
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .10), 0 18px 48px rgba(0, 0, 0, .55), 0 24px 70px -18px rgba(255, 176, 32, .38); }
+  #boot .screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%); background-size: 250% 100%; animation: heroSheen 2.4s ease-in-out infinite; }
+  #boot .screen.drawn::after { display: none; }
+  #boot .screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .6s ease; }
+  #boot .screen canvas.on { opacity: 1; }
+  #boot .hero figcaption { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+  @keyframes heroSheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+  @media (prefers-reduced-motion: reduce) { #boot .screen::after { animation: none; } #boot .screen canvas { transition: none; } }
+  #boot h1 { margin: 16px 0 6px; font: 800 24px/1.3 var(--font); letter-spacing: -.025em; color: var(--text); word-break: keep-all; text-wrap: balance; } /* the gift headline */
+  #boot .tag { margin: 0; font-size: 15px; font-weight: 500; color: var(--text-2); line-height: 1.5; word-break: keep-all; }
+  #boot .prog { margin: 16px auto 8px; height: 6px; border-radius: var(--r-pill); background: var(--fill); overflow: hidden; }
+  #boot .prog i { display: block; height: 100%; width: 6%; border-radius: inherit; background: var(--accent); transition: width .3s ease; }
   #boot .msg { font-size: 12px; font-weight: 500; color: var(--muted); min-height: 18px; }
   #boot .enter { margin-top: 14px; display: grid; gap: 12px; }
   #boot .enter .input { height: 50px; text-align: center; font-size: 17px; font-weight: 700; background: var(--bg); }
   #boot .enter .colors, #boot .enter .species { justify-content: center; }
   #boot .enter .btn { width: 100%; height: 52px; justify-content: center; font-size: 16px; border-radius: var(--r-pill); }
   #boot .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-  /* The live lines (main.js paintBootLive) are a status, not a field: no box, a separator above, a green dot before the count of free places. */
-  #boot .bootlive { margin-top: 12px; padding: 14px 0 0; border-top: 1px solid var(--line); text-align: left; font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--text-2); }
+  /* The live lines (main.js paintBootLive) are a status, not a field: hidden until the server answered, then they fade in (nothing on the
+     first paint says "loading"). A green dot before what people did today; no count of free places. */
+  #boot .bootlive { margin-top: 12px; padding: 12px 0 0; border-top: 1px solid var(--line); text-align: left; font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--text-2); animation: bootIn .5s ease both; }
   #boot #bootStat { position: relative; padding-left: 16px; color: var(--text); font-weight: 600; }
   #boot #bootStat::before { content: ""; position: absolute; left: 0; top: .5em; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  @keyframes bootIn { from { opacity: 0; } to { opacity: 1; } }
   #boot .enter-go.pulse { animation: none; }
-  /* The boot card's two makers (static, before the 3D city): the gift first in the accent, 내 전광판 beside it in the quiet fill, the DISCOVER
-     link small under them. Side by side on a phone too (a long label wraps inside its rounded button). The 3D plaza's own button stays under
-     the live lines. */
-  #boot .bootcta { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #boot .bootbtn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 6px 10px; border-radius: var(--r-lg); font: 700 15px/1.25 var(--font); text-align: center; word-break: keep-all; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: background-color .2s; }
-  #boot .bootbtn.gift { color: var(--on-accent); background: var(--accent); border: 1px solid transparent; box-shadow: var(--shadow-1); }
+  /* The makers (static, before any script): 무료로 전광판 선물하기 across the card in the accent, the one clear first step; 내 전광판 만들기
+     under it in the quiet fill; then the two quiet links on one row. */
+  #boot .bootcta { margin-top: 16px; display: grid; grid-template-columns: 1fr; gap: 8px; }
+  #boot .bootbtn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 6px 14px; border-radius: var(--r-pill); font: 700 16px/1.25 var(--font); text-align: center; word-break: keep-all; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: background-color .2s; }
+  #boot .bootbtn.gift { color: var(--on-accent); background: var(--accent); border: 1px solid transparent; box-shadow: var(--shadow-1), 0 8px 24px -8px rgba(255, 176, 32, .55); }
   #boot .bootbtn.gift:active { background: var(--accent-press); transition: none; }
-  #boot .bootbtn.me { color: var(--text); background: var(--fill); border: 1px solid transparent; }
+  #boot .bootbtn.me { min-height: 48px; font-size: 15px; color: var(--text); background: var(--fill); border: 1px solid transparent; }
   #boot .bootbtn.me:active { background: var(--fill-press); transition: none; }
-  /* Two quiet links on one row: 둘러보기, and the coming-soon list (출시 예정, soon.js on /discover#soon) in a dimmer grey. */
-  #boot .bootlinks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
-  #boot .bootsoon { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, .3); }
-  #boot .bootdisc { grid-column: 1 / -1; display: inline-flex; align-items: center; justify-content: flex-start; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, .3); }
-  /* One row even at 320px (a long label wraps inside its button), and on a short screen a smaller title: the 3D entry and the nickname
-     stay on the first screen of a 375x812 phone. */
-  @media (max-height: 760px) { #boot h1 { font-size: 24px; margin: 10px 0 4px; } #boot .bootcta { margin-top: 10px; } }
-  /* An upright phone: the card floats at the foot of the screen, 10px in from the edges, and the plaza at night shows above it. */
-  @media (max-width: 599px) and (orientation: portrait) { #boot { padding: 0 10px max(10px, var(--safe-b)); } #boot .wrap { width: 100%; margin: auto 0 0; padding: 4px 20px 18px; } }
-  /* With the makers above it, 3D 광장 둘러보기 is the quieter third choice (the accent stays the gift's). */
-  #boot .bootcta ~ .enter .enter-go { color: var(--text); background: var(--fill); border: 1px solid transparent; }
-  #boot .bootcta ~ .enter .enter-go:active { background: var(--fill-press); }
+  #boot .bootlinks { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
+  #boot .bootdisc, #boot .boot3d, #boot .bootsoon { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, .3); -webkit-tap-highlight-color: transparent; }
+  #boot .boot3d, #boot .bootsoon { color: var(--muted); }
+  /* A short screen: a smaller title, so the buttons stay on the first screen. */
+  @media (max-height: 760px) { #boot h1 { font-size: 22px; margin: 12px 0 4px; } #boot .bootcta { margin-top: 12px; } #boot .tag { font-size: 14px; } }
+  /* An upright phone: the board near the top, the card at the foot of the screen, 10px in from the edges. */
+  @media (max-width: 599px) and (orientation: portrait) { #boot { padding: max(14px, var(--safe-t)) 10px max(10px, var(--safe-b)); } #boot .wrap { width: 100%; margin: auto 0; gap: 12px; } #boot .hero { padding: 0 12px; } #boot .card { padding: 4px 20px 16px; } }
+  /* A wide screen (a desktop, a tablet or a phone on its side): the board on the left, the card on the right. */
+  @media (min-aspect-ratio: 1/1) and (min-width: 700px) {
+    #boot .wrap { width: min(980px, calc(100% - 48px)); grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 28px; }
+  }
+  @media (min-width: 1000px) and (min-height: 640px) { #boot h1 { font-size: 30px; } #boot .tag { font-size: 16px; } #boot .card { padding: 10px 28px 24px; } }
+  /* The 2D way forward (ui.js plazaFail): the 3D plaza cannot open here (or not yet). In the card's enter place, or over the plaza. */
+  .plazafail { display: grid; gap: 10px; text-align: left; }
+  .plazafail .failhead { font: 800 17px/1.35 var(--font); color: var(--text); word-break: keep-all; }
+  .plazafail .failtext { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-2); word-break: keep-all; }
+  .plazafail .failwish { padding: 10px 12px; border-radius: var(--r); background: var(--fill); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+  .plazafail .failrow { display: grid; gap: 8px; }
+  .plazafail .bootbtn { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 14px; border-radius: var(--r-pill); font: 700 15px/1.25 var(--font); text-decoration: none; }
+  .plazafail .bootbtn.gift { color: var(--on-accent); background: var(--accent); }
+  .plazafail .bootbtn.me { color: var(--text); background: var(--fill); }
+  .plazafail .linkbtn { justify-self: start; min-height: 44px; }
+  .plazafail.over { position: fixed; z-index: 60; left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%); width: min(440px, calc(100% - 24px)); padding: 18px; border-radius: var(--r-lg); background: var(--mat-thick); box-shadow: var(--shadow-sheet); }
+  /* A deep link (html.deeplink, index.html <head>): no card, one calm line over the night street until the plaza takes over. */
+  #boot .bootgo { display: none; }
+  html.deeplink #boot .wrap { display: none; }
+  html.deeplink #boot { place-items: center; }
+  html.deeplink #boot .bootgo { display: inline-flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: var(--r-pill); background: var(--mat-regular); border: 1px solid var(--line); color: var(--text); font: 600 15px/1.3 var(--font); box-shadow: var(--shadow-pop); }
+  html.deeplink #boot .bootgo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: bootPulse 1.2s ease-in-out infinite; }
+  @keyframes bootPulse { 50% { opacity: .35; } }
   .vipcard { padding: 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); text-align: left; }
   .vipcard h4 { margin: 0 0 6px; font: 800 15px/1.3 var(--font); }
   .vipcard p { margin: 0 0 10px; font-size: 13px; color: var(--muted); font-weight: 500; line-height: 1.45; }
@@ -1068,9 +1115,14 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
        and the right-hand column. */
     html.touch .bake { bottom: calc(8px + var(--safe-b)); width: min(560px, calc(100% - 24px)); }
     html.touch .dancebar { bottom: calc(10px + var(--safe-b)); left: calc(110px + var(--safe-l)); }
-    #boot h1 { font-size: 22px; margin: 8px 0 4px; }
-    /* A phone on its side: tighter rows, so less of the card needs scrolling to reach 입장하기. */
-    #boot .wrap { padding: 2px 18px 14px; }
+    #boot h1 { font-size: 20px; margin: 8px 0 4px; }
+    /* A phone on its side: tighter rows, so the gift button and the links stay on the first screen beside the board. */
+    #boot .card { padding: 2px 18px 14px; }
+    #boot .tag { font-size: 13px; line-height: 1.45; }
+    #boot .bootcta { margin-top: 10px; gap: 6px; }
+    #boot .bootbtn { min-height: 46px; font-size: 15px; }
+    #boot .bootbtn.me { min-height: 44px; font-size: 14px; }
+    #boot .wrap { gap: 20px; }
     #boot .bootlive { margin-top: 8px; padding: 10px 0 0; }
     #boot .enter { margin-top: 12px; gap: 8px; }
   }
@@ -1972,28 +2024,37 @@ const CLARITY_ID = '';
 <body>
 <canvas id="view" aria-label="타임스퀘어 3D 광장" tabindex="0"></canvas>
 <div id="ui"></div>
-<div id="boot" role="dialog" aria-label="위시보드 입장">
-  <div class="grid" aria-hidden="true"></div>
+<div id="boot" role="dialog" aria-label="WISH BOARD">
+  <!-- A board, a wish or a gift board in the address (html.deeplink, set in <head>): this calm line instead of the card, then the plaza. -->
+  <div class="bootgo" role="status">전광판으로 가는 중…</div>
   <div class="wrap">
-    <!-- Free first (2026-11-28, the owner): the first thing the card says is that anyone makes and shares a board for free. -->
-    <h1>누구나 무료로 전광판을 만들고 공유할 수 있어요</h1>
-    <div class="tag">친구 이름이나 내 다짐을 가상 타임스퀘어 전광판에 걸어요. 6시간 무료예요.</div>
-    <!-- B2C (2026-11-27): the two things to make, in plain links that work before the 3D city loads (and without it). The 3D plaza is the
-         third choice, the button below that comes once the city is built (ui.js bootReady: 3D 광장 둘러보기). -->
-    <nav class="bootcta" aria-label="만들기">
-      <a class="bootbtn gift" href="/gift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="4" rx="1"/><path d="M5.5 13V19.5A1 1 0 0 0 6.5 20.5H17.5A1 1 0 0 0 18.5 19.5V13"/><path d="M12 9V20.5"/><path d="M12 9C10.5 6.5 7.5 5 7 7C6.6 8.6 9.5 9 12 9"/><path d="M12 9C13.5 6.5 16.5 5 17 7C17.4 8.6 14.5 9 12 9"/></svg>누군가에게 선물하기</a>
-      <a class="bootbtn me" href="/gift?me=1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 8L11.2 12.15L15.68 12.49L12.26 15.4L13.32 19.76L9.5 17.4L5.68 19.76L6.74 15.4L3.32 12.49L7.8 12.15Z"/><path d="M13.5 8.5L20 3.5"/><path d="M17 11L21 8"/><path d="M11.5 6L15 3"/></svg>내 전광판 만들기</a>
-      <div class="bootlinks"><a class="bootdisc" href="/discover">다른 사람들의 전광판 둘러보기</a><a class="bootsoon" href="/discover#soon">준비 중인 기능</a></div>
-    </nav>
-    <div class="bootlive" id="bootLive"><div id="bootSeason" hidden></div><div id="bootWish" hidden></div><div id="bootKing">메인 타워 소식을 불러오는 중…</div><div id="bootStat">빈 자리와 오늘 다녀간 사람을 세는 중…</div></div>
-    <div class="prog" aria-hidden="true"><i id="bootBar"></i></div>
-    <div class="msg" id="bootMsg">타임스퀘어로 이동하는 중…</div>
-    <div class="enter" id="bootEnter" hidden></div>
+    <!-- The landing (2026-11-29, gift first): a gift board on a night street, drawn with the card styles (landing.js), before any 3D. -->
+    <figure class="hero" aria-label="선물 전광판 미리보기">
+      <div class="screen"><canvas id="heroA" width="1024" height="576" aria-hidden="true"></canvas><canvas id="heroB" width="1024" height="576" aria-hidden="true"></canvas></div>
+      <figcaption id="heroCap">생일 · 친구들 카드</figcaption>
+    </figure>
+    <div class="card">
+      <h1>타임스퀘어 전광판에 소중한 사람의 이름을 띄워 주세요</h1>
+      <p class="tag">세 단계로 만들고, 15초 축하 영상과 친구들의 롤링페이퍼까지 함께 선물해요. 24시간 동안 무료로 걸려요.</p>
+      <!-- One clear first step: the gift, in the accent. 내 전광판 under it, quieter. The 3D plaza is a quiet link: nothing of it loads until it
+           is tapped (main.js loadPlaza; without scripts the link itself asks for it, ?plaza=1). 준비 중인 기능 stays out (landingrules.js
+           ENABLE_COMING_SOON). -->
+      <nav class="bootcta" aria-label="만들기">
+        <a class="bootbtn gift" href="/gift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="4" rx="1"/><path d="M5.5 13V19.5A1 1 0 0 0 6.5 20.5H17.5A1 1 0 0 0 18.5 19.5V13"/><path d="M12 9V20.5"/><path d="M12 9C10.5 6.5 7.5 5 7 7C6.6 8.6 9.5 9 12 9"/><path d="M12 9C13.5 6.5 16.5 5 17 7C17.4 8.6 14.5 9 12 9"/></svg>무료로 전광판 선물하기</a>
+        <a class="bootbtn me" href="/gift?me=1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 8L11.2 12.15L15.68 12.49L12.26 15.4L13.32 19.76L9.5 17.4L5.68 19.76L6.74 15.4L3.32 12.49L7.8 12.15Z"/><path d="M13.5 8.5L20 3.5"/><path d="M17 11L21 8"/><path d="M11.5 6L15 3"/></svg>내 전광판 만들기</a>
+        <div class="bootlinks"><a class="bootdisc" href="/discover">타임스퀘어 전광판 둘러보기</a><a class="boot3d" id="boot3d" href="/?plaza=1">3D 광장 들어가기</a><a class="bootsoon" href="/discover#soon" hidden>준비 중인 기능</a></div>
+      </nav>
+      <div class="bootlive" id="bootLive" hidden><div id="bootSeason" hidden></div><div id="bootWish" hidden></div><div id="bootKing" hidden></div><div id="bootStat" hidden></div></div>
+      <div class="prog" aria-hidden="true" hidden><i id="bootBar"></i></div>
+      <div class="msg" id="bootMsg" hidden></div>
+      <div class="enter" id="bootEnter" hidden></div>
+    </div>
   </div>
 </div>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=11');
 </script>
+<script type="module" async src="./landing.js?v=202611291014"></script>
 <script type="module" src="./legal.js?v=202611291014"></script>
 <script type="module" src="./main.js?v=202611291014"></script>
 </body>

@@ -151,8 +151,8 @@ describe('interface icons (uiicons.js)', () => {
   });
 
   it('gives every emote dock button a line icon, while the emote itself stays the emoji', () => {
-    // ts3d/avatars.js needs three.js, so read EMOTES from its source.
-    const av = read('ts3d/avatars.js');
+    // EMOTES live in ts3d/avatarinfo.js since 2026-11-29 (avatars.js re-exports them); read them from its source.
+    const av = read('ts3d/avatarinfo.js');
     const block = av.slice(av.indexOf('export const EMOTES = {'), av.indexOf('};', av.indexOf('export const EMOTES = {')));
     const EMOTES = Object.fromEntries([...block.matchAll(/(\d+): \{[^}]*glyph: '([^']+)'/g)].map((m) => [m[1], { glyph: m[2] }]));
     assert.equal(Object.keys(EMOTES).length, 4);

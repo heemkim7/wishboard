@@ -22,6 +22,10 @@ assert.equal(isInAppWebView('Barcelona/1'), true);
 assert.equal(isInAppWebView('Threads'), true);
 assert.equal(isInAppWebView('FBAN'), true);
 assert.equal(isInAppWebView('Line/1'), true);
+assert.equal(isInAppWebView('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 NAVER(inapp; search; 2000; 12.10.1)'), true);
+assert.equal(isInAppWebView('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Twitter for iPhone/10.70'), true);
+assert.equal(isInAppWebView('Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36 TwitterAndroid'), true);
+assert.equal(isInAppWebView('Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36 NaverWhale/3.0'), false); // the Whale browser is a browser
 assert.equal(isInAppWebView('Mozilla Chrome'), false);
 assert.equal(isAndroid('Linux Android 14'), true);
 assert.equal(isAndroid('iPhone'), false);

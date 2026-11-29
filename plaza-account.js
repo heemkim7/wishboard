@@ -53,7 +53,8 @@ export function keysMatch(want, got) {
 }
 
 export function isInAppWebView(ua) {
-  return /KAKAOTALK|Instagram|Barcelona|Threads|FBAN|FB_IAB|FBAV|Line\//i.test(String(ua || ''));
+  // NAVER(inapp; …): the Naver app's browser. Twitter: X's in-app browser (TwitterAndroid, "Twitter for iPhone"). 2026-11-29.
+  return /KAKAOTALK|Instagram|Barcelona|Threads|FBAN|FB_IAB|FBAV|Line\/|NAVER\(inapp|Twitter/i.test(String(ua || ''));
 }
 
 export function isAndroid(ua) {

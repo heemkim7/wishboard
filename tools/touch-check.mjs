@@ -4,7 +4,9 @@
 // (2026-11-28: the round 걸기 button opened the board sheet on pointerdown and the click after touchend closed it at once;
 // overlay.js createTapGuard). Then moving and looking (2026-11-28): a drag in the upper left turns the view (it used to
 // walk), a drag in the stick's corner walks, a second finger turns the view while the thumb walks, a tap on the street
-// walks there (and leaves the view where it is), and a tap on a board still opens the board, not a walk.
+// walks there (and leaves the view where it is), and a tap on a board still opens the board, not a walk. The landing (2026-11-29) loads no
+// 3D: it checks that, taps 3D 광장 들어가기 first, and at the end opens /discover and taps 3D에서 보기 (straight into the plaza on that board,
+// no landing card; SHOT=<file.png> saves that screen).
 //   node tools/touch-check.mjs [http://127.0.0.1:8791/] [375x812]      exit 0 = every check held, 1 = one failed
 // Point it at a local `wrangler dev` (it opens sheets only, never presses 걸기 / 무료로 걸기; entering makes one guest).
 // Set CHROME to the browser's path if it is not found.
@@ -68,11 +70,19 @@ async function main() {
     };
     const sheets = () => ev(`[...document.querySelectorAll('.modal h2')].map((e) => e.textContent.trim())`);
     const closeAll = () => ev(`(() => { for (let i = 0; i < 6; i++) { const x = [...document.querySelectorAll('.modal .x')].pop(); if (!x) break; x.click(); } })()`);
+    const say = (ok, name, why) => { if (!ok) failed += 1; console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}: ${why}`); };
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 3, mobile: true, screenOrientation: W > H ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await send('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'Linux armv8l' });
     await send('Page.navigate', { url: BASE });
+    // The landing (2026-11-29) loads no 3D: a first visit taps 3D 광장 들어가기 first (a quiet link under the gift buttons), then the button
+    // that comes once the plaza is made. A browser that entered before gets the plaza loading at once and no link.
+    if (await until(`!!document.querySelector('#boot3d') && !document.querySelector('#boot3d').hidden`, 8000)) {
+      const before = await ev(`({ world: !!window.G?.world, three: performance.getEntriesByType('resource').some((e) => /three\\.module|timesSquare3d/.test(e.name)) })`);
+      say(!before.world && !before.three, 'the landing loads no 3D', before.world || before.three ? 'the plaza was there before the tap' : 'no three.js, no world');
+      await tapSel('#boot3d');
+    }
     if (!await until(`!!document.querySelector('#bootEnter .enter-go')`, 90000)) throw new Error('The boot card never offered the plaza');
     for (let i = 0; i < 5 && !await until(`document.getElementById('boot')?.classList.contains('gone') ?? true`, 500); i++) {
       await wait(1200);
@@ -104,7 +114,6 @@ async function main() {
     const turn = (a, b) => Math.abs(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)));
     const moved = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
     const fingers = (type, pts) => send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 })) });
-    const say = (ok, name, why) => { if (!ok) failed += 1; console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}: ${why}`); };
     const zoneH = await ev(`document.querySelector('#ui > .joyzone')?.getBoundingClientRect().height || 0`);
     {
       // a one-finger drag in the upper left (above the stick's corner): the view turns, nobody walks
@@ -161,6 +170,28 @@ async function main() {
         const open = await sheets(), far = await ev(`!!document.querySelector('.toasts > .farcard')`), b = await state();
         say((open.length > 0 || far) && !b.auto, 'tap on a board opens it, not a walk', `at ${spot.x},${spot.y}: ${open.length ? open.join(' / ') : far ? 'far card' : 'nothing opened'}`);
         await closeAll();
+      }
+    }
+    // ---- /discover → 3D에서 보기 (2026-11-29): straight into the plaza on that board, no landing card and no tap -------------------
+    {
+      await send('Page.navigate', { url: new URL('/discover', BASE).href });
+      const href = await until(`[...document.querySelectorAll('a')].some((a) => a.textContent.trim() === '3D에서 보기' && /[?&](focus|gb|wish)=/.test(a.getAttribute('href') || ''))`, 20000)
+        ? await ev(`[...document.querySelectorAll('a')].find((a) => a.textContent.trim() === '3D에서 보기' && /[?&](focus|gb|wish)=/.test(a.getAttribute('href') || '')).getAttribute('href')`) : '';
+      if (!href) console.log('skip  discover → 3D에서 보기: no board on /discover');
+      else {
+        await ev(`document.querySelector('a[href="${href}"]').scrollIntoView({ block: 'center' })`); await wait(600); // below the fold on a phone on its side
+        await tapSel(`a[href="${href}"]`);
+        let card = false;
+        const t0 = Date.now();
+        while (Date.now() - t0 < 60000) {
+          const s = await ev(`(() => { const b = document.getElementById('boot'), w = b?.querySelector('.wrap'); return { path: location.pathname, card: !!w && getComputedStyle(w).display !== 'none' && !b.classList.contains('gone'), gone: !!window.G?.world && (!b || b.classList.contains('gone')), focus: !!document.querySelector('.stay-focus:not([hidden])') || !!document.querySelector('.modal h2') }; })()`).catch(() => null);
+          if (s?.path === '/' && s.card) card = true;
+          if (s?.path === '/' && s.gone && s.focus) break;
+          await wait(400);
+        }
+        const end = await ev(`({ path: location.pathname, gone: !!window.G?.world && (!document.getElementById('boot') || document.getElementById('boot').classList.contains('gone')), focus: !!document.querySelector('.stay-focus:not([hidden])'), sheet: [...document.querySelectorAll('.modal h2')].map((e) => e.textContent.trim()).join(' / ') })`);
+        say(!card && end.path === '/' && end.gone && (end.focus || !!end.sheet), 'discover → 3D에서 보기 lands on it', `${href}: ${card ? 'the landing card showed' : 'no landing card'}, ${end.path !== '/' ? 'never left ' + end.path : end.gone ? 'in the plaza' : 'still at the door'}, ${end.focus ? 'camera on the board' : end.sheet ? 'sheet ' + end.sheet : 'no focus'} after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+        if (process.env.SHOT) { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(process.env.SHOT, Buffer.from(r.data, 'base64')); }
       }
     }
     c.close();
