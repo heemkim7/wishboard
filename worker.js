@@ -1,4 +1,4 @@
-// Worker name: studio (https://studio.wishboard.workers.dev)
+// Worker name: studio. Its public address is the PUBLIC_SITE_URL var (wrangler.jsonc; plaza-account.js publicSite, sitePage below).
 // K-Times Square plaza on the same Workers Free stack: floor is fixed at 0.
 // 마실채플 realtime on Cloudflare Workers Free: static assets + SQLite Durable Objects (WebSocket Hibernation).
 // Room DO (one per channel topic): presence, broadcast relay (pos filtered by floor = zone sync), FIFO queue, CAP per channel.
@@ -7,7 +7,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { BALANCE, slotName, josa, SLOT_IDS, PAY, PLAY, BONUS_KINDS, ballOpen, floorOf, stickerNext, chainBoost, buildingOf, cheerCount, STARTER_DEFAULT, starterList, EQUIP_MAX, OWNED_MAX, shopItem } from './balance.js';
 import { nextBallUntil } from './live.js';
-import { CHEER_PHRASES, EVENT_NAMES, allowedLink, blockedText, parseGuestHandover, statsFromCounts } from './plaza-account.js';
+import { CHEER_PHRASES, EVENT_NAMES, allowedLink, blockedText, parseGuestHandover, statsFromCounts, publicSite, brandDomain, SITE_DEFAULT, OG_IMAGE } from './plaza-account.js';
 import { renderCardPng } from './cardpng.js';
 import { WISH, WISH_ERR, cleanWish, cleanNick, wishFault, wishNickFault, staffNick, ipNet, rankWishes, winsDay, boardMix, wishShareText, wishDay as kstDay } from './wish.js';
 import { ghostPacket } from './ts3d/walkers.js';
@@ -1761,6 +1761,27 @@ export class Room extends DurableObject {
   stats() { this.tapDb(); return { live: this.adm(), wait: this.waiters().length, lvl: this.lvl, tapPending: this.tapN, flushes: this.flushes || 0, flushErr: this.flushErr || null, hist: this.hist ? this.hist.length : null, v2: [...this.socks().values()].filter(a => a.v2).length }; }
 }
 
+// ---- the public address on the static pages (2026-11-29) ---------------------------------------------------------------------------
+// index.html, gift.html, discover.html, ads.html, robots.txt and sitemap.xml carry SITE_DEFAULT (canonical, og:url, og:image, JSON-LD,
+// Sitemap). When the PUBLIC_SITE_URL or BRAND_DISPLAY_DOMAIN var (wrangler.jsonc) says otherwise, sitePage serves them with that address
+// and the brand in <meta name="wb-brand"> (giftrules.js brandHost: the films' mark). Nothing runs while the vars are the default: those
+// paths are static assets that never reach the Worker. Moving the domain therefore also adds SITE_PAGES to run_worker_first in
+// wrangler.jsonc (test/site-url.test.mjs fails until both are there). The pages are small; they are rewritten whole, the ETag dropped
+// (a cached copy from before the move must not come back as a 304), the asset layer's cache-control kept. /admin* is not among them.
+export const SITE_PAGES = Object.freeze(['/', '/index.html', '/gift', '/gift.html', '/discover', '/discover.html', '/ads', '/ads.html', '/robots.txt', '/sitemap.xml']);
+const SITE_PATHS = new Set(SITE_PAGES);
+export const siteMoved = env => publicSite(env) !== SITE_DEFAULT || brandDomain(env) !== new URL(SITE_DEFAULT).host;
+export async function sitePage(env, req, res) {
+  const type = res.headers.get('content-type') || '';
+  if (res.status !== 200 || (req.method !== 'GET' && req.method !== 'HEAD') || !/text\/html|text\/plain|xml/i.test(type)) return res;
+  const S = publicSite(env, req.url), html = /text\/html/i.test(type);
+  let t = req.method === 'HEAD' ? '' : (await res.text()).split(SITE_DEFAULT).join(S);
+  if (html && t) t = t.replace(/<\/head>/i, '<meta name="wb-brand" content="' + esc(brandDomain(env, req.url)) + '" />\n</head>');
+  const out = new Response(req.method === 'HEAD' ? null : t, res);
+  out.headers.delete('content-length'); out.headers.delete('etag');
+  return out;
+}
+
 // q5 VAPID web push (payload-less). Public key is public; the private JWK lives only in the Worker secret VAPID_PRIV.
 const VAPID_PUB = 'BLw-Ohwbu6DrhQF2m-FwsmMo41N8gYElXddgqaHosG5GHBCnsp1S7IkDL4GSMNcIxPBomsaVWDOVVuI4g3vn-Kw', PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[\w.-]+\.notify\.windows\.com|web\.push\.apple\.com|[\w.-]+\.push\.apple\.com)$/;
 const PUSH_N = 40; // Workers Free: 50 subrequests per invocation
@@ -1769,7 +1790,7 @@ const dayShift = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString()
 const tribePoints = (mask) => { const m = Number(mask) || 0; return Math.min(7, (m & 1 ? 1 : 0) + (m & 2 ? 1 : 0) + (m & 4 ? 5 : 0)); };
 let VK = null;
 async function vapidAuth(env, endpoint) { if (!env.VAPID_PRIV) return null; if (!VK || VK.raw !== env.VAPID_PRIV) VK = { raw: env.VAPID_PRIV, k: await crypto.subtle.importKey('jwk', JSON.parse(env.VAPID_PRIV), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']) };
-  const enc = o => b64e(new TextEncoder().encode(JSON.stringify(o))), h = enc({ typ: 'JWT', alg: 'ES256' }), p = enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://studio.wishboard.workers.dev' });
+  const enc = o => b64e(new TextEncoder().encode(JSON.stringify(o))), h = enc({ typ: 'JWT', alg: 'ES256' }), p = enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: publicSite(env) });
   const g = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, VK.k, new TextEncoder().encode(h + '.' + p))); return `vapid t=${h}.${p}.${b64e(g)}, k=${VAPID_PUB}`; }
 function cat(...parts) { const n = parts.reduce((s, p) => s + p.length, 0), out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
 async function hkdf(salt, ikm, info, len) {
@@ -2508,8 +2529,8 @@ async function wishPage(req, env, u, ctx) {
   const au = await wishAuthor(env, id), sl = await shareLink(env, ctx, req, 'w:' + id, au);
   const s = wishShareText(w), dest = '/?wish=' + id + invTail(u), desc = w.txt + (sl.fr ? ' · ' + sl.fr : ''), shot = await snapFor(env, 'wish', id, au); // only the author's own shot
   // Its own page (sharepage.js, 2026-11-27) with 3D 광장에서 보기 (dest, where it used to jump at once), 공유하기 and 나도 만들기.
-  const image = new URL(shot ? '/rt/snap/' + shot : '/og.jpg?v=4', req.url).href;
-  const html = sharePage({ kind: 'wish', title: s.title, desc, image, url: new URL('/rt/w/' + id, req.url).href, dest, chip: '오늘의 소원', big: clip(w.txt, WISH.maxLen),
+  const S = publicSite(env, req.url), image = S + (shot ? '/rt/snap/' + shot : OG_IMAGE); // the preview tags on the public address
+  const html = sharePage({ kind: 'wish', title: s.title, desc, image, url: S + '/rt/w/' + id, dest, chip: '오늘의 소원', big: clip(w.txt, WISH.maxLen),
     by: w.nick ? clip(w.nick, 16) + '님의 소원' : '', fr: sl.fr, shot: shot ? image : '', share: { title: s.title, text: w.txt + ' · 가상 타임스퀘어의 소원' }, make: '/gift' + invTail(u, true) });
   // A page that sets kts_via is this person's: never kept by a shared cache. The preview fetchers' copy stays public for 30 s.
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', ...(sl.cookie ? { 'cache-control': 'private, no-store', 'set-cookie': sl.cookie } : { 'cache-control': 'public, max-age=30' }) } });
@@ -3699,8 +3720,8 @@ async function cardPage(req, env, u, ctx) {
     } catch { return new Response('not found', { status: 404 }); }
   }
   const shot = await snapFor(env, 'slot', parsed.slot, card.holder); // only the current holder's own shot
-  const image = shot ? new URL('/rt/snap/' + shot, req.url).href : env.PLAN === 'paid' ? new URL('/rt/card/' + parsed.slot + '.png', req.url).href : 'https://studio.wishboard.workers.dev/og.jpg?v=4';
-  const page = new URL('/rt/card/' + parsed.slot, req.url).href;
+  const S = publicSite(env, req.url), image = S + (shot ? '/rt/snap/' + shot : env.PLAN === 'paid' ? '/rt/card/' + parsed.slot + '.png' : OG_IMAGE);
+  const page = S + '/rt/card/' + parsed.slot;
   const dest = cardTarget(parsed.slot, u.searchParams, card.ref);
   const title = [clip(card.holder_name, 16), clip(card.line1, 16)].filter(Boolean).join(' ') || '타임스퀘어 전광판';
   const sl = await shareLink(env, ctx, req, 'c:' + parsed.slot, String(card.holder || ''));
@@ -3778,13 +3799,13 @@ async function snapPage(req, env, u) {
     else shot = false; // a hidden or gone wish: the photo likely shows its text
   }
   dest += invTail(u, dest === '/');
-  const t = esc(title), d = esc(desc), img = esc(new URL(shot ? '/rt/snap/' + id : '/og.jpg?v=4', req.url).href);
+  const t = esc(title), d = esc(desc), S = publicSite(env, req.url), img = esc(S + (shot ? '/rt/snap/' + id : OG_IMAGE));
   const html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>' + t + '</title>'
     + '<meta property="og:title" content="' + t + '">'
     + '<meta property="og:description" content="' + d + '">'
     + '<meta property="og:image" content="' + img + '">'
     + (shot ? '<meta property="og:image:type" content="image/jpeg">' : '')
-    + '<meta property="og:url" content="' + esc(new URL('/rt/s/' + id, req.url).href) + '">'
+    + '<meta property="og:url" content="' + esc(S + '/rt/s/' + id) + '">'
     + '<meta name="twitter:card" content="summary_large_image">'
     + '<meta name="twitter:title" content="' + t + '">'
     + '<meta name="twitter:description" content="' + d + '">'
@@ -3922,7 +3943,7 @@ export default {
     if (u.pathname === '/rt/room') { const t = u.searchParams.get('topic') || ''; if (!/^chapelqa:/.test(t) || !PLAZA_TOPICS.includes(t)) return J({ err: 'qa only' }, 403);
       return J(await env.ROOM.get(env.ROOM.idFromName(t)).stats()); }
     if (u.pathname === '/.env.local' || u.pathname === '/.git/config' || u.pathname.startsWith('/.env') || u.pathname.startsWith('/.git/')) return new Response(null, { status: 404 });
-    return env.ASSETS.fetch(req);
+    return SITE_PATHS.has(u.pathname) && siteMoved(env) ? sitePage(env, req, await env.ASSETS.fetch(req)) : env.ASSETS.fetch(req);
     })(); return adm ? admHeaders(res) : res; } catch (e) { const res = await ops.opsCrash(req, env, ctx, e, { lvl: () => lvlNow(env) }); return adm ? admHeaders(res) : res; }
   },
   // Paid plan only. Free returns before any push work. Dark boards and unread taken/cheer, at most PUSH_N.

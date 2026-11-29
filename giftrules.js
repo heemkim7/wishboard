@@ -526,6 +526,11 @@ export function giftShareText(g, now = Date.now()) {
 // clean board (filmMark): a published 축하 영상 세트 or 메인 타워 주인공 order takes the mark away, as before. The real video's 'AI 합성'
 // and the drawn film's virtual-plaza line keep their own places.
 export const BRAND_SAFE = Object.freeze({ bottom: 0.2, top: 0.1 });
+/** The host the mark names: <meta name="wb-brand"> (the Worker's BRAND_DISPLAY_DOMAIN, on the pages it builds or rewrites), else this page's own host. */
+export function brandHost() {
+  try { const m = globalThis.document?.querySelector?.('meta[name="wb-brand"]'), v = String(m?.getAttribute?.('content') || '').trim().toLowerCase(); if (/^[a-z0-9.-]+(:\d{1,5})?$/.test(v)) return v; } catch { /* no DOM */ }
+  try { return String(globalThis.location?.host || ''); } catch { return ''; }
+}
 export const brandText = (host = '') => { const s = String(host || '').trim().toLowerCase().replace(/^www\./, ''); return s ? 'WISH BOARD · ' + s : 'WISH BOARD'; };
 /** Where the mark goes in a W x H frame: { size (font px), padX, top, bottom (the pill's edges), cx, cy }. */
 export function brandBox(W, H) {

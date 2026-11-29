@@ -1,5 +1,5 @@
 import { SLOT_IDS, SLOT_RE } from './balance.js';
-import { SITE } from './plaza-account.js';
+import { SITE, OG_IMAGE } from './plaza-account.js';
 import { withInvite } from './invite.js';
 
 // Every link a player hands out is also an invite: ?inv=<my code> (kts_inv_code) on this site's links. The one place it is added (ui.js sendLink).
@@ -197,7 +197,7 @@ const SNAP_PAGE = /\/rt\/s\/([0-9a-f]{32})(?:[/?#]|$)/;
 export function kakaoImage(url, origin = SITE) {
   const base = String(origin || SITE).replace(/\/+$/, '');
   const m = SNAP_PAGE.exec(String(url || ''));
-  return m ? base + '/rt/snap/' + m[1] : base + '/og.jpg?v=4';
+  return m ? base + '/rt/snap/' + m[1] : base + OG_IMAGE;
 }
 // Share.sendDefault payload (feed template). title and text are the words the link share uses; the link is the same share URL.
 export function kakaoFeed({ title, text, url, origin = SITE } = {}) {

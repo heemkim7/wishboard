@@ -1,7 +1,27 @@
 // Shared account, analytics, and handover rules. No DOM, no secrets, no Cloudflare imports.
 export const GT_LS = 'masil_gt';
 export const SESSION_LS = 'maeul_auth'; // supabase-js session storage key (net.js createClient)
-export const SITE = 'https://studio.wishboard.workers.dev/';
+// ---- the public address, one place (2026-11-29) ----------------------------------------------------------------------------------
+// SITE_DEFAULT is the address baked into the static pages (index.html, gift.html, discover.html, ads.html, robots.txt, sitemap.xml) and
+// wrangler.jsonc's PUBLIC_SITE_URL. At the edge the Worker reads PUBLIC_SITE_URL / BRAND_DISPLAY_DOMAIN (publicSite, brandDomain) for the
+// pages and link previews it builds, and rewrites the static pages when the var is not this default (worker.js sitePage). In a browser SITE
+// is the page's own origin, so a domain of its own later needs no code change; with no DOM (tests, tools) it is the default.
+export const SITE_DEFAULT = 'https://studio.wishboard.workers.dev';
+export const OG_IMAGE = '/og.jpg?v=5'; // the link-preview picture (tools/build-og.mjs); the static pages carry the same ?v= (test/site-url.test.mjs)
+/** An http(s) origin from a URL-ish string ('' when it is none). */
+export function siteOrigin(v) {
+  try { const u = new URL(String(v || '').trim()); return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.origin : ''; } catch { return ''; }
+}
+const hereOrigin = () => { try { return typeof location !== 'undefined' && location ? siteOrigin(location.origin) : ''; } catch { return ''; } };
+export const SITE = (hereOrigin() || SITE_DEFAULT) + '/';
+/** The Worker's public origin, no trailing slash: env.PUBLIC_SITE_URL, else the request's own origin, else SITE_DEFAULT. */
+export function publicSite(env, reqUrl = '') { return siteOrigin(env && env.PUBLIC_SITE_URL) || siteOrigin(reqUrl) || SITE_DEFAULT; }
+/** The domain written on the films and pictures: env.BRAND_DISPLAY_DOMAIN when it is a plain host name, else publicSite's host. */
+export function brandDomain(env, reqUrl = '') {
+  const b = String((env && env.BRAND_DISPLAY_DOMAIN) || '').trim().toLowerCase();
+  if (/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?$/.test(b)) return b;
+  return new URL(publicSite(env, reqUrl)).host;
+}
 export const LINK_BONUS = 300;
 export const LINKED_PROTECT_MIN = 5;
 export const EVENT_NAMES = Object.freeze([
@@ -305,7 +325,7 @@ export function otherShare({ board = null, wish = null, me = '', own = false, no
     const slot = String(board.slot_id || ''), holder = String(board.holder_id || '');
     if (!/^[A-Z]+_[A-Z0-9_]+$/.test(slot) || !holder || (me && holder === me) || !(Date.parse(String(board.lit_until || board.expires_at || '')) > now)) return null;
     const who = String(board.holder_name || '').trim() || '누군가';
-    return { kind: 'board_other', title: 'WISH BOARD : 모두의 전광판', text: `${who}님의 전광판이 가상 타임스퀘어에 걸려 있어요`, url: String(SITE).replace(/\/+$/, '') + '/rt/card/' + slot };
+    return { kind: 'board_other', title: 'WISH BOARD : 모두의 전광판', text: `${who}님의 전광판이 가상 타임스퀘어에 걸려 있어요`, url: base + '/rt/card/' + slot };
   }
   if (wish) {
     const id = String(wish.id || '');

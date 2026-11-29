@@ -28,7 +28,7 @@ import { REAL, homography, invert3, quadAt, frameOf, timeOf, screenStats, texSiz
   cornerRoom, projectRoom, popVariant, beatOf, beatAt, heroLines, HERO_MAX, giftScene, lettersScene, roomLights, roomFlash, sortFarToNear, roomPalette } from './realrules.js?v=202611291014';
 import { createRealCard } from './realcard.js?v=202611291014';
 import { GIFT_SANS } from './giftart.js?v=202611291014';
-import { filmMark, paintBrand, brandBox } from './giftrules.js';
+import { filmMark, paintBrand, brandBox, brandHost } from './giftrules.js';
 
 const MAX = 10; // screen entries the shader takes at most (a corner screen is two)
 export const MAX_SCREENS = MAX;
@@ -362,7 +362,7 @@ export function captionCanvas(scale, mark = true, W = 1080, H = 1920) {
   const x = w - 36 * k, y = h - 48 * k;
   g.save(); g.shadowColor = 'rgba(0,0,0,0.67)'; g.shadowBlur = 5 * k; g.shadowOffsetY = 2 * k; g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillText('AI 합성', x, y);
   g.restore();
-  if (mark) { g.save(); g.translate(0, -top); paintBrand(g, W, H, globalThis.location?.host || '', GIFT_SANS); g.restore(); }
+  if (mark) { g.save(); g.translate(0, -top); paintBrand(g, W, H, brandHost(), GIFT_SANS); g.restore(); }
   return c;
 }
 

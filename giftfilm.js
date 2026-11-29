@@ -4,7 +4,7 @@
 // "영상 저장" records on a phone that has no stored video. Every frame is a pure function of time (draw(t)), so it can be replayed,
 // sought and recorded the same way each time; the scene is seeded by the board id.
 // recordCanvas is shared with the plaza's 3D recording (gift.js): MP4 where MediaRecorder makes it, WebM otherwise.
-import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, paintBrand } from './giftrules.js';
+import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, paintBrand, brandHost } from './giftrules.js';
 import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611291014';
 
 export const FILM_MS = 15000;
@@ -155,7 +155,7 @@ export function createFilm(canvas, gift, opts = {}) {
     }
     if (opts.watermark !== false) { // the line that it is a virtual plaza stays on a clean film; only the free mark goes
       g.textBaseline = 'alphabetic';
-      if (filmMark(gift)) paintBrand(g, W, H, globalThis.location?.host || '', GIFT_SANS); // 'WISH BOARD · <host>' just above the apps' bottom fifth (giftrules.js)
+      if (filmMark(gift)) paintBrand(g, W, H, brandHost(), GIFT_SANS); // 'WISH BOARD · <host>' just above the apps' bottom fifth (giftrules.js)
       g.textAlign = 'left'; g.font = `600 ${Math.round(W * 0.022)}px ${GIFT_SANS}`; g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillText('가상 광장 · 실제 타임스퀘어와 무관', W * 0.04, H - H * 0.022);
     }
     // Fade in and the last half second's fade to black, so a loop or the end card does not jump.

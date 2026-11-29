@@ -4846,7 +4846,7 @@ export function createUI(root, hooks) {
     g.font = '700 24px sans-serif';
     g.fillText('지금 광장에 들어와 이 전광판을 확인하세요', 540, 1220);
     g.font = '600 20px sans-serif';
-    g.fillText('https://studio.wishboard.workers.dev', 540, 1280);
+    g.fillText(SITE.replace(/\/+$/, ''), 540, 1280); // this page's own origin (plaza-account.js SITE)
     const a = document.createElement('a');
     a.href = c.toDataURL('image/png');
     a.download = 'new-york-wish-times.png';
