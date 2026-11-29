@@ -3103,10 +3103,10 @@ async function admServe(env, req) {
 function admLogin(note = '', status = 200, head = {}) {
   const html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
     + '<meta name="robots" content="noindex, nofollow"><title>운영자 로그인 · WISH BOARD</title><style>'
-    + 'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070a16;color:#eef1ff;font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}'
-    + 'form{width:min(340px,calc(100% - 32px));display:grid;gap:12px}h1{margin:0 0 4px;font-size:22px;font-weight:900}'
-    + 'input,button{height:44px;border-radius:12px;font:inherit;font-weight:700}input{padding:0 14px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.3);color:inherit}'
-    + 'button{border:0;color:#2a1800;background:linear-gradient(135deg,#ffe9a8,#ffcf5a 45%,#e6a52a);cursor:pointer}p{margin:0;font-size:14px;font-weight:700;color:#ff9cb0}'
+    + 'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f4f6;color:#1c2128;font:400 14px/1.5 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}'
+    + 'form{width:min(360px,calc(100% - 32px));display:grid;gap:10px;padding:24px;background:#fff;border:1px solid #e4e7eb;border-radius:8px}h1{margin:0 0 4px;font-size:16px;font-weight:650}'
+    + 'input,button{height:36px;border-radius:6px;font:inherit}input{padding:0 10px;border:1px solid #cfd4da;background:#fff;color:inherit}'
+    + 'button{border:0;color:#fff;background:#1d4e89;cursor:pointer;font-weight:550}p{margin:0;font-size:13px;color:#b42318}'
     + '</style></head><body><form method="post" action="/rt/admin/login"><h1>운영자 로그인</h1>'
     + (note ? '<p role="alert">' + note + '</p>' : '')
     + '<input type="password" name="key" autocomplete="off" required aria-label="운영자 키" placeholder="운영자 키"><button type="submit">들어가기</button></form></body></html>';

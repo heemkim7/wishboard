@@ -239,7 +239,7 @@ describe('the Meter counts and splits them per KST day; the operator screen read
   });
   it('the 📊 퍼널 tab: the operator screen only (admin-ops.js behind admGate), the stats route it already had, no key in the page', () => {
     const ops = read('admin-ops.js');
-    assert.match(ops, /\['funnel', '📊 퍼널'\]/);
+    assert.match(ops, /\['funnel', '퍼널'\]/);
     assert.match(ops, /import \{ FUNNEL, FUNNEL_RATIOS, funnelDay \} from '\.\/plaza-account\.js';/);
     assert.match(ops, /await api\('\/rt\/admin\/stats\?days=14'\)/);
     assert.match(ops, /tab === 'funnel' \? loadFunnel\(\)/);

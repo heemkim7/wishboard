@@ -34,7 +34,7 @@ const fMode = sel('ordMode', [['', '실결제·테스트 모두'], ['real', '실
 const d1In = h('input', { type: 'date', id: 'ordD1', value: kstDay() }), d0In = h('input', { type: 'date', id: 'ordD0', value: shift(kstDay(), -29) });
 const csv = h('a', { id: 'ordCsv', class: 'btn', href: '#', download: '', text: 'CSV 내려받기' });
 const box = h('section', { id: 'orderAdmin' },
-  h('h2', {}, '🧾 주문·매출 ', h('button', { type: 'button', text: '새로고침', onclick: () => loadAll() })),
+  h('h2', {}, '주문·매출 ', h('button', { type: 'button', text: '새로고침', onclick: () => loadAll() })),
   h('p', { class: 'sub', text: '결제는 PAY_ON=1일 때만 열립니다. PAY_MODE가 live가 아니면 모두 테스트 결제(돈이 나가지 않음)이고, 매출에는 실결제(결제사 LIVE 채널, 또는 손으로 확인한 입금)만 셉니다. 환불·수동 처리는 이유를 적어야 하고 주문 기록에 남습니다. 주문은 지우지 않습니다(전자상거래법 5년 보관).' }),
   h('div', { class: 'hits', id: 'ordSwitch' }),
   h('div', { class: 'msg', id: 'ordMsg' }),

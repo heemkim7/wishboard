@@ -23,7 +23,7 @@ function h(tag, props, ...kids) {
 const dayIn = h('input', { type: 'date', id: 'giftDay', value: kstDay() });
 const text = h('input', { type: 'text', id: 'giftNote', maxlength: 80, placeholder: '열리면 보낼 문구 (앞에 (광고)가 붙어요)' });
 const box = h('section', { id: 'giftAdmin' },
-  h('h2', {}, '🎁 선물 전광판 ', h('button', { type: 'button', text: '새로고침', onclick: () => load() })),
+  h('h2', {}, '선물 전광판 ', h('button', { type: 'button', text: '새로고침', onclick: () => load() })),
   h('p', { class: 'sub', text: '무료 시즌 지표. 만든 수, 보드당 방문자(같은 기기는 한 번), 롤링페이퍼 메시지, 다른 보드의 페이지에서 와서 만든 보드(K = 이어 만든 보드 ÷ 만든 보드), 유료 관심(가격표를 본 보드, 단계별 고름, 알림 신청)은 계정과 이어지지 않은 하루 합계입니다. 알림 신청만 계정 번호를 따로 동의받아 보관합니다(60일).' }),
   h('div', { class: 'msg', id: 'giftMsg' }),
   h('div', { class: 'scroll' }, h('table', { id: 'giftStats' })),

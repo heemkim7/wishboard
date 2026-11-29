@@ -14,7 +14,7 @@ function h(tag, props, ...kids) {
   return n;
 }
 const box = h('section', { id: 'teamAdmin' },
-  h('h2', {}, '🏆 응원 팀과 명당 ', h('button', { type: 'button', text: '새로고침', onclick: () => load() })),
+  h('h2', {}, '응원 팀과 명당 ', h('button', { type: 'button', text: '새로고침', onclick: () => load() })),
   h('p', { class: 'sub', text: `서로 다른 응원한 사람(계정 연결 ${PRIME.ageDays}일 이상, 같은 인터넷 연결은 팀마다 하루 한 명)으로만 셉니다. 목표 ${PRIME.goals.small}·${PRIME.goals.big}·${PRIME.goals.tower.toLocaleString('ko-KR')}명, 참여율은 최근 ${PRIME.activeDays}일 응원한 팀원 ${PRIME.minTeam}명 이상인 팀만. 포인트와 결제는 들어가지 않습니다. 팀원 D7·D30은 팀에 들어간 날로 묶은 사람 가운데 7·30일 뒤 그날 응원한 비율입니다.` }),
   h('div', { class: 'msg', id: 'teamMsg' }),
   h('div', { class: 'hits', id: 'teamSum' }),

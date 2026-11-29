@@ -23,12 +23,12 @@ async function api(path, init = {}) {
 }
 const when = (ms) => (ms ? kstWhen(ms) : '—');
 
-const TABS = [['errors', '🧯 오류'], ['support', '📮 문의함'], ['maint', '🚧 점검'], ['logins', '🔑 로그인 기록'], ['funnel', '📊 퍼널']];
+const TABS = [['errors', '오류'], ['support', '문의함'], ['maint', '점검'], ['logins', '로그인 기록'], ['funnel', '퍼널']];
 let tab = 'errors', supStatus = 'open';
 const tabs = el('div', { class: 'tabs' }), msg = el('div', { class: 'msg' }), body = el('div', { class: 'hits' });
 const say = (t, err) => { msg.textContent = t || ''; msg.className = err ? 'msg err' : 'msg'; };
 root.append(
-  el('h2', { text: '🛠 운영' }),
+  el('h2', { text: '운영' }),
   el('p', { class: 'sub', text: '오류는 같은 문구·같은 위치끼리 묶어 최근 300종류, 문의는 최근 500건을 Worker(DO)에 둡니다. 처리한 문의는 1년 뒤 지워집니다. 점검을 켜면 입장 화면이 점검 안내로 바뀌고(1분 안에 모든 화면), 이미 들어온 사람은 안내만 받습니다.' }),
   tabs, msg, body,
 );
