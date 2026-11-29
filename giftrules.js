@@ -499,14 +499,55 @@ export function visitorShareText(g, look = 'live') {
 const BOT_UA = /kakaotalk-scrap|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|googlebot|bingbot|yeti|daumoa|linkedinbot|bot|crawler|spider|preview/i;
 export function botAgent(ua) { const s = String(ua ?? '').trim(); return !s || BOT_UA.test(s); }
 // The link preview words.
-export function giftShareText(g) {
-  const o = OCCASIONS[g?.occ] || OCCASIONS.bday, to = String(g?.to || '') || '당신';
-  if (isMe(g)) return { title: `${o.emoji} ${to}님의 전광판`, text: `뉴욕 타임스퀘어 가상 광장에 ${to}님의 전광판이 걸려요. ${o.head}!` };
-  return {
-    title: `${o.emoji} ${to}님을 위한 선물 전광판`,
-    text: `뉴욕 타임스퀘어 가상 광장에 ${to}님을 위한 전광판이 걸려요. ${o.head}!`,
-  };
+// /g/<id>'s og:title and og:description (2026-11-29, the owner's review): the title speaks to the person the link is for, the description
+// says what is on the page and, truthfully, how long: the plaza screen for the board's own window (GIFT.hours for a new board), the page
+// and its 롤링페이퍼 until keepUntil (7 days after the day). g: the public view (publicView: before the reveal it has no line and no
+// sender, and these words never use either). now: the moment the preview is fetched.
+export function giftShareText(g, now = Date.now()) {
+  const to = String(g?.to || '') || '당신', me = isMe(g), a = Number(g?.a), b = Number(g?.b), t = Number(now);
+  const title = me ? `${to}님의 전광판이 타임스퀘어에 ${t >= a ? '걸렸어요' : '걸려요'} ✨` : `${to}님, 타임스퀘어 전광판에 축하 메시지가 도착했어요 ✨`;
+  const shown = me ? '친구들이 남긴 응원 메시지와 15초 영상을 지금 확인해 보세요.' : '친구들이 남긴 롤링페이퍼와 15초 축하 영상을 지금 확인해 보세요.';
+  if (!validDay(g?.day) || !(a > 0) || !(b > a)) return { title, text: shown }; // no window to speak of (never a stored board)
+  const keep = dayText(addDays(g.day, GIFT.keepDays)); // keepUntil is 00:00 the day after this one
+  const rv = revealAt(g); // 00:00 of the day, or a 점등식 board's lighting
+  const what = t < rv
+    ? `${dayText(kstDay(rv))}${rv !== dayStart(g?.day) ? ' ' + clockText(rv) : ''}에 ${me ? '응원 메시지와 15초 영상이' : '친구들의 롤링페이퍼와 15초 축하 영상이'} 함께 열려요.`
+    : shown;
+  const span = spanText((b - a) / 36e5);
+  const when = t >= b ? `광장 전광판에서는 내려왔고, 페이지와 ${me ? '응원 메시지' : '롤링페이퍼'}는 ${keep}까지 남아요.`
+    : `${t >= a ? '지금 광장 전광판에 걸려 있어요' : `광장 전광판에 ${span} 걸려요`}(${windowText(a, b)}). 페이지와 ${me ? '응원 메시지' : '롤링페이퍼'}는 ${keep}까지 볼 수 있어요.`;
+  return { title, text: what + ' ' + when };
 }
+// ---- the brand mark on the films (2026-11-29, the owner's review) ----------------------------------------------------------
+// The free films (the drawn 15 s film, giftfilm.js; the plaza's 15 s video, gift.js; the 10 s real video, realvideo.js) carry
+// 'WISH BOARD · <host>' (location.host when the film is drawn, so a later domain of its own shows by itself) on a dark pill, centred, its
+// foot just above the bottom fifth of the 9:16 frame: Instagram's and TikTok's own caption, name and buttons sit in roughly the bottom
+// 15-20 % and the top 10 %, and their side buttons along the right edge, so the middle just above that fifth stays in sight. Not on a
+// clean board (filmMark): a published 축하 영상 세트 or 메인 타워 주인공 order takes the mark away, as before. The real video's 'AI 합성'
+// and the drawn film's virtual-plaza line keep their own places.
+export const BRAND_SAFE = Object.freeze({ bottom: 0.2, top: 0.1 });
+export const brandText = (host = '') => { const s = String(host || '').trim().toLowerCase().replace(/^www\./, ''); return s ? 'WISH BOARD · ' + s : 'WISH BOARD'; };
+/** Where the mark goes in a W x H frame: { size (font px), padX, top, bottom (the pill's edges), cx, cy }. */
+export function brandBox(W, H) {
+  const size = Math.max(12, Math.round(W * 0.028)), padX = Math.round(size * 0.8), h = Math.round(size * 1.9);
+  const bottom = Math.round(H * (1 - BRAND_SAFE.bottom)) - Math.round(H * 0.008), top = bottom - h;
+  return { size, padX, top, bottom, cx: W / 2, cy: (top + bottom) / 2 };
+}
+/** Draws the mark on a 2D context g (font: the page's sans stack). -> the pill { x, y, w, h } it covered. */
+export function paintBrand(g, W, H, host = '', font = 'sans-serif') {
+  const b = brandBox(W, H), text = brandText(host);
+  g.save();
+  let size = b.size; g.font = `700 ${size}px ${font}`;
+  let tw = g.measureText(text).width;
+  if (tw + 2 * b.padX > W * 0.9) { size = Math.max(10, Math.floor(size * (W * 0.9 - 2 * b.padX) / tw)); g.font = `700 ${size}px ${font}`; tw = g.measureText(text).width; } // a long host still fits
+  const w = Math.round(tw + 2 * b.padX), h = b.bottom - b.top, x = Math.round(b.cx - w / 2), y = b.top, r = h / 2;
+  g.fillStyle = 'rgba(0,0,0,0.42)';
+  g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2); g.lineTo(x + r, y + h); g.arc(x + r, y + r, r, Math.PI / 2, Math.PI * 1.5); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.88)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, b.cx, b.cy + size * 0.04);
+  g.restore();
+  return { x, y, w, h };
+}
+
 // Calendar days from today (KST) to the day: 3 for 'D-3'.
 export const dDay = (day, now = Date.now()) => Math.round((dayStart(day) - dayStart(kstDay(now))) / 864e5);
 // Countdown words: 'D-3', '3시간 12분', '12분 5초'.

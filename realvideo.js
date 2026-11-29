@@ -18,7 +18,8 @@
 //                  Without a camera (or a device that cannot compile it): one card split at `split` over two faces and the small gift
 //                  box (corner.py GiftPop) laid on the board before the dots
 //   caption        "AI 합성" bottom right (about 24 px cap height at 1080 wide, white 70 %, a soft shadow), and on the free video the
-//                  'WISH BOARD' watermark left of it (giftrules.js filmMark: none on a board whose paid order is published)
+//                  'WISH BOARD · <host>' mark centred just above the bottom fifth (giftrules.js paintBrand; filmMark: none on a board whose
+//                  paid order is published)
 //
 // Recording: the WebGL canvas (captureStream) and a WebAudio mix (the plate's own street sound through a high-pass and a gain that
 // sits about -34 LUFS and swells around the flash, plus the occasion's music started at the video's own current time) go to one
@@ -27,7 +28,7 @@ import { REAL, homography, invert3, quadAt, frameOf, timeOf, screenStats, texSiz
   cornerRoom, projectRoom, popVariant, beatOf, beatAt, heroLines, HERO_MAX, giftScene, lettersScene, roomLights, roomFlash, sortFarToNear, roomPalette } from './realrules.js?v=202611291014';
 import { createRealCard } from './realcard.js?v=202611291014';
 import { GIFT_SANS } from './giftart.js?v=202611291014';
-import { filmMark } from './giftrules.js';
+import { filmMark, paintBrand, brandBox } from './giftrules.js';
 
 const MAX = 10; // screen entries the shader takes at most (a corner screen is two)
 export const MAX_SCREENS = MAX;
@@ -353,14 +354,15 @@ function texture(gl, unit) {
 function upload(gl, unit, t, src) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); }
 
 // "AI 합성" bottom right: composite.py caption_layer pos 'br' (33 px bold, right 36 px, ink bottom 48 px at 1080 wide, white 70 %, shadow).
-// mark: the free video's 'WISH BOARD' too, on the same line left of it (the strip is wider then; the shader places it by its size).
-function captionCanvas(scale, mark = true) {
-  const k = scale, w = Math.ceil((mark ? 620 : 240) * k), h = Math.ceil(90 * k), c = document.createElement('canvas'); c.width = w; c.height = h;
+// mark: the free video's 'WISH BOARD · <host>' too (giftrules.js paintBrand, 2026-11-29): the strip is then the frame's whole width from the
+// mark's top down (the shader places it by its size, bottom right, so 'AI 합성' stays where it was). W, H: the output frame.
+export function captionCanvas(scale, mark = true, W = 1080, H = 1920) {
+  const k = scale, top = mark ? brandBox(W, H).top - 4 : 0, w = mark ? W : Math.ceil(240 * k), h = mark ? H - top : Math.ceil(90 * k), c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'); g.font = `800 ${Math.round(33 * k)}px ${GIFT_SANS}`; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
   const x = w - 36 * k, y = h - 48 * k;
   g.save(); g.shadowColor = 'rgba(0,0,0,0.67)'; g.shadowBlur = 5 * k; g.shadowOffsetY = 2 * k; g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillText('AI 합성', x, y);
-  if (mark) g.fillText('WISH BOARD', x - g.measureText('AI 합성').width - 28 * k, y);
   g.restore();
+  if (mark) { g.save(); g.translate(0, -top); paintBrand(g, W, H, globalThis.location?.host || '', GIFT_SANS); g.restore(); }
   return c;
 }
 
@@ -558,7 +560,7 @@ export function createCompositor(canvas, plate, gift, { scale = 1, onLost = null
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const pop = popScreen ? popper(plate, popScreen.s, popScreen.theme) : null;
   const level = entries.map(() => 0.7);
-  const cap = captionCanvas(W / plate.w, filmMark(gift)); upload(gl, 4, tex.cap, cap);
+  const cap = captionCanvas(W / plate.w, filmMark(gift), W, H); upload(gl, 4, tex.cap, cap);
   const capRect = [W - cap.width, H - cap.height, W, H];
   gl.uniform2f(U('uOut'), W, H); gl.uniform2f(U('uSize'), plate.w, plate.h); gl.uniform1f(U('uScale'), W / plate.w);
   gl.uniform1i(U('uN'), entries.length); gl.uniform1f(U('uLedC'), REAL.ledContrast);

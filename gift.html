@@ -19,6 +19,7 @@
 <link rel="modulepreload" href="/giftfilm.js?v=202611291014" />
 <link rel="modulepreload" href="/giftart.js?v=202611291014" />
 <link rel="modulepreload" href="/boards/index.js?v=202611291014" />
+<link rel="modulepreload" href="/boards/headline.js?v=202611291014" />
 <link rel="modulepreload" href="/boards/friends.js?v=202611291014" />
 <link rel="modulepreload" href="/giftrules.js" />
 <link rel="modulepreload" href="/towerrules.js" />
@@ -72,6 +73,8 @@
   .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 0; background: var(--fill); color: var(--text); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
   .chip[aria-pressed=true] { background: rgba(255,176,32,.20); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); } /* chosen: a 2px amber ring inside the pill, so nothing moves */
   .chip:disabled { opacity: .4; cursor: default; }
+  .chips.hours { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } /* the main tower picker's hours (giftpage.js towerCard pick): six to a row, 44px or more on a 375px phone */
+  .chips.hours .chip { padding: 0; font-variant-numeric: tabular-nums; }
   /* 카드 스타일 (2026-11-28, the first thing on the maker's second step, right under the held preview): one card a style (giftrules.js
      CARD_STYLES, in its order): a small picture of the board in that style (giftart.js paintGift on a 240 x 135 canvas) and the style's name
      under it; the chosen one has the chip's amber ring and fill. On a phone one row that scrolls sideways (snapping, the next card peeking
@@ -219,19 +222,32 @@
     .mk .nav { position: sticky; bottom: 0; z-index: 2; margin: 8px -16px -14px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-radius: 0 0 var(--r-sheet) var(--r-sheet); background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); }
     html.mkpage { scroll-padding-top: calc((100vw - 32px) * 9 / 16 + 60px); scroll-padding-bottom: 96px; } /* a field the keyboard scrolls to lands between the held preview and the held buttons */
   }
+  /* The recipient page's action bar (giftpage.js actBar): glass at the foot, over the safe area; two plain actions side by side, the gold
+     one under them. The page keeps room for it, and the film is a little smaller so its foot is not under the bar. While a field has the
+     cursor or the keyboard is up (.off) it slides away. */
+  .actbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--mat-bar); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 -8px 24px rgba(0,0,0,.28); transition: transform .2s, visibility .2s; }
+  .actbar .in { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .actbar .btn { min-height: 48px; padding: 6px 10px; font-size: 13px; line-height: 1.25; text-align: center; }
+  .actbar .btn.gold { grid-column: 1 / -1; font-size: 15px; }
+  .actbar .nw { white-space: nowrap; }
+  .actbar .okmsg { grid-column: 1 / -1; margin: 0; } .actbar .okmsg:empty { display: none; }
+  .actbar.off { transform: translateY(110%); visibility: hidden; }
+  html.hasbar main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  html.hasbar .stage { max-width: min(100%, calc((100vh - 300px) * 9 / 16)); max-width: min(100%, calc((100dvh - 300px) * 9 / 16)); }
   /* No live blur where it cannot be drawn, where the person asked for less see-through, or on a low-memory phone (giftpage.js lowfx). */
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .mk .pv, .mk .nav { background: var(--mat-solid); } }
-  @media (prefers-reduced-transparency: reduce) { .mk .pv, .mk .nav { background: var(--mat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } .card { background: var(--surface); } }
-  html.lowfx .mk .pv, html.lowfx .mk .nav { background: var(--mat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .mk .pv, .mk .nav, .actbar { background: var(--mat-solid); } }
+  @media (prefers-reduced-transparency: reduce) { .mk .pv, .mk .nav, .actbar { background: var(--mat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } .card { background: var(--surface); } }
+  html.lowfx .mk .pv, html.lowfx .mk .nav, html.lowfx .actbar { background: var(--mat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .hidden, [hidden] { display: none !important; }
   @media (min-width: 900px) { main { max-width: 980px; } .cols { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; } .cols > .sticky { position: sticky; top: 16px; } h1 { font-size: 30px; }
     .stage.sm { max-width: min(100%, calc(72vh * 9 / 16)); border-radius: var(--r-lg); }
+    .actbar .in { max-width: 980px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); } .actbar .btn.gold { grid-column: auto; } html.hasbar main { padding-bottom: 110px; } /* the action bar on a desk: one row (the film keeps the phone's room for it) */
     html.mkpage main { max-width: 1120px; padding-top: 20px; } .cols.mk { grid-template-columns: minmax(0, 1fr) 420px; gap: 40px; } .mk > .pvcol { position: sticky; top: 24px; } h1.mkh { font-size: 28px; margin-bottom: 14px; }
     .mk .preview { border-radius: var(--r-lg); box-shadow: var(--shadow-2); } .card.mkcard { padding: 22px 24px; }
     .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; } .stylec { flex: none; } } /* the maker on a desk: the board large on the left, the form beside it */
   /* A phone on its side: the picture on the left, what to press on the right, so the first screen is not the picture alone. */
   @media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) and (max-width: 899px) { main { max-width: 900px; } .cols { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 20px; align-items: start; } .stage { max-width: min(100%, calc(46vh * 9 / 16)); } .mk > .pvcol { position: sticky; top: 8px; } }
-  @media (prefers-reduced-motion: reduce) { .btn, .chip, .stylec, .tier, .linkbtn, .brand, .note .rp, .stage .play span { transition: none; } .bar.wait > i { animation: none; width: 100%; opacity: .5; } } /* the pressed state stays (it is a state, not a movement); only its fade goes */
+  @media (prefers-reduced-motion: reduce) { .btn, .chip, .stylec, .tier, .linkbtn, .brand, .note .rp, .stage .play span { transition: none; } .bar.wait > i { animation: none; width: 100%; opacity: .5; } .actbar { transition: none; } } /* the pressed state stays (it is a state, not a movement); only its fade goes */
 </style>
 </head>
 <body>

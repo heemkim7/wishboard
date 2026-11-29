@@ -341,7 +341,13 @@ describe('선물 전광판 on the Worker', { concurrency: false }, () => {
       const page = await H.get('/g/' + r.id), html = await page.text();
       assert.equal(page.status, 200); assert.match(page.headers.get('x-robots-tag'), /noindex/);
       assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
-      assert.match(html, /og:title" content="🎂 &lt;b&gt;민지&lt;\/b&gt;님을 위한 선물 전광판"/, 'escaped');
+      assert.match(html, /og:title" content="&lt;b&gt;민지&lt;\/b&gt;님, 타임스퀘어 전광판에 축하 메시지가 도착했어요 ✨"/, 'escaped');
+      // 2026-11-29: what is on the page and how long, truthfully (the plaza GIFT.hours, the page and its paper 7 days after the day)
+      const desc = /og:description" content="([^"]*)"/.exec(html)[1];
+      assert.match(desc, /^친구들이 남긴 롤링페이퍼와 15초 축하 영상을 지금 확인해 보세요\. 지금 광장 전광판에 걸려 있어요\(.+ ~ 다음 날 .+\)\. 페이지와 롤링페이퍼는 .+까지 볼 수 있어요\.$/);
+      assert.equal(desc.includes(addDays(today(), GIFT.keepDays).slice(8).replace(/^0/, '') + '일'), true, 'the page\'s last day');
+      assert.equal(/한정|생일 축하해!/.test(desc), false, 'no "24시간 한정" for the page, and never the line itself');
+      assert.equal(/name="twitter:description" content="([^"]*)"/.exec(html)[1], desc);
       assert.match(html, new RegExp('og:image" content="https://sq\\.example/rt/gift/' + r.id + '/card\\.jpg"'));
       assert.equal((html.match(/<title>/g) || []).length, 1, 'one title');
       const data = JSON.parse(/<script id="gift-data" type="application\/json">([\s\S]*?)<\/script>/.exec(html)[1]);

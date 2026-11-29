@@ -146,6 +146,27 @@ export function towerAt(list, t) {
 export const towerKey = (e) => (e ? String(e.id) + '|' + Number(e.m) : '');
 export function towerNews(e) { return `🎉 지금 메인 타워: ${cut(e?.to, 12) || '누군가'}의 ${TOWER_WORD[e?.occ] || TOWER_WORD.bday}`; }
 export function towerClock(m) { const { h, mi } = kstHM(m); return two(h) + ':' + two(mi); }
+/**
+ * The minute picker's bands (2026-11-29: a 24-hour window has 1,440 minutes, 오래 걸기 4,320): the minutes ([{ m, why }], in order) by KST
+ * day, then by hour. -> [{ day, hours: [{ h, list: [{ m, why }], free }] }] (free: the minutes in that hour with why ''), so the page asks
+ * for a day (only when there are two or more), then an hour, then one of at most 60 minutes.
+ */
+export function towerBands(minutes) {
+  const out = [];
+  for (const x of Array.isArray(minutes) ? minutes : []) {
+    const day = kstDay(Number(x.m)), h = kstHM(x.m).h;
+    let d = out[out.length - 1]; if (!d || d.day !== day) { d = { day, hours: [] }; out.push(d); }
+    let b = d.hours[d.hours.length - 1]; if (!b || b.h !== h) { b = { h, list: [], free: 0 }; d.hours.push(b); }
+    b.list.push(x); if (!x.why) b.free++;
+  }
+  return out;
+}
+/** Where minute m sits in towerBands' bands: { d, i } (the day's and the hour's index), or the first band with a free minute. */
+export function towerBandOf(bands, m = 0) {
+  for (let d = 0; d < bands.length; d++) for (let i = 0; i < bands[d].hours.length; i++) if (bands[d].hours[i].list.some((x) => x.m === Number(m))) return { d, i };
+  for (let d = 0; d < bands.length; d++) for (let i = 0; i < bands[d].hours.length; i++) if (bands[d].hours[i].free > 0) return { d, i };
+  return { d: 0, i: 0 };
+}
 /** 'none' | 'soon' (before the minute) | 'live' (in it) | 'done' (after it). */
 export function towerLook(m, now) { const t = Number(m); if (!(t > 0)) return 'none'; return now < t ? 'soon' : now < t + TOWER.minMs ? 'live' : 'done'; }
 /**

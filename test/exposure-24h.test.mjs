@@ -7,10 +7,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FREE_EXPOSURE_HOURS, PAID_EXPOSURE_HOURS, GIFT, GIFT_SCREENS, GIFT_ERR, TIERS, spanText, timesText, windowFor, windowText, hourText, giftFault,
-  pickScreen, screenLoad, nextFree, keepUntil, giftPhase, paperTakes, kstDay, addDays, dayStart, longEnd, perksOf,
+  pickScreen, screenLoad, nextFree, keepUntil, giftPhase, paperTakes, kstDay, addDays, dayStart, longEnd, perksOf, giftShareText, publicView, revealAt,
 } from '../giftrules.js';
 import { giftDb, freeEndOf } from '../giftsrv.js';
-import { towerDays } from '../towerrules.js';
+import { towerDays, towerMinutes, towerBands, towerBandOf } from '../towerrules.js';
 import { PAY_ERR } from '../payrules.js';
 
 const H = 36e5;
@@ -52,7 +52,7 @@ describe('one constant drives the free window', () => {
     // the page's lines read the constant (no number typed in)
     const page = read('giftpage.js');
     assert.equal(/6시간|12시간/.test(page), false, 'giftpage.js names no hours of its own');
-    assert.match(page, /const PLACE_LINE = '[^']*' \+ spanText\(GIFT\.hours\) \+ '/);
+    assert.match(page, /const PLACE_LINE = '가상 타임스퀘어 거리 전광판 ' \+ GIFT_SCREENS\.length \+ '곳 중 한 곳에 ' \+ spanText\(GIFT\.hours\) \+ '/, 'the screens and the hours: both the code\'s');
     assert.match(page, /windowText\(w\.a, w\.b\) \+ ' · ' \+ spanText\(GIFT\.hours\)/);
     assert.match(page, /전광판을 ' \+ spanText\(GIFT\.hours\) \+ ' 무료로 걸어 줄 수 있어요/);
     const code = (f) => read(f).split('\n').filter((l) => !/^\s*(\/\/|\/\*\*|\*)/.test(l)).join('\n'); // comments may give examples
@@ -97,6 +97,38 @@ describe('a 24-hour window crosses midnight', () => {
     assert.deepEqual(towerDays({ a, b: a + GIFT.hours * H }), ['2026-12-24', '2026-12-25']);
     assert.deepEqual(towerDays({ a, b: longEnd({ a }) }), ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']);
     assert.deepEqual(towerDays({ a: KST('2026-12-24T00:00:00'), b: KST('2026-12-25T00:00:00') }), ['2026-12-24'], 'an end at midnight is not the next day');
+  });
+  it('the picker\'s bands: 오래 걸기\'s 4,320 minutes come as 4 days of hours of at most 60 minutes', () => {
+    const a = KST('2026-12-24T18:00:00'), now = a - 864e5, g = { a, b: longEnd({ a }) };
+    const mins = towerMinutes(g, now), bands = towerBands(mins);
+    assert.equal(mins.length, GIFT.paidHours * 60);
+    assert.deepEqual(bands.map((d) => [d.day, d.hours.length]), [['2026-12-24', 6], ['2026-12-25', 24], ['2026-12-26', 24], ['2026-12-27', 18]]);
+    assert.ok(bands.every((d) => d.hours.every((x) => x.list.length <= 60)));
+    const nine = bands[0].hours.find((x) => x.h === 21); assert.equal(nine.free, 0, 'the 9 pm hour is the team\'s');
+    assert.equal(bands[1].hours[0].free, 59, 'every hour but its on-the-hour minute');
+    assert.deepEqual(towerBandOf(bands, KST('2026-12-26T09:15:00')), { d: 2, i: 9 });
+    assert.deepEqual(towerBandOf(bands, 0), { d: 0, i: 0 });
+    assert.deepEqual(towerBandOf([{ day: 'x', hours: [{ h: 21, list: [{ m: 1, why: 'gold' }], free: 0 }, { h: 22, list: [{ m: 2, why: '' }], free: 1 }] }]), { d: 0, i: 1 }, 'the first hour with a free minute');
+  });
+});
+
+describe('the link preview words (giftShareText, /g/<id>)', () => {
+  const a = KST('2026-12-24T18:00:00'), g = { to: '민지', occ: 'bday', day: '2026-12-24', a, b: a + GIFT.hours * H, msg: '비밀 문구', from: '지수', fx: 0 }; // fx 0: made after its start, no 점등식
+  it('before the reveal: the name and the day, never the line or the sender; the plaza hours and the page\'s 7 days', () => {
+    const w = giftShareText(publicView(g, a - 3 * 864e5), a - 3 * 864e5);
+    assert.equal(w.title, '민지님, 타임스퀘어 전광판에 축하 메시지가 도착했어요 ✨');
+    assert.equal(w.text, '12월 24일 (목)에 친구들의 롤링페이퍼와 15초 축하 영상이 함께 열려요. 광장 전광판에 24시간 걸려요(12월 24일 (목) 저녁 6시 ~ 다음 날 저녁 6시). 페이지와 롤링페이퍼는 12월 31일 (목)까지 볼 수 있어요.');
+    assert.equal(/비밀 문구|지수|한정/.test(w.title + w.text), false);
+  });
+  it('live, after the window, a 내 전광판, an old 6-hour board, a 점등식 board before its lighting', () => {
+    assert.match(giftShareText(g, a + H).text, /^친구들이 남긴 롤링페이퍼와 15초 축하 영상을 지금 확인해 보세요\. 지금 광장 전광판에 걸려 있어요\(/);
+    assert.equal(giftShareText(g, g.b).text, '친구들이 남긴 롤링페이퍼와 15초 축하 영상을 지금 확인해 보세요. 광장 전광판에서는 내려왔고, 페이지와 롤링페이퍼는 12월 31일 (목)까지 남아요.');
+    const me = { ...g, occ: 'me' };
+    assert.equal(giftShareText(me, a - H).title, '민지님의 전광판이 타임스퀘어에 걸려요 ✨'); assert.equal(giftShareText(me, a + H).title, '민지님의 전광판이 타임스퀘어에 걸렸어요 ✨');
+    assert.equal(/선물|롤링페이퍼/.test(giftShareText(me, a + H).text), false);
+    assert.match(giftShareText({ ...g, b: a + 6 * H }, a - H).text, /광장 전광판에 6시간 걸려요\(12월 24일 \(목\) 저녁 6시 ~ 자정\)/, 'the board\'s own window');
+    const cer = { ...g, fx: 1 }; // a fixed start booked ahead: a 점등식 board, revealed at its lighting
+    assert.equal(revealAt(cer), a); assert.match(giftShareText(publicView(cer, a - H), a - H).text, /^12월 24일 \(목\) 저녁 6시에 친구들의/);
   });
 });
 

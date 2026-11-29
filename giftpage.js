@@ -1,12 +1,14 @@
 // 선물 전광판 light pages (gift.html): the maker at /gift and the board page at /g/<id> (owner preview with the price ladder, the
 // recipient page, the 롤링페이퍼). No three.js, no realtime room, no Supabase client: what the page needs from the Worker comes inline in
 // #gift-data (the Worker renders /g/<id>), the rest is a few small JSON calls. Text people wrote is only set with textContent.
-import { GIFT, GIFT_ID, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard, spanText } from './giftrules.js';
-import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText } from './towerrules.js';
+import { GIFT, GIFT_ID, GIFT_SCREENS, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard, spanText } from './giftrules.js';
+import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText, towerBands, towerBandOf } from './towerrules.js';
 import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './giftart.js?v=202611291014';
 import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611291014';
 import { icon } from './uiicons.js?v=202611291014';
 import { SCENES, REAL_DIR, plateUrls, musicUrls, plateFault, realFileName, realReason, inAppBrowser, lowFor, scenesToDrop } from './realrules.js?v=202611291014';
+import { isInAppWebView } from './plaza-account.js'; // the Worker bundles it: no query
+import { SOFT } from './boards/headline.js?v=202611291014';
 import { soonBlock } from './soon.js?v=202611291014'; // 출시 예정: the four coming features and their interest button (owner pages only)
 
 const $app = document.getElementById('app');
@@ -63,17 +65,10 @@ const foot = (...more) => h('footer', { class: 'foot' }, ...more.map((t) => h('p
 const screenName = (s) => { const m = /^(STREET|PLOT)_(\d+)$/.exec(String(s || '')); return m ? m[2] + (m[1] === 'STREET' ? '번 메인거리 전광판' : '번 건물 앞 전광판') : '거리 전광판'; };
 const screenZone = (s) => { const m = /^(STREET|PLOT)_(\d+)$/.exec(String(s || '')); return !m ? '' : m[1] === 'PLOT' ? '위시 스트리트' : Number(m[2]) > 30 ? '광장 한가운데' : '메인거리 건물 벽'; };
 // 어디에 걸리나, before a board is made: what the code does to every free board (giftrules.js GIFT.hours on one of GIFT_SCREENS).
-const PLACE_LINE = '가상 타임스퀘어 거리 전광판 68곳 중 한 곳에 ' + spanText(GIFT.hours) + ' · 3D 광장에 온 누구나 봐요'; // after the pin icon
-// icons/street.jpg, a capture of the 3D plaza's street at night (giftart.js paintStreet's ground): asked once, when a page first paints a street.
-// -> the image once it has loaded, else null (then: done runs when it has).
-let STREET = null;
-function streetImg(done) {
-  if (STREET?.ok) return STREET.img;
-  if (typeof Image === 'undefined') return null;
-  if (!STREET) { const img = new Image(); STREET = { img, ok: false, waits: new Set() }; img.decoding = 'async'; img.onload = () => { STREET.ok = true; for (const f of STREET.waits) { try { f(); } catch { /* a view that went */ } } STREET.waits.clear(); }; img.src = '/icons/street.jpg?v=1'; }
-  if (done) STREET.waits.add(done);
-  return null;
-}
+const PLACE_LINE = '가상 타임스퀘어 거리 전광판 ' + GIFT_SCREENS.length + '곳 중 한 곳에 ' + spanText(GIFT.hours) + ' · 3D 광장에 온 누구나 봐요'; // after the pin icon
+// The line field's example (2026-11-29, the card hierarchy): the big line already says the day ("지민아, 생일 축하해!", boards/headline.js), so
+// the example is the day's soft second line (SOFT, what a card shows when the line is left empty), never the big line again.
+const softOf = (occ) => SOFT[occ] || SOFT.bday || OCCASIONS.bday.hint;
 // 카드 스타일 (giftart.js onBoards): a canvas with a board on it is painted again when a style's module or fonts arrive, while it is on the
 // page (the first paint may be the LED board or the fallback faces). The listener goes with the canvas: once it has left the page, or
 // when it never came onto it. -> fn.
@@ -155,7 +150,7 @@ setInterval(() => { for (const f of TICK) { try { f(); } catch { /* one bad line
 // for its first second, seen on a slow phone as an empty D-3), then every second while it is on the page.
 // fn gives the words, or [an icon, the words] (the icon is made again each second, like the words).
 function live(el, fn) { const set = (v) => { if (Array.isArray(v)) el.replaceChildren(...v); else el.textContent = v; }; const run = () => { if (!el.isConnected) { TICK.delete(run); return; } set(fn()); }; set(fn()); TICK.add(run); return el; }
-function clear() { try { document.documentElement.classList.remove('mkpage'); } catch { /* a page without classes */ } TICK.clear(); STAGES.forEach((s) => s.stop()); STAGES.clear(); REAL_RUN?.ctl.abort(); $app.replaceChildren(); window.scrollTo(0, 0); } // a 실사 영상 being made stops with its view
+function clear() { BAR = null; try { document.documentElement.classList.remove('mkpage'); document.documentElement.classList.remove('hasbar'); } catch { /* a page without classes */ } TICK.clear(); STAGES.forEach((s) => s.stop()); STAGES.clear(); REAL_RUN?.ctl.abort(); $app.replaceChildren(); window.scrollTo(0, 0); } // a 실사 영상 being made stops with its view
 const STAGES = new Set();
 
 // The 9:16 stage: the stored video when there is one this browser can play, else the drawn film. opts: { watermark, auto, quiet,
@@ -346,7 +341,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   const f = { to: nick, from: '', occ: ME ? 'me' : 'bday', msg: '', th: '', day: today, at: 'now', ...prefill };
   let kind = ''; // 내 전광판: the kind chip last pressed (only seeds the line)
   const cv = h('canvas', { class: 'preview', width: 1024, height: 576, 'aria-label': '가상 타임스퀘어 거리 전광판에 걸린 모습 미리보기' });
-  let raf = 0; const repaint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paintStreet(cv, { id: 'preview', ...f, th: f.th || OCCASIONS[f.occ].th, cs: styleOf(f) }, streetImg(repaint)); if (step === STYLE_STEP) paintThumbs(); }); };
+  let raf = 0; const repaint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paintStreet(cv, { id: 'preview', ...f, th: f.th || OCCASIONS[f.occ].th, cs: styleOf(f) }, null); if (step === STYLE_STEP) paintThumbs(); }); };
   repaintOn(cv, repaint);
   // A refused field: its line is read out (role alert), the field says it is wrong and points at the line, until it is typed in again.
   const errs = {}; const err = (k) => (errs[k] = h('p', { class: 'err', id: 'err-' + k, role: 'alert' }));
@@ -356,7 +351,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   // keyboard ends the syllable by itself); it goes to the next step only when nothing is being composed.
   const onward = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (!e.isComposing && e.keyCode !== 229) ahead(); };
   const toIn = h('input', { type: 'text', id: 'to', maxlength: 24, autocomplete: 'off', enterkeyhint: 'next', placeholder: ME ? '예: 하늘' : '예: 민지', 'aria-describedby': 'err-to', value: f.to, oninput: () => typed('to', toIn), onkeydown: onward });
-  const msgIn = h('input', { type: 'text', id: 'msg', maxlength: 80, autocomplete: 'off', enterkeyhint: 'next', placeholder: (OCCASIONS[f.occ] || OCCASIONS.bday).hint, 'aria-describedby': 'err-msg', value: f.msg, oninput: () => typed('msg', msgIn), onkeydown: onward });
+  const msgIn = h('input', { type: 'text', id: 'msg', maxlength: 80, autocomplete: 'off', enterkeyhint: 'next', placeholder: softOf(f.occ), 'aria-describedby': 'err-msg', value: f.msg, oninput: () => typed('msg', msgIn), onkeydown: onward });
   const fromIn = h('input', { type: 'text', id: 'from', maxlength: 24, autocomplete: 'off', enterkeyhint: 'next', placeholder: '예: 동아리 친구들', 'aria-describedby': 'err-from', value: f.from, oninput: () => typed('from', fromIn), onkeydown: onward });
   const fields = ME ? { to: toIn, msg: msgIn } : { to: toIn, msg: msgIn, from: fromIn };
   const occRow = h('div', { class: 'chips', role: 'group', 'aria-label': ME ? '무엇을 걸까요' : '무슨 날' });
@@ -369,7 +364,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
     if (!norm(msgIn.value) || seeds.has(norm(msgIn.value))) { msgIn.value = x.msg; f.msg = x.msg; flag(msgIn, false); if (errs.msg) errs.msg.textContent = ''; msgIn.dispatchEvent?.(new Event('input')); }
     paintKind(); repaint(); onOn();
   } }, x.name)));
-  const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = OCCASIONS[k].hint; paintOcc(); repaint(); onOn(); } }, icon(OCCASIONS[k].icon), OCCASIONS[k].name))); };
+  const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = softOf(k); paintOcc(); repaint(); onOn(); } }, icon(OCCASIONS[k].icon), OCCASIONS[k].name))); };
   // 카드 스타일 (2026-11-28, the owner: "다양한 스타일을 선택할수있게"): the first thing on the second step, right under the held preview, so the
   // six styles are in sight when the step opens on a 375x812 phone (D1: a row that scrolls sideways there, the chosen one brought into view
   // and the next one peeking at the edge; three to a row beside the preview on a desk). One card a style in CARD_STYLES order, each a small
@@ -627,7 +622,7 @@ function whereBlock(g, { owner: own = false } = {}) {
   const line = h('p', { class: 'where' }, icon('pin'), h('b', { text: screenName(g.scr) }), zone ? ' · ' + zone : '', ' ', tag);
   const when = h('p', { class: 'fine whenl', text: windowText(g.a, g.b) + ' · ' + hours + ' · 누가 그 화면을 켜면 빈 거리 전광판으로 옮겨요' });
   const scene = h('canvas', { class: 'preview scene', width: 1024, height: 576, role: 'img', 'aria-label': `${screenName(g.scr)}에 걸린 ${boardTitle(g)}` });
-  const paint = () => paintStreet(scene, g, streetImg(paint)); repaintOn(scene, paint)();
+  const paint = () => paintStreet(scene, g, null); repaintOn(scene, paint)(); // giftscene.js draws the street itself (no photo to fetch)
   const label = () => { const l = plazaLook(g, now()); return l === 'live' ? '3D 광장에서 내 전광판 보기' : l === 'replay' ? (now() < Number(g.a) ? '3D 광장에서 미리 보기' : '3D 광장에서 다시 보기') : ''; };
   const go = h('a', { class: 'btn go3d', href: '/?gb=' + g.id, onclick: (e) => { beacon(g.id, 'go'); toPlaza(e, 'go', g.id); } });
   const paintGo = () => { const t = label(); go.hidden = !t; return t ? [icon('map'), t] : ''; };
@@ -844,6 +839,7 @@ function visit(g, { preview = false, swap = null } = {}) {
     const right = swap?.right || h('div', {}, paper, cta(g));
     if (swap) swapLeft(swap, left, null);
     else put(top(ME), back, h('div', { class: 'cols' }, left, right), foot());
+    setBar(actBar(g, { paper }));
     // A 점등식 board: at its start the page becomes the board (the reveal), and at midnight of its day the hidden preview says the time.
     // Any other board turns at 00:00 of its day too when the page came without its line (g.hide: the Worker keeps the line and the sender
     // from anyone but the owner until the reveal, giftrules.js publicView): at the reveal the page reads the board again (one GET; a few
@@ -898,6 +894,7 @@ function visit(g, { preview = false, swap = null } = {}) {
   const posted = card(h('h2', {}, icon('board'), '광장에 걸린 글'), h('p', { class: 'big', style: 'font-size:22px', text: toLine(g) }), h('p', { style: 'font-weight:800;margin:4px 0', text: g.msg || O.hint }), g.from && !ME ? h('p', { class: 'sub', text: 'From. ' + g.from }) : null, rp);
   if (swap) swapLeft(swap, left, posted);
   else put(top(ME), back, h('div', { class: 'cols' }, left, h('div', {}, posted, paper, cta(g))), foot());
+  setBar(actBar(g, { st, paper }));
 }
 // The page turning by itself (visit swap): the new left column in place of the old one, the 📺 card (or nothing) at the top of the right
 // column. The 롤링페이퍼 card is never taken out of the page. When the person is in it (a field focused or holding text) it is kept where
@@ -912,6 +909,48 @@ function swapLeft(swap, left, lead) {
   const y1 = inPaper ? swap.paper.getBoundingClientRect?.().top : NaN;
   if (Number.isFinite(y0) && Number.isFinite(y1) && y1 !== y0) { try { window.scrollBy(0, y1 - y0); } catch { /* the page stays where it is */ } }
   if (at && fields.includes(at) && document.activeElement !== at) { try { at.focus({ preventScroll: true }); } catch { /* focus stays */ } }
+}
+// ---- the recipient page's action bar (2026-11-29, the owner's review) --------------------------------------------------------------
+// Fixed at the foot of the recipient page (and of the owner's "받는 사람에게 보이는 화면" preview, so the owner sees what is shown), three
+// things in this order: ① a line in the 롤링페이퍼 (the form below: no sign-in, a nickname and a line), ② the 15-second film saved or shared
+// (saveVideo: the share sheet with the file where the phone takes it, else a download; in an app's own browser, which can do neither, a
+// short how-to), ③ a free board of one's own (/gift, the gold one). Before the reveal there is no film yet: ② says when it opens and does
+// nothing. The owner's own page keeps its own actions (링크 보내기 first) and has no bar. While a field has the cursor, or the keyboard
+// takes the screen, the bar steps aside so it never covers what is being typed.
+let BAR = null;
+const IN_APP_SAVE = '오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장하세요';
+const inAppNow = () => { const ua = navigator?.userAgent; return isInAppWebView(ua) || inAppBrowser(ua); };
+function setBar(bar) {
+  BAR?.remove(); BAR = bar;
+  if (bar) $app.append(bar);
+  try { document.documentElement.classList[bar ? 'add' : 'remove']('hasbar'); } catch { /* a page without classes */ }
+}
+function barAside() {
+  if (!BAR) return;
+  const a = document.activeElement, typing = !!a?.matches?.('input, textarea, select, [contenteditable]');
+  const vv = window.visualViewport, keys = !!vv && Number(window.innerHeight) > 0 && vv.height < window.innerHeight * 0.75; // a phone's keyboard is up
+  BAR.className = 'actbar' + (typing || keys ? ' off' : '');
+}
+document.addEventListener('focusin', barAside);
+document.addEventListener('focusout', () => setTimeout(barAside, 0)); // the next field may take the cursor right after
+try { window.visualViewport?.addEventListener('resize', barAside); } catch { /* no visual viewport: focus alone decides */ }
+function actBar(g, { st = null, paper = null } = {}) {
+  const ME = isMe(g), note = h('p', { class: 'okmsg', role: 'status' });
+  const word = ME ? '응원 메시지' : '롤링페이퍼';
+  const line = h('button', { class: 'btn', type: 'button', onclick: () => {
+    const field = g.takes ? paper?.paperField : null;
+    try { paper?.scrollIntoView?.({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch { /* the page stays */ }
+    if (field) setTimeout(() => { try { field.focus({ preventScroll: true }); } catch { field.focus(); } }, 350); // after the scroll, so the keyboard does not jump it
+  } }, icon('envelope'), g.takes ? word + ' 한 줄 남기기' : word + ' 보기');
+  const film = st
+    ? h('button', { class: 'btn', type: 'button', onclick: () => {
+      if (inAppNow()) { say(note, IN_APP_SAVE, true); return; }
+      try { st.box.scrollIntoView?.({ block: 'center' }); } catch { /* the film is on the page either way */ }
+      saveVideo(g, st, film, note);
+    } }, icon('share'), h('span', {}, '15초 축하 영상 ', h('span', { class: 'nw', text: '저장·공유' }))) // a narrow phone breaks it before 저장·공유, never inside
+    : h('button', { class: 'btn', type: 'button', disabled: true, 'aria-label': '15초 축하 영상 저장·공유 · ' + dayText(g.day) + '에 열려요' }, icon('film'), h('span', {}, '15초 영상 ', h('span', { class: 'nw', text: dayText(g.day).replace(/ \(.\)$/, '') + '에 열려요' })));
+  const give = h('a', { class: 'btn gold', href: '/gift?ref=' + g.id, onclick: () => beacon(g.id, 'cta') }, icon('gift'), '나도 친구에게 무료로 전광판 선물하기');
+  return h('div', { class: 'actbar', role: 'region', 'aria-label': '이 페이지에서 할 수 있는 일' }, h('div', { class: 'in' }, note, line, film, give));
 }
 // ---- 실사 축하 영상 (realvideo.js) -----------------------------------------------------------------------------------------------
 // The owner's card: the seven AI scenes (their stills from /assets/plates/, versioned by index.json); a scene's video and corner track
@@ -1172,11 +1211,27 @@ function towerCard(g) {
   };
   // soon: only minutes inside the 5-minute lead are left in the list (the ones gone by, and the one going on, are not shown).
   const WHY = { hour: '정각은 기념일 팀', gold: '9시 팀', taken: '찬 자리', soon: '곧 시작', sold: '매진', day: '그날 이미 고름' };
-  const pick = (s, how, msg = '') => {
+  // The picker (2026-11-29: a 24-hour window is 1,440 minutes, 오래 걸기 4,320): a day (only when the window touches two or more), an
+  // hour (chips, greyed when none of its minutes can be picked), then the minutes of that hour in one select. want: the minute to show
+  // again (a refusal redraws the same hour), else the first free one.
+  const pick = (s, how, msg = '', want = 0) => {
     if (busy) return;
     const note = h('p', { class: 'okmsg', role: 'status' }), sel = h('select', { 'aria-label': '메인 타워에 올릴 1분' }), t0 = now();
-    for (const x of s.minutes.filter((x) => x.m > t0)) { const o = h('option', { value: String(x.m), text: towerWhen(g, x.m) + (x.why ? ' · ' + (WHY[x.why] || '고를 수 없음') : '') }); if (x.why) o.setAttribute('disabled', ''); sel.append(o); }
-    const first = s.minutes.find((x) => !x.why && x.m > t0); if (first) sel.value = String(first.m);
+    const bands = towerBands(s.minutes.filter((x) => x.m > t0)), firstFree = (d) => Math.max(0, bands[d].hours.findIndex((y) => y.free > 0));
+    let at = towerBandOf(bands, want);
+    const dayRow = bands.length > 1 ? h('div', { class: 'chips', role: 'group', 'aria-label': '날짜' }) : null;
+    const hourRow = h('div', { class: 'chips hours', role: 'group', 'aria-label': '시간대' }), count = h('p', { class: 'fine', 'aria-live': 'polite' });
+    const paint = (keep = 0) => {
+      const d = bands[at.d], b = d?.hours[at.i];
+      dayRow?.replaceChildren(...bands.map((x, j) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(j === at.d), disabled: !x.hours.some((y) => y.free > 0),
+        onclick: () => { at = { d: j, i: firstFree(j) }; paint(); } }, dayText(x.day))));
+      hourRow.replaceChildren(...(d?.hours || []).map((y, i) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(i === at.i), disabled: !y.free,
+        'aria-label': `${y.h}시대 · ${y.free ? '고를 수 있는 1분 ' + y.free + '개' : '고를 수 없음'}`, onclick: () => { at = { d: at.d, i }; paint(); } }, String(y.h).padStart(2, '0') + '시')));
+      sel.replaceChildren(...(b?.list || []).map((x) => { const o = h('option', { value: String(x.m), text: towerClock(x.m) + (x.why ? ' · ' + (WHY[x.why] || '고를 수 없음') : '') }); if (x.why) o.setAttribute('disabled', ''); return o; }));
+      const first = b?.list.find((x) => x.m === keep && !x.why) || b?.list.find((x) => !x.why); if (first) sel.value = String(first.m);
+      count.textContent = b ? `${bands.length > 1 ? dayText(d.day) + ' ' : ''}${String(b.h).padStart(2, '0')}시대 · 고를 수 있는 1분 ${b.free}개` : '';
+    };
+    paint(want);
     const back = h('button', { class: 'linkbtn', type: 'button', onclick: () => { if (!busy) draw(last); } }, icon('chevronLeft'), '돌아가기');
     const go = h('button', { class: 'btn gold', type: 'button' }, how === 'points' ? `이 1분으로 올리기 · ${TOWER.price.toLocaleString('en-US')}포인트` : '이 1분으로 올리기');
     go.addEventListener('click', async () => {
@@ -1189,7 +1244,7 @@ function towerCard(g) {
       if (r.taken || r.days) { // the fresh list: the taken minute greyed, or the card when nothing is left to pick
         last = { ...last, taken: r.taken || last.taken, days: r.days || last.days };
         const fresh = stateOf(last);
-        if (fresh.state === 'open') pick(fresh, how, r.error); else draw(last, r.error);
+        if (fresh.state === 'open') pick(fresh, how, r.error, Number(sel.value)); else draw(last, r.error);
         return;
       }
       say(note, r.error || '처리하지 못했어요. 잠시 뒤 다시 해 주세요.');
@@ -1197,7 +1252,7 @@ function towerCard(g) {
     box.replaceChildren(...[h('h2', {}, icon('building'), '메인 타워에 올릴 1분'), h('p', { class: 'fine', text: '이 전광판이 걸리는 시간 안에서 골라요. 정각과 밤 9시대는 응원 팀의 자리예요.' }),
       how === 'points' ? h('p', { class: 'sub', text: `누르면 응원 포인트 ${TOWER.price.toLocaleString('en-US')}이 바로 빠져요. 그 1분 전에 전광판이 가려지거나 지워지면 돌려드려요.` }) : null,
       how === 'paid' ? h('p', { class: 'sub', text: '결제한 메인 타워 주인공으로 올려요. 그 1분 전에 전광판이 가려지거나 지워지면 1분은 풀리고 포인트로 돌려드리지 않아요. 환불은 결제의 취소와 환불 규정을 따라요.' }) : null,
-      sel, h('div', { style: 'height:8px' }), go, note, h('div', { style: 'text-align:center;margin-top:8px' }, back)].filter(Boolean)); // a null would print as "null"
+      dayRow, dayRow ? h('div', { style: 'height:8px' }) : null, hourRow, count, sel, h('div', { style: 'height:8px' }), go, note, h('div', { style: 'text-align:center;margin-top:8px' }, back)].filter(Boolean)); // a null would print as "null"
     if (msg) say(note, msg);
   };
   (async () => {
@@ -1245,7 +1300,9 @@ function paperCard(g, sent = null) {
     try { sent?.(); } catch { /* the line went */ }
   } }, h('div', { class: 'field' }, nick), h('div', { class: 'field' }, h('div', { class: 'label' }, '메시지', cnt), txt), btn, msg,
   h('p', { class: 'fine', text: '닉네임과 메시지는 링크를 받은 사람 누구나 볼 수 있어요. 계정 번호는 다른 사람에게 보이지 않아요. 한 사람이 3개까지 남길 수 있고, 그날이 지나고 7일 뒤에 지워져요.' }));
-  return card(head(), list, h('div', { style: 'height:12px' }), form);
+  const box = card(head(), list, h('div', { style: 'height:12px' }), form);
+  box.paperField = txt; // the action bar's 롤링페이퍼 한 줄 남기기 brings the cursor here
+  return box;
 }
 
 // ---- start ----------------------------------------------------------------------------------------------------------------------
