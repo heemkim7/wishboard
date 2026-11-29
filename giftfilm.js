@@ -6,6 +6,7 @@
 // recordCanvas is shared with the plaza's 3D recording (gift.js): MP4 where MediaRecorder makes it, WebM otherwise.
 import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, paintBrand, brandHost } from './giftrules.js';
 import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611291248';
+import { crowdLook, paintNeonRect } from './crowdart.js?v=202611291248';
 
 export const FILM_MS = 15000;
 // The longest a recording waits for the board's card style and its fonts (boards/index.js cardReady) before it starts; past it the board
@@ -46,6 +47,20 @@ function buildScene(seed) {
   const crowd = Array.from({ length: 7 }, (_, i) => ({ x: (i + 0.5) / 7 + (r() - 0.5) * 0.05, row: i % 2, sp: (i % 3) % 3, ph: r() * 6, f: 2.2 + r() * 1.6, hood: HOODIE[(r() * HOODIE.length) | 0], arm: r() < 0.5 }));
   return { side, stars, sky, bursts, confetti, crowd, endWin };
 }
+// 협동 승격 (2026-11-29): the bursts a tier-2 or tier-3 board adds, in its own colours (crowdart.js crowdLook: the day's neon and gold), from
+// the moment the camera arrives (7.4 s) to the end, bigger and fuller than the street's own. Drawn from their own seed, so the street's
+// scene (buildScene) stays the very same for a tier-1 board. -> [] at tier 1. FILM_CROWD: how many per tier (the film's particle cap).
+export const FILM_CROWD = Object.freeze({ 2: 8, 3: 12 });
+export function crowdBursts(seed, look) {
+  const n = FILM_CROWD[look?.tier] || 0;
+  if (!n) return [];
+  const r = seeded('film-crowd:' + seed), out = [];
+  for (let i = 0; i < n; i++) {
+    const t0 = 7.4 + (i * 5.2) / n + r() * 0.3, side = i % 2 ? 1 : -1; // the last one has gone out before the fade to black
+    out.push({ t0, u: side * (0.45 + r() * 0.45), v: -0.3 - r() * 0.75, c: i % 3 === 2 ? look.alt : look.hex, c2: i % 3 === 2 ? look.hex : look.alt, n: 56 + ((r() * 18) | 0), sp: 0.19 + r() * 0.08, rot: r() * 6 });
+  }
+  return out;
+}
 
 // The camera: forward down the street (ease in and out over 0..9.2 s), rising from street level to the board's height, then a slow
 // drift while the party runs. Returns { z, y, x }.
@@ -57,6 +72,10 @@ function cam(t, W, f) {
 
 export function createFilm(canvas, gift, opts = {}) {
   const g = canvas.getContext('2d'), scene = buildScene(gift?.id || gift?.to || 'gift');
+  // the tier's look (a film is the same for everyone who plays or saves it: prefers-reduced-motion is not read here; the board on
+  // `board` carries the frame and badge itself, giftart.js paintGift)
+  const look = crowdLook(gift, { motion: true });
+  const bursts = look.frame ? scene.bursts.concat(crowdBursts(gift?.id || gift?.to || 'gift', look)) : scene.bursts;
   const board = document.createElement('canvas'); board.width = 1024; board.height = 576;
   paintGift(board, gift);
   // its card style and fonts, once they are here (the frames copy this canvas); ready() lets a recording wait for it
@@ -91,6 +110,7 @@ export function createFilm(canvas, gift, opts = {}) {
       const pad = sc * 0.6;
       g.fillStyle = '#000000'; g.fillRect(bx0 - pad, by0 - pad, bx1 - bx0 + pad * 2, by1 - by0 + pad * 2); // the board's black frame (no glow: A. LED 전광판, 2026-11-28)
       g.drawImage(board, bx0, by0, bx1 - bx0, by1 - by0);
+      if (look.frame) paintNeonRect(g, bx0 - pad, by0 - pad, bx1 - bx0 + pad * 2, by1 - by0 + pad * 2, look.hex, Math.max(1.5, pad * 0.5), 0.75 + 0.25 * Math.sin(t * 4)); // the tier's neon, breathing
     }
     // The side buildings, far to near: the face along the street (a trapezoid), its windows and neon boards, then its front.
     for (const b of scene.side) {
@@ -121,7 +141,7 @@ export function createFilm(canvas, gift, opts = {}) {
     const [bx0, by0] = P(-BOARD.w / 2, BOARD.y + BOARD.h / 2, Z_END), [bx1, by1] = P(BOARD.w / 2, BOARD.y - BOARD.h / 2, Z_END);
     const bcx = (bx0 + bx1) / 2, bcy = (by0 + by1) / 2, bw = bx1 - bx0;
     g.save(); g.globalCompositeOperation = 'lighter';
-    for (const s of scene.bursts) {
+    for (const s of bursts) {
       const age = t - s.t0; if (age < 0 || age > 2.2) continue;
       const ox = bcx + s.u * bw * 0.62, oy = bcy + s.v * bw * 0.7, life = 1 - age / 2.2, R = W * s.sp, glide = (1 - Math.exp(-2.4 * age)) / 2.4;
       if (age < 0.18) { g.fillStyle = s.c; g.globalAlpha = 1 - age / 0.18; g.beginPath(); g.arc(ox, oy, W * 0.05 * (age / 0.18 + 0.3), 0, Math.PI * 2); g.fill(); }

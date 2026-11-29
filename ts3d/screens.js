@@ -10,6 +10,7 @@ import { ADS, adView, adWorld, linkHost } from '../adsale.js';
 import { SEASONS } from '../seasons.js';
 import { GIFT_ID, GIFT_SCREENS, OCCASIONS, GIFT_THEMES, placeGifts, turnOf, giftScreen, cerTeaser, cerClock, toLine, isMe, styleOf } from '../giftrules.js';
 import { paintGift, paintWelcome, paintTeaser, onBoards } from '../giftart.js?v=202611291248';
+import { crowdTierOf, neonOf } from '../crowdart.js?v=202611291248';
 import { WELCOME } from '../ftue.js?v=202611291248';
 import { TOWER, towerAt, towerKey, towerWire } from '../towerrules.js';
 
@@ -311,11 +312,11 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
     // A screen whose gift changed turn, or whose words came new with the list (setGifts blanks giftKey; a board alone on its screen has no turn to wait for).
     for (let i = 0; i < lastNear.length && left > 0; i++) { const b = lastNear[i].b, g = b.gifts ? giftAt(b) : null; if (g && g.id !== b.giftKey) { paint(b); left--; } }
   }
-  const giftClean = (g) => (g && GIFT_ID.test(String(g.id || '')) ? { id: String(g.id), to: chars(g.to, 12), from: chars(g.from, 12), occ: OCCASIONS[g.occ] ? String(g.occ) : 'bday', msg: chars(g.msg, 40), th: GIFT_THEMES[g.th] ? String(g.th) : '', cs: styleOf(g), scr: giftScreen(g.scr) ? String(g.scr) : '', a: Number(g.a) || 0, b: Number(g.b) || 0, n: Math.max(0, Math.floor(Number(g.n) || 0)) } : null);
-  /** list: /rt/world's gifts (live now). The same list again does nothing. */
+  const giftClean = (g) => (g && GIFT_ID.test(String(g.id || '')) ? { id: String(g.id), to: chars(g.to, 12), from: chars(g.from, 12), occ: OCCASIONS[g.occ] ? String(g.occ) : 'bday', msg: chars(g.msg, 40), th: GIFT_THEMES[g.th] ? String(g.th) : '', cs: styleOf(g), scr: giftScreen(g.scr) ? String(g.scr) : '', a: Number(g.a) || 0, b: Number(g.b) || 0, n: Math.max(0, Math.floor(Number(g.n) || 0)), ct: crowdTierOf(g) } : null);
+  /** list: /rt/world's gifts (live now; ct, the co-op tier, missing reads as 1). The same list again does nothing. */
   function setGifts(list) {
     const next = (Array.isArray(list) ? list : []).map(giftClean).filter(Boolean).slice(0, 200);
-    const sig = next.map((g) => [g.id, g.n, g.msg, g.to, g.th, g.cs].join('\u0001')).join('\u0002');
+    const sig = next.map((g) => [g.id, g.n, g.msg, g.to, g.th, g.cs, g.ct].join('\u0001')).join('\u0002');
     if (sig === setGifts.sig) return false;
     setGifts.sig = sig;
     gifts.clear(); for (const g of next) gifts.set(g.id, g);
@@ -406,11 +407,31 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
   const TOWER_SET = new Set(TOWER.slots);
   const towerNow = (b) => (TOWER_SET.has(b.slotId) && tower.length ? towerAt(tower, nowMs()) : null);
   const mainKey = (b) => { const te = towerNow(b); return te ? 'tw|' + towerKey(te) : primeKey(primeNow(b)); };
+  // 협동 승격 (2026-11-29): the tower's entry carries no tier of its own unless the Worker adds ct to it; the same board on today's list
+  // (gifts) does, so the gold badge of a tier-3 board shows on the tower too.
   function paintTower(b, e) {
     if (b.wish) dropWish(b);
     b.kingOn = 0; b.primeKey = 'tw|' + towerKey(e); b.primeName = ''; b.towerE = e;
-    paintGift(b.canvas, e);
+    const ct = Math.max(crowdTierOf(e), gifts.get(String(e.id))?.ct || 1);
+    paintGift(b.canvas, ct > 1 ? { ...e, ct } : e);
+    crowdMark(b, ct, e);
     remember(b.canvas); b.tex.needsUpdate = true;
+  }
+  // b.crowdCt / b.crowdHex: the co-op tier of the gift board this screen shows (0: none), read by crowdNear for the plaza's sparkles.
+  function crowdMark(b, ct, g) { b.crowdCt = ct >= 2 ? ct : 0; b.crowdHex = b.crowdCt ? (ct >= 3 ? '#ffcf5a' : neonOf(g)) : ''; }
+  // The nearest screen (by update()'s nearest-first list) showing a tier-2+ gift board within d2 (squared metres) of the camera. -> CROWD_AT
+  // (reused: { slot, ct, hex }) or null. Called on the plaza's sparkle cadence (seconds apart), never per frame.
+  const CROWD_AT = { slot: '', ct: 0, hex: '' };
+  function crowdNear(d2 = Infinity) {
+    for (let i = 0; i < lastNear.length; i++) {
+      const row = lastNear[i];
+      if (row.d > d2) break;
+      const b = row.b;
+      if (!b?.crowdCt || b.shared || !b.mounts.length || (!b.giftKey && !b.towerE) || b.cerKey) continue;
+      CROWD_AT.slot = b.slotId; CROWD_AT.ct = b.crowdCt; CROWD_AT.hex = b.crowdHex;
+      return CROWD_AT;
+    }
+    return null;
   }
   /** list: [{ id, m, to, from, occ, msg, th }] (/rt/world tower, with the pushes merged by main.js). The same list again does nothing. */
   function setTower(list) {
@@ -443,7 +464,7 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
   function paint(b) {
     const te = towerNow(b);
     if (te) { paintTower(b, te); return; }
-    b.towerE = null;
+    b.towerE = null; b.crowdCt = 0;
     const pe = primeNow(b);
     if (pe) { paintTeam(b, pe); return; }
     b.primeKey = ''; b.primeName = '';
@@ -454,7 +475,7 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
       b.kingOn = 0; b.giftKey = gift.id; b.cerKey = cerShown(gift, now); b.cerSec = b.cerKey ? cerSec(now) : 0;
       if (gift.welcome) paintWelcome(b.canvas, gift.card ? { name: gift.to, line: gift.card.line, chip: gift.card.chip } : { name: gift.to, line: WELCOME.line });
       else if (b.cerKey) paintTeaser(b.canvas, cerTeaser(gift, now, giftPin.cer));
-      else paintGift(b.canvas, gift);
+      else { paintGift(b.canvas, gift); crowdMark(b, crowdTierOf(gift), gift); } // a tier-2+ board: the neon frame (and badge) on its canvas
       remember(b.canvas); b.tex.needsUpdate = true;
       return;
     }
@@ -925,7 +946,7 @@ export function createBoards({ renderer, kitMats, onBurst, pick, quality }) {
     }
   }
 
-  return { boards, ensure, mount, unmount, set, expire, get: (id) => boards.get(id), worldPos, face, setTicker, setOps, setSeason, repaintAll, update, accentOf, tickerCanvas, watchShow, setShow, setAir, setKing, setDecals, setWishes, pinWish, setGifts, pinGift, pinWelcome, giftSlot, giftOn, giftScreens, cerLit, setPrime, setTower, towerSlot, primeOf: (id) => { const b = boards.get(id); return b && !towerNow(b) ? primeNow(b) : null; }, towerOf: (id) => { const b = boards.get(id); return (b && towerNow(b)?.id) || ''; }, decalsOf: (id) => (boards.get(id)?.decals || []).slice(), setRim };
+  return { boards, ensure, mount, unmount, set, expire, get: (id) => boards.get(id), worldPos, face, setTicker, setOps, setSeason, repaintAll, update, accentOf, tickerCanvas, watchShow, setShow, setAir, setKing, setDecals, setWishes, pinWish, setGifts, pinGift, pinWelcome, giftSlot, giftOn, giftScreens, cerLit, crowdNear, setPrime, setTower, towerSlot, primeOf: (id) => { const b = boards.get(id); return b && !towerNow(b) ? primeNow(b) : null; }, towerOf: (id) => { const b = boards.get(id); return (b && towerNow(b)?.id) || ''; }, decalsOf: (id) => (boards.get(id)?.decals || []).slice(), setRim };
 }
 
 // ---- ad-only screens AD_1..AD_5 (adsale.js) -------------------------------------------------------------------------

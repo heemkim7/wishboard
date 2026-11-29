@@ -12,6 +12,7 @@ import { OCCASIONS, GIFT_THEMES, CER_TEXT, toLine, isMe } from './giftrules.js';
 import { ICONS } from './uiicons.js?v=202611291248';
 import { drawCard, cardReady, onBoards, loadBoard } from './boards/index.js?v=202611291248';
 import { paintScene } from './giftscene.js?v=202611291248';
+import { paintCrowd, crowdTierOf } from './crowdart.js?v=202611291248';
 export { cardReady, onBoards, loadBoard };
 
 export const GIFT_SANS = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
@@ -102,9 +103,30 @@ function paintBand(c, W, H, k, pad, words) {
 // A board in its card style (g.cs, boards/index.js), or the LED board while that style is still on its way. g: { id, to, from, occ, msg,
 // th, cs, n, day }. opts: { brand: the link card (the virtual plaza's name on it) }; the LED board's own options (strip, chip) are
 // paintLed's.
+// 협동 승격 (2026-11-29): g.ct 2 or 3 (the view's tier) adds crowdart.js's overlay, the neon frame and at 3 the gold 메인 타워 badge, over
+// whichever style or the LED board was drawn; a tier-1 board is drawn exactly as before. The fireworks are the moving painters' own.
 export function paintGift(canvas, g = {}, opts = {}) {
-  if (drawCard(canvas, g, opts)) return;
-  paintLed(canvas, g, opts);
+  if (!drawCard(canvas, g, opts)) paintLed(canvas, g, opts);
+  paintCrowd(canvas, g);
+}
+/**
+ * 잠긴 단계 미리보기 (2026-11-29, for the progress card the gift page builds): board g drawn as it looks at `tier` (2 or 3), under a veil
+ * with a padlock when `locked` (the tier is not reached yet). Static: the frame and badge, no fireworks. Not wired into any page here.
+ */
+export function paintTierPreview(canvas, g = {}, tier = 2, { locked = true } = {}) {
+  const want = Math.min(3, Math.max(2, Math.floor(Number(tier) || 2)));
+  paintGift(canvas, { ...g, ct: Math.max(want, crowdTierOf(g)) });
+  if (!locked) return;
+  const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height, k = Math.min(W / 1024, H / 576);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = 'rgba(0,0,0,0.58)'; c.fillRect(0, 0, W, H);
+  // the padlock: a body and its shackle, flat white
+  const s = 120 * k, x = W / 2 - s / 2, y = H / 2 - s * 0.2;
+  c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(2, 14 * k); c.lineCap = 'round';
+  c.beginPath(); c.arc(W / 2, y, s * 0.3, Math.PI, 0); c.lineTo(W / 2 + s * 0.3, y + s * 0.1); c.moveTo(W / 2 - s * 0.3, y + s * 0.1); c.lineTo(W / 2 - s * 0.3, y); c.stroke();
+  c.fillStyle = '#ffffff'; c.fillRect(x, y + s * 0.08, s, s * 0.72);
+  c.fillStyle = '#000000'; c.fillRect(W / 2 - 6 * k, y + s * 0.3, 12 * k, s * 0.26);
+  c.restore();
 }
 // The LED board. g: { id, to, from, occ, msg, th, n, lk }. opts: { strip: the band's words in place of From and the count, chip: false to
 // drop the "선물 전광판" label, brand: the link card's band (adds the virtual plaza's name), glow: kept for old callers, draws nothing }.
@@ -138,8 +160,9 @@ export function paintLed(canvas, g = {}, opts = {}) {
 // 어디에 걸리나 (giftpage.js: the maker's live preview, the board page's head): the board as a billboard high on a tower in a night square
 // like Times Square (giftscene.js, 2026-11-29; it used to be laid slanted on a photo of the 3D street, which read as broken). The board is
 // paintGift's card in its style (or the LED board until the style has come), set front-facing and whole. img is kept in the signature for
-// old callers and not read (icons/street.jpg stays for the boot card).
-export function paintStreet(canvas, g = {}, img = null, opts = {}) { paintScene(canvas, (cv) => paintGift(cv, g, opts)); }
+// old callers and not read (icons/street.jpg stays for the boot card). g goes to the scene too: its tier (ct) lights the halo in the
+// board's neon and sets off fireworks beside it (giftscene.js, 2026-11-29).
+export function paintStreet(canvas, g = {}, img = null, opts = {}) { paintScene(canvas, (cv) => paintGift(cv, g, opts), g); }
 
 // 환영 전광판 (ts3d/screens.js pinWelcome): the newcomer's own name on a plaza screen, drawn on their device only. name is cut to 12 code
 // points here; line is the fixed words under it (ftue.js WELCOME.line). The gift board's ground, labels and fonts, in the 밤하늘 theme.
