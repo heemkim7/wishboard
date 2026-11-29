@@ -5,7 +5,7 @@
 // The gift beacons (giftpage.js beacon -> /rt/gift/<id>/seen, the board's own daily counts in giftsrv.js) stay as they are. Some of them
 // mark the same moment (made, msg, ev:share / ev:reshare, ev:save, ev:real_made / real_save / real_share): those count once per board,
 // device and day for the board's own numbers; these count every press, per KST day, for the funnel.
-import { trackEvent } from './analytics.js?v=202611292220';
+import { trackEvent } from './analytics.js?v=202611300006';
 import { paperProps, keptHow } from './plaza-account.js';
 import { doorProps } from './doorrules.js'; // the Worker bundles it: no query
 
