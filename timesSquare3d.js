@@ -36,6 +36,7 @@ import { freeFrame } from './ts3d/freeframe.js?v=202611291248';
 import { deviceFacts, dprCap, phoneLike, plazaTier } from './ts3d/quality.js?v=202611291248';
 import { radioAt, seenDancer, isDancing, isSustained, nearDancers, resendDue, NEAR_M } from './dance.js?v=202611291248';
 import { nowMs } from './live.js';
+import { crowdSparks, CROWD_GOLD } from './crowdart.js?v=202611291248';
 import { RETURN_MS, glideMs, easeOutCubic, easeInOutCubic, tweenU, focusOptions, cineCancels, behindCar, followYawRate, chaseYawRate, CHASE, stickFrame, dragSpeed, viewDragged, portraitFov, fitDistance, BALLOON_LOOK, balloonLook, reverseTime, driveView, driveWiden, driveCamera, easeCamDist, shortenFocus, pickNearBoard, boardPrompt, proximityKey, tapRoute, EMOTE_GAP_MS, cooldownOk, isGiftBoard, FIREWORK, fadeOldest, fireworkAlpha, fireworkDone, SPARK, sparkGlide, sparkDrop, celebrationDue, faceAbove, celebrationPlan, fanVelocity, frameDistance, boardRange, boardVantage, facesBlock, cerShotPose, cerSpread, cerPhotoPose, cerLabels, CER_PHOTO } from './camrig.js?v=202611291248';
 
 export { paintBillboard, THEMES, LAYOUT, PLOT_SLOTS, groundHeight, EMOTES, AVATAR_COLORS, STARTER_COLORS, taxiTrainMult, applyTaxiHardHit };
@@ -611,6 +612,23 @@ void main(){
     f.pts.material.dispose();
     f.flash.material.dispose();
     fireworks.splice(i, 1);
+  }
+  // 협동 승격 (2026-11-29): a gift board at tier 2 or 3 (its ct; the neon frame and the badge are on its canvas, giftart.js paintGift) also
+  // sparkles: one small round burst (burst(), so FIREWORK's cap and fade hold) by a top corner of the nearest such screen, every
+  // crowdSparks(quality).every s, corners in turn, gold every other time at tier 3. Only the nearest board within reach, one at a time;
+  // the phone tier ('low') fires a few sparks seldom; none under prefers-reduced-motion. Nothing is made between bursts.
+  let crowdAcc = 0, crowdSide = 0;
+  function crowdStep(dt) {
+    crowdAcc += dt;
+    const plan = crowdSparks(quality, calm.matches);
+    if (!plan || crowdAcc < plan.every) return;
+    crowdAcc = 0;
+    const near = boards.crowdNear?.(plan.reach * plan.reach);
+    const f = near ? boards.face(near.slot) : null;
+    if (!f) return;
+    crowdSide ^= 1;
+    const at = f.pos.addScaledVector(f.right, (crowdSide ? 0.46 : -0.46) * f.w).addScaledVector(f.up, f.h * 0.5 + 0.8).addScaledVector(f.normal, 0.9);
+    burst(at, near.ct >= 3 && crowdSide ? CROWD_GOLD : near.hex, plan.n, plan.power);
   }
 
   // ---- markers (taxi pickup / drop-off / waypoint) ------------------------------------------
@@ -2462,6 +2480,7 @@ void main(){
     tsq?.update(dt, t);
     marks?.update(dt, t, camera.position, pos);
     boards.update(dt, camera.position);
+    crowdStep(dt);
     adScreens.update(dt, camera, adOccluded);
     stepPlaza(dt, t);
     updateStars(now, t);

@@ -10,7 +10,13 @@
 //   - the crowd far below, near the camera: heads tipped up, a few phones raised showing the board
 // The scene's light (gradients, glows) lives here, not in giftart.js: the boards themselves stay flat (test/style-tokens.test.mjs).
 // Cheap: the sky, towers, ticker and crowd are drawn once per canvas size and kept; a paint copies them and draws the board, its glow and
-// the phones' tiny copies. Nothing moves (no animation loop). Browser and node (OffscreenCanvas, or the scene without the kept layers).
+// the phones' tiny copies. Browser and node (OffscreenCanvas, or the scene without the kept layers).
+// 협동 승격 (2026-11-29): a board at tier 2 or 3 (its view's ct, crowdart.js) gets its halo and a neon line round the bezel in the day's
+// neon (gold at 3), and fireworks in the sky beside and above it, never over it. Only those move: the composed scene is kept on one canvas
+// per page canvas (ANIM) and each frame copies it and draws the bursts (crowdart.js paintBursts, a pure function of time), at most 30
+// times a second, while the canvas is in the page and the page is shown. prefers-reduced-motion, or no requestAnimationFrame: no moving
+// bursts (reduced motion: none at all), the neon stays. A tier-1 board is drawn as before and nothing runs.
+import { crowdLook, paintBursts, paintNeonRect, calmNow } from './crowdart.js?v=202611291248';
 const SANS = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
 const AMBER = '#ffb020';
 function seeded(seed) { let h = 2166136261 >>> 0; for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
@@ -167,12 +173,51 @@ function bezel(c, R, b, k) {
 }
 
 let BOARD = null, GLOW = null, DOT = null;
+// The page canvases whose board moves (tier 2+): canvas -> { snap: the composed scene, look, R, b, last, seen, miss }. One loop for all.
+const ANIM = new Map();
+let RAF = 0;
+const FRAME_MS = 33;
+const canAnimate = () => typeof requestAnimationFrame === 'function';
+const coarse = () => { try { return typeof matchMedia === 'function' && !!matchMedia('(pointer: coarse)').matches; } catch { return false; } };
+function tick(now) {
+  RAF = 0;
+  const hidden = typeof document !== 'undefined' && !!document.hidden;
+  for (const [cv, a] of ANIM) {
+    // a canvas the page dropped is forgotten (one never put in the page is given about 4 s to get there)
+    if (cv.isConnected === false) { if (a.seen || ++a.miss > 120) { ANIM.delete(cv); continue; } } else a.seen = true;
+    if (hidden || now - a.last < FRAME_MS || cv.width !== a.snap.width || cv.height !== a.snap.height) continue;
+    a.last = now;
+    const c = cv.getContext('2d');
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.drawImage(a.snap, 0, 0); c.restore();
+    paintBursts(c, now / 1000, a.R, a.look, cv.width, cv.height, a.b);
+  }
+  if (ANIM.size) RAF = requestAnimationFrame(tick);
+}
+// After a paint: keep the composed scene and let the loop draw the bursts over it (look.lanes > 0), or stop moving this canvas. -> moving
+function keepMoving(canvas, look, R, b) {
+  if (!look.lanes || !canAnimate()) { ANIM.delete(canvas); return false; }
+  let a = ANIM.get(canvas);
+  if (!a || a.snap.width !== canvas.width || a.snap.height !== canvas.height) {
+    const snap = mkCanvas(canvas.width, canvas.height);
+    if (!snap) { ANIM.delete(canvas); return false; }
+    a = { snap, look, R, b, last: 0, seen: false, miss: 0 }; ANIM.set(canvas, a);
+  }
+  const s = a.snap.getContext('2d');
+  s.save(); s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'copy'; s.drawImage(canvas, 0, 0); s.restore();
+  a.look = look; a.R = R; a.b = b;
+  if (!RAF) RAF = requestAnimationFrame(tick);
+  return true;
+}
+/** How many page canvases the scene is moving now (tests, a capture pass). */
+export const movingScenes = () => ANIM.size;
+
 /**
  * The scene on canvas, the board drawn by drawBoard(boardCanvas) on a BOARD_W x BOARD_H canvas first, then set in its rectangle (heroRect)
- * with one drawImage: never warped, never cut.
+ * with one drawImage: never warped, never cut. g: the board's view, read for its co-op tier (ct) only (2026-11-29; none: tier 1).
  */
-export function paintScene(canvas, drawBoard) {
+export function paintScene(canvas, drawBoard, g = null) {
   const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height, R = heroRect(W, H), k = Math.min(W / 1024, H / 576);
+  const look = crowdLook(g, { motion: true, calm: calmNow(), low: coarse() });
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
   const L = layers(W, H);
   if (L) c.drawImage(L.bg, 0, 0); else { drawBack(c, W, H); }
@@ -192,8 +237,9 @@ export function paintScene(canvas, drawBoard) {
     gl.fillStyle = rg; gl.fillRect(0, 0, gw, gh); gl.restore();
     c.save(); c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.34; smooth(c); c.drawImage(GLOW, 0, 0, W, H); c.restore();
     // the halo, the bezel, then the board: a flat, front-facing rectangle
-    c.save(); c.shadowColor = ink; c.shadowBlur = 46 * k; c.fillStyle = '#0a0908'; c.fillRect(R.x - b, R.y - b, R.w + 2 * b, R.h + 2 * b); c.restore();
+    c.save(); c.shadowColor = look.frame ? look.hex : ink; c.shadowBlur = (look.frame ? 64 : 46) * k; c.fillStyle = '#0a0908'; c.fillRect(R.x - b, R.y - b, R.w + 2 * b, R.h + 2 * b); c.restore();
     bezel(c, R, b, k);
+    if (look.frame) paintNeonRect(c, R.x - b, R.y - b, R.w + 2 * b, R.h + 2 * b, look.hex, Math.max(1.5, 4 * k)); // the tier's neon round the bezel
     smooth(c); c.drawImage(BOARD, R.x, R.y, R.w, R.h);
     const sh = c.createLinearGradient(0, R.y, 0, R.y + R.h * 0.45); sh.addColorStop(0, 'rgba(255,255,255,0.06)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); // a faint glass sheen
     c.fillStyle = sh; c.fillRect(R.x, R.y, R.w, R.h * 0.45);
@@ -203,4 +249,8 @@ export function paintScene(canvas, drawBoard) {
     if (BOARD) for (const p of L.phones) { const ph = p.w * 9 / 16; c.fillStyle = '#111111'; c.fillRect(p.x, p.y, p.w, p.h); c.drawImage(BOARD, p.x, p.y + (p.h - ph) / 2, p.w, ph); } // the phones show the board too
   }
   c.restore();
+  // the tier's fireworks, never over the board and its neon: moved by the loop, or one still frame of them where nothing can move (no
+  // requestAnimationFrame: a test, a capture); none under prefers-reduced-motion (look.lanes 0)
+  const bb = b + Math.max(3, 8 * k);
+  if (!keepMoving(canvas, look, R, bb) && look.lanes) paintBursts(c, 0.5, R, look, W, H, bb);
 }

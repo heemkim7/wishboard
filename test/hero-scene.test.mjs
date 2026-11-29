@@ -29,7 +29,7 @@ globalThis.OffscreenCanvas ??= class { constructor(w, h) { const c = canvas(w, h
 globalThis.Path2D ??= class { moveTo() {} lineTo() {} bezierCurveTo() {} quadraticCurveTo() {} closePath() {} arc() {} ellipse() {} rect() {} roundRect() {} addPath() {} };
 
 const { paintStreet, paintGift } = await import('../giftart.js');
-const { paintScene, heroRect, HERO, HERO_TICKER, BOARD_W, BOARD_H } = await import('../giftscene.js');
+const { paintScene, heroRect, HERO, HERO_TICKER, BOARD_W, BOARD_H, movingScenes } = await import('../giftscene.js');
 const { paintPlaza, plazaTheme, plazaWords, PLAZA_THEMES, PLAZA_DEFAULT } = await import('../plazacard.js');
 const BOARD = { id: 'abcd1234', to: '민지', from: '지수', occ: 'bday', msg: '생일 축하해', n: 0, day: '2026-12-01' };
 
@@ -68,7 +68,7 @@ describe('the board high on a tower (giftscene.js, giftart.js paintStreet)', () 
     const art = read('giftart.js'), scene = read('giftscene.js');
     assert.equal(/STREET_QUAD/.test(art + scene), false);
     assert.equal(/street\.jpg/.test(scene), false);
-    assert.match(art, /export function paintStreet\(canvas, g = \{\}, img = null, opts = \{\}\) \{ paintScene\(canvas, \(cv\) => paintGift\(cv, g, opts\)\); \}/);
+    assert.match(art, /export function paintStreet\(canvas, g = \{\}, img = null, opts = \{\}\) \{ paintScene\(canvas, \(cv\) => paintGift\(cv, g, opts\), g\); \}/); // g: its co-op tier (2026-11-29)
   });
   it('the ticker under the board says the plaza\'s own words; the neighbours\' billboards carry no words at all', () => {
     const c = canvas(); paintStreet(c, BOARD);
@@ -81,7 +81,9 @@ describe('the board high on a tower (giftscene.js, giftart.js paintStreet)', () 
     const a = canvas(); paintStreet(a, BOARD); const first = a.log.draws[0].src;
     const b = canvas(); paintStreet(b, { ...BOARD, msg: '또 다른 말' }); assert.equal(b.log.draws[0].src, first, 'the same kept layer');
     const scene = read('giftscene.js');
-    assert.equal(/requestAnimationFrame|setInterval|setTimeout/.test(scene), false, 'no animation loop');
+    // 2026-11-29 (협동 승격): only a tier-2+ board's fireworks move, on requestAnimationFrame (test/crowd-visual.test.mjs); no timers ever
+    assert.equal(/setInterval|setTimeout/.test(scene), false, 'no timers');
+    assert.equal(movingScenes(), 0, 'a tier-1 board starts no loop');
   });
   it('the boards stay flat: the scene\'s light lives in giftscene.js, never in giftart.js', () => {
     assert.equal(/createLinearGradient|createRadialGradient|shadowBlur/.test(read('giftart.js')), false);
