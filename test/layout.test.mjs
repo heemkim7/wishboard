@@ -642,7 +642,7 @@ describe('billboard sheet (2026-11-28: preview, lines, colours and 걸기 on the
   it('upright under 900px: one column in the order of use, only the preview strip sticky', () => {
     const tall = media('(max-width: 900px) and (min-height: 521px)', '.sheet.bill');
     assert.match(rule(tall, '.sheet.bill .grid2.bb'), /display: flex; flex-direction: column;/);
-    assert.match(rule(tall, '.sheet.bill .bb-look'), /background: var\(--mat-thick\);/);
+    assert.match(rule(tall, '.sheet.bill .bb-look'), /background: var\(--mat-solid\);/); // solid (after-pass 2026-11-29): what scrolls under the strip does not show through
     assert.match(rule(css, '.sheet.bill .bb-look'), /position: sticky; top: 0; z-index: 3;/);
     // the strip is at most 15% of the height and 120px (2026-11-29, it was 19%: 154px at 812), so the lines, 배경, 글자색 and 걸기 fit under it
     assert.match(rule(tall, '.sheet.bill .bb-look .screen canvas'), /width: min\(100%, calc\(min\(15vh, 120px\) \* 16 \/ 9\)\); margin: 0 auto;/);
@@ -651,7 +651,7 @@ describe('billboard sheet (2026-11-28: preview, lines, colours and 걸기 on the
     assert.match(rule(css, '.sheet.bill .grid2.bb'), /overflow: auto;/);
     assert.match(rule(css, '.sheet.bill .grid2.bb'), /grid-template-columns: minmax\(0, 1\.15fr\) minmax\(0, 1fr\);/);
     // 걸기 sticks to the bottom of the scroller inside the right column (a phone on its side: on the first screen too)
-    assert.match(rule(css, '.sheet.bill .bb-go'), /position: sticky; bottom: 0; z-index: 2;[^}]*background: var\(--mat-thick\);/);
+    assert.match(rule(css, '.sheet.bill .bb-go'), /position: sticky; bottom: 0; z-index: 2;[^}]*background: var\(--mat-solid\);/);
   });
   it('the sum fits a 375 x 812 phone: strip + lines + 배경 + 글자색 + 걸기 under the scroller', () => {
     const strip = Math.min((375 - 20 - 36) * 9 / 16, 812 * 0.15, 120) + 44 + 8 + 8; // canvas, slot picker, gaps

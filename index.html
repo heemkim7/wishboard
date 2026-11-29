@@ -636,7 +636,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .sheet.bill .bb-right { min-width: 0; }
   .sheet.bill .bb-rest { margin-top: 14px; display: grid; gap: 12px; }
   .sheet.bill .bb-look .screen { margin-top: 0; }
-  .sheet.bill .bb-go { position: sticky; bottom: 0; z-index: 2; margin-top: 12px; padding: 8px 0 4px; display: grid; gap: 8px; background: var(--mat-thick); }
+  .sheet.bill .bb-go { position: sticky; bottom: 0; z-index: 2; margin-top: 12px; padding: 8px 0 4px; display: grid; gap: 8px; background: var(--mat-solid); } /* solid (after-pass 2026-11-29): the 배경 chips under it showed through 보유 · 건 뒤; the held preview strip likewise */
   .sheet.bill .bb-go > .btn, .sheet.bill .bb-go > .balance, .sheet.bill .bb-go > .login-err { margin-top: 0; }
   .sheet.bill .bb-go > .btn { width: 100%; justify-content: center; }
   .sheet.bill .bb-go > .balance { gap: 8px; }
@@ -661,7 +661,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
      (ui.js photoTip) stops under the strip. */
   @media (max-width: 900px) and (min-height: 521px) {
     .sheet.bill .grid2.bb { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
-    .sheet.bill .bb-look { padding-bottom: 8px; background: var(--mat-thick); }
+    .sheet.bill .bb-look { padding-bottom: 8px; background: var(--mat-solid); }
     .sheet.bill .bb-right { margin-top: 2px; }
     .sheet.bill .bb-look .screen { padding: 0; border-radius: 0; background: transparent; }
     .sheet.bill .bb-look .screen canvas { width: min(100%, calc(min(15vh, 120px) * 16 / 9)); margin: 0 auto; }
@@ -1990,6 +1990,9 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
         keyboard too (the modal is the visible viewport). Its fill over the sheet's own is nearly solid, so the fields that
         scroll under it do not show through. Every child sits flush (the sheet's spacing rules are for rows in the content). */
   .sheet > .sheet-foot { position: sticky; bottom: 0; z-index: 2; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--tap-gap); margin: 0; padding: 10px 24px calc(14px + var(--safe-b)); background: var(--mat-thick); border-top: 1px solid var(--line); }
+  /* Solid, both feet (after-pass 2026-11-29): at .84 the colour dots, chips and fold titles that scrolled under 저장하기 / 다음
+     showed through around the button and read as cut-off rows. The sheet itself stays see-through over the city. */
+  .sheet > :is(.sheet-foot, .wiz-foot) { background: var(--mat-solid); }
   @media (max-width: 900px) { .sheet > .sheet-foot { padding: 10px 18px calc(12px + var(--safe-b)); } }
   .sheet > .sheet-foot > * { margin: 0 !important; }
   .sheet > .sheet-foot > .btn { flex: 1 1 140px; width: auto; justify-content: center; }
@@ -2007,6 +2010,10 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
     html.touch .sheet > header .x::after { inset: -5px; }
     .sheet.sheet .content { padding-top: 12px; }
     .sheet.sheet > :is(.sheet-foot, .wiz-foot) { padding-top: 8px; padding-bottom: calc(8px + var(--safe-b)); }
+    /* Two buttons stay one row on a 355px sheet (로그인 · 처음이면 가입 were two rows, a 121px footer over the e-mail field the
+       keyboard had brought up: after-pass 2026-11-29), so the footer stays under the 84px the scroll padding keeps free. */
+    .sheet > .sheet-foot > .btn { flex-basis: 100px; }
+    .sheet > .sheet-foot > .btn:is(.gold, .primary) { flex-basis: 140px; }
     html.touch .sheet.bill { height: calc(var(--app-h, 100dvh) - 20px - var(--safe-t) - var(--safe-b)); max-height: none; }
   }
   /* 3. 사진 찍어 공유 (audit 상3): the photo is as tall as leaves the sheet's footer (저장 · 복사 · 공유하기) on the first screen,
@@ -2019,7 +2026,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .sheet.bill .bb-look > .bb-go { position: static; margin-top: 8px; padding: 0; background: none; }
   @media (max-width: 639px) {
     .sheet.bill .grid2.bb { display: flex; flex-direction: column; align-items: stretch; gap: 0; overflow-x: hidden; }
-    .sheet.bill .bb-look { padding-bottom: 8px; background: var(--mat-thick); }
+    .sheet.bill .bb-look { padding-bottom: 8px; background: var(--mat-solid); }
     .sheet.bill .bb-look .screen { padding: 0; border-radius: 0; background: transparent; }
   }
   @media (max-width: 639px) and (max-height: 520px) {
@@ -2049,6 +2056,10 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
     html.touch .tools.open { position: fixed; top: auto; left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); bottom: calc(10px + var(--safe-b)); width: auto; gap: 8px; padding: 10px; }
     html.touch .tools.open > .btn { height: 52px; }
   }
+  /* The open ⋯ lies where the stick, 동작, the jump and the 걸기 prompt are (upright at the bottom, on its side over 동작 and the
+     jump): they showed through it, the prompt's words and its amber 걸기 right over 닫기 (after-pass 2026-11-29). While it is open
+     they are not drawn, as behind a sheet (5). */
+  html.touch #ui:has(.tools.open) > :is(.joy, .acts, .dock, .reacts, .prompt, .waypill, .stay-focus) { visibility: hidden !important; }
   @media (orientation: landscape) and (max-height: 520px) { html.touch .tools.open { gap: 8px; } }
   /* 9. 응원 순위 (중13): six tabs are two rows of three on an upright phone, all in sight (a sideways row cut 새로 걸린 and 태그). */
   @media (orientation: portrait) and (max-width: 599px) {

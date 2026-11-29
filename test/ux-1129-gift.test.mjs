@@ -98,7 +98,7 @@ describe('the recipient page on a phone (상2, 중9, 상7, 중7, 하9)', () => {
   it('on its side: the left column held (by its foot when taller: --lefth), the film beside 영상 건너뛰기, as tall as the room above the bar', () => {
     const side = block('(orientation: landscape) and (max-height: 520px) and (min-width: 600px) and (max-width: 899px)');
     assert.match(rule('.cols > .sticky', side), /position: sticky; top: 8px; top: min\(8px, calc\(100dvh - var\(--barh, 0px\) - var\(--lefth, 0px\) - 8px\)\);/);
-    assert.match(rule('.filmbox', side), /display: flex; align-items: flex-end;/);
+    assert.match(rule('.filmbox', side), /display: flex; flex-wrap: wrap; align-items: flex-end;/);
     assert.match(rule('html.hasbar .stage', side), /calc\(\(100dvh - var\(--barh, 56px\) - 180px\) \* 9 \/ 16\)/);
     assert.match(read('giftpage.js'), /el\.style\.setProperty\('--lefth', Math\.round\(el\.getBoundingClientRect\(\)\.height\) \+ 'px'\)/);
   });
