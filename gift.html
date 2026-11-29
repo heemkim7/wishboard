@@ -284,8 +284,8 @@
        the room above the bar: --lefth, giftpage.js holdSide), the film is as tall as that room allows with 영상 건너뛰기 beside it, and a
        field lands below the held step bar. */
     .cols > .sticky { position: sticky; top: 8px; top: min(8px, calc(100dvh - var(--barh, 0px) - var(--lefth, 0px) - 8px)); }
-    .filmbox { display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
-    .filmbox > .stage { flex: 0 1 auto; margin: 0; }
+    .filmbox { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 8px; }
+    .filmbox > .stage { flex: none; margin: 0; } /* never squeezed: 영상 만들기 취소 (161px) beside 건너뛰기 shrank the film to 33px (after-pass 2026-11-29); a button that does not fit goes under it */
     .filmbox > .btn, .filmbox > .linkbtn { flex: none; margin: 0; }
     html.hasbar .stage { max-width: min(100%, calc((100vh - 236px) * 9 / 16)); max-width: min(100%, calc((100dvh - var(--barh, 56px) - 180px) * 9 / 16)); }
     html.mkpage { scroll-padding-top: 64px; scroll-padding-bottom: 96px; } }
