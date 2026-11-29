@@ -5,6 +5,7 @@ import { GIFT, GIFT_ID, GIFT_SCREENS, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KE
 import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText, towerBands, towerBandOf } from './towerrules.js';
 import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './giftart.js?v=202611291248';
 import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611291248';
+import { filmWords } from './filmrules.js?v=202611291248'; // the share sheet's words for a film file (2026-11-29)
 import { icon } from './uiicons.js?v=202611291248';
 import { SCENES, REAL_DIR, plateUrls, musicUrls, plateFault, realFileName, realReason, inAppBrowser, lowFor, scenesToDrop } from './realrules.js?v=202611291248';
 import { isInAppWebView } from './plaza-account.js'; // the Worker bundles it: no query
@@ -161,7 +162,7 @@ const STAGES = new Set();
 function stage(g, opts = {}) {
   const box = h('div', { class: opts.small ? 'stage sm' : 'stage', role: 'img', 'aria-label': `${g.to}님을 위한 축하 영상` });
   const cv = h('canvas', { width: 720, height: 1280 });
-  const film = createFilm(cv, g, { watermark: opts.watermark !== false });
+  const film = createFilm(cv, g, { watermark: opts.watermark !== false, now }); // now: this page's clock (the friends' lines never before the reveal)
   const api = { box, film, canvas: cv, video: null, ended: false, ends: new Set(), stop: () => { film.stop(); api.video?.pause?.(); } };
   STAGES.add(api);
   const bk = (e) => { if (!opts.quiet) beacon(g.id, e); }; // the owner's own preview is not counted
@@ -193,18 +194,28 @@ function stage(g, opts = {}) {
 // says how far it is in two places, on the film (● 영상 만드는 중 N) and on the button that started it (만드는 중 N초, pressed off meanwhile), and
 // 영상 만들기 취소 right after the film (outside it: a phone on its side shows the film too narrow for a second button on it) stops it at once:
 // nothing is saved, the film keeps playing, and the button comes back as it was.
+// 2026-11-29 (growth plan module 2): a board with the 합본 에디션 (tier 2+ with friends' lines: giftfilm.js edition) records the drawn film
+// even when a plaza video is stored, since that file was made before the friends wrote and their names are what this board is about; the
+// stored video still plays first on the page. The share sheet gets the file with the film's words (filmrules.js filmWords). In an app's
+// own browser (KakaoTalk, Instagram, …: no share sheet with files, a download goes nowhere) the guide IN_APP_SAVE stands next to a <video>
+// that can be long-pressed: the stored one on the film's place, or the film just recorded, shown under it (keepHint).
 async function saveVideo(g, st, btn, note) {
+  const inApp = inAppNow(), fresh = !st.video || st.film.edition;
+  if (!fresh && inApp) { keepHint(st, null); say(note, IN_APP_SAVE, true); return; } // the stored video is on the page: a long press keeps it
   btn.disabled = true;
   const face = [...(btn.childNodes || btn.kids || [])]; // the button's own words, put back at the end
-  let tag = null, stop = null, tick = 0;
+  let tag = null, stop = null, tick = 0, aside = null;
   try {
-    if (st.video) {
+    if (!fresh) {
       say(note, '영상을 받는 중…', true);
       const r = await fetch('/rt/gift/' + g.id + '/video'); if (!r.ok) throw new Error('get');
-      const b = await r.blob(); const how = await saveBlob(b, fileName(g, b)); videoKept(how, 'plaza');
+      const b = await r.blob(); const how = await saveBlob(b, fileName(g, b), filmWords(g)); videoKept(how, 'plaza');
       beacon(g.id, 'save'); say(note, how === 'cancel' ? '' : '영상을 저장했어요.', true); return;
     }
-    if (!canRecord()) { say(note, '이 브라우저에서는 영상을 만들 수 없어요. 화면 녹화로 저장해 주세요.'); return; }
+    if (!canRecord()) { say(note, inApp ? IN_APP_SAVE : '이 브라우저에서는 영상을 만들 수 없어요. 화면 녹화로 저장해 주세요.', inApp); return; }
+    const ed = st.film.edition;
+    // the stored video steps aside while the drawn film plays for the recording (the file is what is on the screen), and comes back after
+    if (st.video) { aside = st.video; try { aside.pause?.(); } catch { /* paused */ } aside.hidden = true; st.box.prepend(st.canvas); }
     const ctl = new AbortController(); let stopped = false;
     tag = h('div', { class: 'rec', role: 'status' }, '● 영상 준비 중…'); st.box.append(tag);
     stop = h('button', { class: 'btn sm recstop', type: 'button', onclick: (e) => { e?.stopPropagation?.(); stopped = true; ctl.abort(); } }, icon('close'), '영상 만들기 취소');
@@ -219,10 +230,33 @@ async function saveVideo(g, st, btn, note) {
     const blob = ctl.signal.aborted ? null : await recordCanvas(st.canvas, FILM_MS + 150, { signal: ctl.signal }); document.removeEventListener('visibilitychange', onHide);
     clearInterval(tick); tick = 0; tag.remove(); stop.remove(); btn.replaceChildren(...face);
     if (!blob) { say(note, stopped ? '영상 만들기를 멈췄어요. 저장한 파일은 없어요.' : ctl.signal.aborted ? '다른 화면으로 가면 영상 만들기가 멈춰요. 이 화면을 켜 둔 채로 다시 해 주세요.' : '영상을 만들지 못했어요. 다시 해 주세요.', stopped); return; }
-    videoMade('film'); const how = await saveBlob(blob, fileName(g, blob)); videoKept(how, 'film');
-    beacon(g.id, 'save'); say(note, how === 'cancel' ? '' : '영상을 저장했어요. 스토리에 바로 올릴 수 있는 세로 영상이에요.', true);
+    videoMade('film');
+    if (inApp) { keepHint(st, blob); say(note, IN_APP_SAVE, true); return; } // kept by a long press on the <video> under the film (videoKept 'longpress' there)
+    const how = await saveBlob(blob, fileName(g, blob), filmWords(g, ed)); videoKept(how, 'film');
+    beacon(g.id, 'save'); say(note, how === 'cancel' ? '' : ed ? '친구들 이름이 들어간 합본 영상을 저장했어요. 스토리에 바로 올릴 수 있는 세로 영상이에요.' : '영상을 저장했어요. 스토리에 바로 올릴 수 있는 세로 영상이에요.', true);
   } catch { say(note, '영상을 저장하지 못했어요. 다시 해 주세요.'); }
-  finally { if (tick) clearInterval(tick); tag?.remove(); stop?.remove(); if (face.length && !face.every((n) => n.parentNode === btn || n.parent === btn)) btn.replaceChildren(...face); btn.disabled = false; }
+  finally {
+    if (tick) clearInterval(tick); tag?.remove(); stop?.remove(); if (face.length && !face.every((n) => n.parentNode === btn || n.parent === btn)) btn.replaceChildren(...face); btn.disabled = false;
+    if (aside) { st.film.stop(); st.canvas.remove?.(); aside.hidden = false; } // the stored video back in its place
+  }
+}
+// The in-app browsers' way to keep a film (2026-11-29): IN_APP_SAVE next to a <video> that a long press can save. blob null: the stored
+// video already on the film's place (the guide goes under it). Else the film just recorded, shown under the film in a <video> of its own
+// (one at a time: a later recording takes its place); its first long press (or right click) counts as video_save_or_share how=longpress.
+function keepHint(st, blob) {
+  if (st.keep) { st.keep.remove(); if (st.keepUrl) { try { URL.revokeObjectURL(st.keepUrl); } catch { /* gone with the page */ } } st.keep = null; st.keepUrl = ''; }
+  const p = h('p', { class: 'fine keephint', text: IN_APP_SAVE });
+  let el = p;
+  if (blob) {
+    let url = ''; try { url = URL.createObjectURL(blob); } catch { url = ''; }
+    const v = h('video', { controls: true, playsinline: true, muted: true, loop: true, preload: 'auto', src: url || null, 'aria-label': '저장할 축하 영상 · 길게 눌러 저장', style: 'display:block;width:100%;max-width:360px;aspect-ratio:9/16;margin:10px auto 0;border-radius:12px;background:#000' });
+    v.addEventListener('contextmenu', () => videoKept('longpress', 'film'), { once: true });
+    el = h('div', { class: 'keepbox' }, v, p); st.keepUrl = url;
+  }
+  try { st.box.after(el); } catch { /* the film's own place: the guide is in the note too */ }
+  st.keep = el;
+  try { el.scrollIntoView?.({ block: 'center' }); } catch { /* it is on the page either way */ }
+  return el;
 }
 // made: the board's making time (only the owner's read has it): a "지금" board made in the first minutes after a start hour is no ceremony.
 async function share(g, url, note, made) {
@@ -969,7 +1003,7 @@ function swapLeft(swap, left, lead) {
 // room at the foot and where a scroll stops), and on a phone it steps aside too while the 롤링페이퍼 form is on the screen (PAPER_SEEN), so
 // the form's own gold 메시지 남기기 is the one gold button there and nothing lies over it.
 let BAR = null, BAR_RO = null, PAPER_IO = null, PAPER_SEEN = false;
-const IN_APP_SAVE = '오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장하세요';
+const IN_APP_SAVE = '오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장해 주세요';
 const inAppNow = () => { const ua = navigator?.userAgent; return isInAppWebView(ua) || inAppBrowser(ua); };
 const PHONE_Q = '(max-width: 899px), (max-height: 520px)'; // a phone, upright or on its side (gift.html's phone layouts)
 function setBar(bar, paper = null) {
@@ -1024,9 +1058,8 @@ function actBar(g, { st = null, paper = null } = {}) {
   } }, icon('envelope'), g.takes ? h('span', {}, lw(word + ' '), '한 줄 남기기') : word + ' 보기');
   const film = st
     ? h('button', { class: 'btn', type: 'button', onclick: () => {
-      if (inAppNow()) { say(note, IN_APP_SAVE, true); return; }
       try { st.box.scrollIntoView?.({ block: 'center' }); } catch { /* the film is on the page either way */ }
-      saveVideo(g, st, film, note);
+      saveVideo(g, st, film, note); // in an app's own browser too (2026-11-29): it says IN_APP_SAVE next to a video a long press can keep
     } }, icon('share'), h('span', {}, lw('15초 축하 '), '영상 ', h('span', { class: 'nw', text: '저장·공유' }))) // a narrow phone breaks it before 저장·공유, never inside
     : h('button', { class: 'btn', type: 'button', disabled: true, 'aria-label': '15초 축하 영상 저장·공유 · ' + dayText(g.day) + '에 열려요' }, icon('film'), h('span', {}, lw('15초 '), '영상 ', dayText(g.day).replace(/ \(.\)$/, '') + '에 열려요'));
   const give = h('a', { class: 'btn gold', href: '/gift?ref=' + g.id, onclick: () => { beacon(g.id, 'cta'); makeAfterSign(g.id, 'bar'); } }, icon('gift'), h('span', {}, '나도 ', lw('친구에게 '), '무료로 ', lw('전광판 '), '선물하기'));
@@ -1353,6 +1386,7 @@ function cta(g) {
 }
 // 롤링페이퍼: the lines (once open) or the lock, and the form while the board takes lines. A new guest is minted only on sending.
 // 내 전광판: the same 롤링페이퍼 under the name 응원 메시지. sent: called after a line was left (the account nudge).
+const PAPER_FILM = '남긴 닉네임과 한 줄은 축하 영상에도 나올 수 있어요.';
 function paperCard(g, sent = null) {
   const title = isMe(g) ? '응원 메시지' : '롤링페이퍼', head = () => h('h2', {}, icon('envelope'), title), word = isMe(g) ? '응원 메시지 ' : '친구 메시지 ';
   const list = h('div', { class: 'paper' });
@@ -1386,7 +1420,8 @@ function paperCard(g, sent = null) {
     say(msg, g.open ? '남겼어요!' : '남겼어요! ' + dayText(g.day) + '에 다른 친구들의 메시지와 함께 열려요.', true);
     try { sent?.(r, pn0); } catch { /* the line went */ }
   } }, h('div', { class: 'field' }, nick), h('div', { class: 'field' }, h('div', { class: 'label' }, '메시지', cnt), txt), btn, msg,
-  h('p', { class: 'fine', text: '닉네임과 메시지는 링크를 받은 사람 누구나 볼 수 있어요. 계정 번호는 다른 사람에게 보이지 않아요. 한 사람이 3개까지 남길 수 있고, 그날이 지나고 7일 뒤에 지워져요.' }));
+  h('p', { class: 'fine', text: '닉네임과 메시지는 링크를 받은 사람 누구나 볼 수 있어요. 계정 번호는 다른 사람에게 보이지 않아요. 한 사람이 3개까지 남길 수 있고, 그날이 지나고 7일 뒤에 지워져요.' }),
+  h('p', { class: 'fine', text: PAPER_FILM })); // 2026-11-29: the 15 s film's bar of friends' lines (filmrules.js) shows them too
   const box = card(head(), list, h('div', { style: 'height:12px' }), form);
   box.paperField = txt; // the action bar's 롤링페이퍼 한 줄 남기기 brings the cursor here
   box.paperForm = form; // while it is on a phone's screen the action bar steps aside (setBar)

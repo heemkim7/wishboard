@@ -219,7 +219,7 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
       // ② in an app's own browser (KakaoTalk): neither the share sheet nor a download works there, so it says how
       navigator.userAgent = 'Mozilla/5.0 KAKAOTALK 10.4.5';
       await P.press(barBtns(P)[1]);
-      assert.equal(P.says(/^오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장하세요$/), true);
+      assert.equal(P.says(/^오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장해 주세요$/), true);
       navigator.userAgent = 'Mozilla/5.0 Instagram 300.0'; // plaza-account.js isInAppWebView's list counts too
       await P.press(barBtns(P)[1]); assert.equal(P.says(/다른 브라우저로 열기/), true);
     } finally { P.done(); }

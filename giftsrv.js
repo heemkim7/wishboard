@@ -60,7 +60,7 @@ import { CROWD, crowdTier, crowdUp } from './crowdrules.js'; // 협동 승격 (2
 import { orderPerks } from './ordersrv.js'; // 메인 타워 주인공: the order ledger says whether a board's paid booking stands
 import { payOn } from './payrules.js';
 import { opsRate } from './ops.js';
-import { publicSite, brandDomain, OG_IMAGE } from './plaza-account.js'; // the preview tags on the public address (PUBLIC_SITE_URL)
+import { publicSite, brandDomain, brandMark, OG_IMAGE } from './plaza-account.js'; // the preview tags on the public address (PUBLIC_SITE_URL)
 import { SOON_KEEP, SOON_IDS, SOON_SRC, soonFault, soonKeys, soonReport } from './soonrules.js'; // 출시 예정 관심 (the interest counts, no Supabase)
 
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
@@ -1580,7 +1580,7 @@ export async function giftPage(req, env, ctx, u, k) {
     + '<meta property="og:type" content="website"><meta property="og:site_name" content="WISH BOARD"><meta property="og:title" content="' + esc(words.title) + '"><meta property="og:description" content="' + esc(desc) + '">'
     + '<meta property="og:url" content="' + esc(origin + '/g/' + id) + '"><meta property="og:image" content="' + esc(img) + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
     + '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + esc(words.title) + '"><meta name="twitter:description" content="' + esc(desc) + '"><meta name="twitter:image" content="' + esc(img) + '">'
-    + '<meta name="wb-brand" content="' + esc(brandDomain(env, req.url)) + '">'; // the films' mark (giftrules.js brandHost)
+    + '<meta name="wb-brand" content="' + esc(brandDomain(env, req.url)) + '"><meta name="wb-mark" content="' + esc(brandMark(env)) + '">'; // the films' mark: its host (giftrules.js brandHost) and its words (brandWord: BRAND_WATERMARK_TEXT)
   // site: the public Turnstile key while it is on ('' when off): the page asks a 'theart' token for 💖 itself (a heart is never refused for
   // want of one, so the route cannot answer 403 with the key the way the others do).
   const data = { id, gift: view, now, media: mediaOn(env), down: !!down, occ: live ? OCCASIONS[view.occ]?.name || '' : '', site: k.humanSite ? k.humanSite(env) : '', ...(h ? { hard: true } : {}) };

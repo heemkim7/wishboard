@@ -4,9 +4,13 @@
 // "영상 저장" records on a phone that has no stored video. Every frame is a pure function of time (draw(t)), so it can be replayed,
 // sought and recorded the same way each time; the scene is seeded by the board id.
 // recordCanvas is shared with the plaza's 3D recording (gift.js): MP4 where MediaRecorder makes it, WebM otherwise.
-import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, paintBrand, brandHost } from './giftrules.js';
+// 2026-11-29 (growth plan module 2): the headline counts the friends ("{받는사람}님을 위해 친구 N명이 모였어요"), their 롤링페이퍼 lines flow in
+// a news ticker along the foot (the 합본 에디션 from tier 2), and the free film's watermark is that bar's channel plate (filmrules.js
+// decides, tickerFor / paintTicker here paint it, gift.js paints the same over the plaza's recording).
+import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, brandHost, brandWord, brandHostText } from './giftrules.js';
 import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611291248';
 import { crowdLook, paintNeonRect } from './crowdart.js?v=202611291248';
+import { filmHeadline, tickerOf, tickerBox, tickerIn, fitTicker, tickerRuns, plateOf, FILM_MARK } from './filmrules.js?v=202611291248';
 
 export const FILM_MS = 15000;
 // The longest a recording waits for the board's card style and its fonts (boards/index.js cardReady) before it starts; past it the board
@@ -81,6 +85,12 @@ export function createFilm(canvas, gift, opts = {}) {
   // its card style and fonts, once they are here (the frames copy this canvas); ready() lets a recording wait for it
   const styled = cardReady(gift).then(() => { paintGift(board, gift); return true; }, () => false);
   const O = OCCASIONS[gift?.occ] || OCCASIONS.bday;
+  // The bar's lines are read again at every play (a line left on the page meanwhile is in the next play and the next recording). now: the
+  // page's clock (giftpage.js, the server's skew), so a line never shows before the reveal by this device's clock either.
+  const nowOf = typeof opts.now === 'function' ? opts.now : Date.now;
+  // (the tier too: a line that took the board to tier 2 while the page was open makes the next play the 합본 에디션)
+  const fresh = () => tickerFor(gift, { now: nowOf(), look: crowdLook(gift, { motion: true }), mark: opts.watermark !== false && filmMark(gift) });
+  let tick = fresh();
   let raf = 0, t0 = 0, playing = false, ended = false;
   const ends = new Set(); if (opts.onEnd) ends.add(opts.onEnd);
 
@@ -158,14 +168,15 @@ export function createFilm(canvas, gift, opts = {}) {
       g.save(); g.translate(x, y); g.rotate(age * p.rs); g.fillStyle = p.c; g.fillRect(-6 * p.w, -3, 12 * p.w, 6); g.restore();
     }
     drawCrowd(g, scene.crowd, t, W, H);
-    // Words: the opening line, then the day's words; the watermark on the free film (giftrules.js filmMark: not on a board whose
-    // 축하 영상 세트 or 메인 타워 주인공 order is published, its view's clean).
+    // Words: the opening line, then the day's words; the bar of lines and the watermark on the free film (giftrules.js filmMark: not on a
+    // board whose 축하 영상 세트 or 메인 타워 주인공 order is published, its view's clean).
+    // The headline (filmrules.js filmHeadline: the friends counted, 내 전광판 without "위해"), below the story apps' top 15 % since 2026-11-29.
     const title = clamp01((t - 0.3) / 0.6) * (1 - clamp01((t - 3.6) / 0.6));
     if (title > 0) {
       g.globalAlpha = title; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffb020';
-      g.font = `700 ${Math.round(W * 0.042)}px ${GIFT_SANS}`; g.fillText('오늘 밤, 뉴욕 타임스퀘어', W / 2, H * 0.12);
-      const line = (String(gift?.to || '').trim() || '당신') + (isMe(gift) ? '님의 전광판이 켜졌어요' : '님을 위한 전광판이 켜졌어요'); // 내 전광판: no "for"
-      g.fillStyle = '#ffffff'; g.font = `800 ${fitSize(g, line, W * 0.86, W * 0.062, W * 0.04, 800)}px ${GIFT_SANS}`; g.fillText(line, W / 2, H * 0.17);
+      g.font = `700 ${Math.round(W * 0.042)}px ${GIFT_SANS}`; g.fillText('오늘 밤, 뉴욕 타임스퀘어', W / 2, H * HEAD_Y[0]);
+      const line = filmHeadline(gift);
+      g.fillStyle = '#ffffff'; g.font = `800 ${fitSize(g, line, W * 0.86, W * 0.062, W * 0.04, 800)}px ${GIFT_SANS}`; g.fillText(line, W / 2, H * HEAD_Y[1]);
       g.globalAlpha = 1;
     }
     const outro = clamp01((t - 10.2) / 0.8);
@@ -179,9 +190,9 @@ export function createFilm(canvas, gift, opts = {}) {
       if (from) { g.font = `700 ${Math.round(W * 0.042)}px ${GIFT_SANS}`; g.fillStyle = '#ffffff'; g.fillText('From. ' + from, W / 2, H * 0.67); }
       g.globalAlpha = 1;
     }
+    paintTicker(g, W, H, t, tick); // the friends' lines and, on a free film, the channel plate (filmMark, decided in tickerFor)
     if (opts.watermark !== false) { // the line that it is a virtual plaza stays on a clean film; only the free mark goes
       g.textBaseline = 'alphabetic';
-      if (filmMark(gift)) paintBrand(g, W, H, brandHost(), GIFT_SANS); // 'WISH BOARD · <host>' just above the apps' bottom fifth (giftrules.js)
       g.textAlign = 'left'; g.font = `600 ${Math.round(W * 0.022)}px ${GIFT_SANS}`; g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillText('가상 광장 · 실제 타임스퀘어와 무관', W * 0.04, H - H * 0.022);
     }
     // Fade in and the last half second's fade to black, so a loop or the end card does not jump.
@@ -197,7 +208,10 @@ export function createFilm(canvas, gift, opts = {}) {
   }
   return {
     canvas, draw,
-    play() { cancelAnimationFrame(raf); ended = false; playing = true; t0 = performance.now(); raf = requestAnimationFrame(frame); },
+    play() { cancelAnimationFrame(raf); tick = fresh(); ended = false; playing = true; t0 = performance.now(); raf = requestAnimationFrame(frame); },
+    /** The bar as it stands (tickerOf's, or null), read again now; edition: the 합본 에디션 (tier 2+ with friends' lines). */
+    ticker() { tick = fresh(); return tick.tk; },
+    get edition() { return !!tickerFor(gift, { now: nowOf(), look: crowdLook(gift, { motion: true }), mark: false }).tk?.edition; },
     stop() { playing = false; cancelAnimationFrame(raf); },
     still(t = 12.4) { this.stop(); draw(t); },
     onEnd(fn) { ends.add(fn); return () => ends.delete(fn); },
@@ -205,6 +219,67 @@ export function createFilm(canvas, gift, opts = {}) {
     /** Resolves true once the board is drawn in its card style with its fonts, false after ms (it is then recorded as it is). */
     ready(ms = FILM_READY_MS) { return within(styled, ms); },
   };
+}
+
+// ---- the bar of lines and the channel plate (2026-11-29, growth plan module 2) ------------------------------------------------------
+// The headline's two lines (the kicker, the headline) as fractions of the frame's height: below the story apps' top 15 % (filmrules.js).
+export const HEAD_Y = Object.freeze([0.17, 0.22]);
+/**
+ * What paintTicker draws for board g: { tk (filmrules.js tickerOf, or null), hex (the tier's colour), mark (the channel plate: a free film),
+ * word, host } plus the layouts it measures once per frame width. look: crowdart.js crowdLook (its tier and neon); now: the page's clock.
+ */
+export function tickerFor(g, { now = Date.now(), look = crowdLook(g, { motion: true }), mark = filmMark(g), host = brandHost(), word = brandWord() } = {}) {
+  return { tk: tickerOf(g, { now, tier: look.tier }), hex: look.hex, mark: !!mark, word, host: brandHostText(host), fit: null, fitW: 0, plate: null, plateW: 0, tabW: 0 };
+}
+/**
+ * Paints the bar at film time t on a 2D context c (W x H, 9:16) for a tickerFor state s: the bar comes up at FILM_TICKER.t0 and its lines
+ * scroll right to left; on a free film the plate ('WISH BOARD' over the host, white at FILM_MARK.alpha) holds the bar's left end the whole
+ * film, alone when there is no bar. The 합본 에디션: a neon top edge, the tab "합본 에디션 · 친구 N명" above the plate, larger type, the names
+ * in the neon. Words through fillText only.
+ */
+export function paintTicker(c, W, H, t, s) {
+  if (!s || (!s.tk && !s.mark)) return;
+  const tk = s.tk, ed = !!tk?.edition, box = tickerBox(W, H, ed), font = (w, px) => `${w} ${px}px ${GIFT_SANS}`;
+  c.save();
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  if (s.mark && (!s.plate || s.plateW !== W)) { s.plate = plateOf(W, box, (x, px, w) => { c.font = font(w, px); return c.measureText(x).width; }, s.word, s.host); s.plateW = W; }
+  const plate = s.mark ? s.plate : null, x0 = plate ? plate.w : 0;
+  const a = tk ? tickerIn(t) : 0;
+  if (a > 0) {
+    const dy = Math.round((1 - a) * box.h * 0.5), top = box.top + dy, y = top + box.h / 2;
+    c.globalAlpha = a;
+    c.fillStyle = ed ? 'rgba(8,8,12,0.82)' : 'rgba(0,0,0,0.62)'; c.fillRect(0, top, W, box.h);
+    if (ed) {
+      c.fillStyle = s.hex; c.fillRect(0, top, W, Math.max(2, Math.round(H * 0.003)));
+      c.font = font(800, box.tab.size);
+      if (!s.tabW || s.fitW !== W) s.tabW = Math.round(c.measureText(tk.label).width + 2 * box.pad);
+      c.fillRect(0, box.tab.top + dy, s.tabW, box.tab.h);
+      c.fillStyle = '#0b0b10'; c.fillText(tk.label, box.pad, box.tab.top + dy + box.tab.h / 2);
+    }
+    const wNick = 800, wTxt = ed ? 700 : 600;
+    if (!s.fit || s.fitW !== W) {
+      s.fit = fitTicker(tk.items, (x, kind) => { c.font = font(kind === 'nick' ? wNick : wTxt, box.size); return c.measureText(x).width; }, { W, span: W - x0, size: box.size });
+      s.fitW = W;
+    }
+    c.save(); c.beginPath(); c.rect(x0, top, W - x0, box.h); c.clip();
+    const q = Math.max(3, Math.round(box.size * 0.22));
+    for (const r of tickerRuns(s.fit, t, x0, W)) {
+      const sg = r.seg;
+      if (sg.nick) { c.font = font(wNick, box.size); c.fillStyle = ed ? s.hex : '#ffb020'; c.fillText(sg.nick, r.x, y); }
+      c.font = font(wTxt, box.size); c.fillStyle = '#ffffff'; c.fillText(sg.txt, r.x + sg.nw + (sg.nw ? s.fit.gap : 0), y);
+      c.fillStyle = ed ? s.hex : 'rgba(255,255,255,0.45)'; c.fillRect(Math.round(r.x + sg.w + s.fit.sep / 2 - q / 2), Math.round(y - q / 2), q, q); // the dot between two lines
+    }
+    c.restore();
+    c.globalAlpha = 1;
+  }
+  if (plate) {
+    c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(0, box.top, plate.w, box.h);
+    c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(plate.w - 2, box.top + Math.round(box.h * 0.18), 2, Math.round(box.h * 0.64)); // the plate's edge
+    c.fillStyle = `rgba(255,255,255,${FILM_MARK.alpha})`;
+    c.font = font(800, plate.wordSize); c.fillText(plate.word, plate.pad, plate.wordY);
+    if (plate.host) { c.font = font(600, plate.hostSize); c.fillText(plate.host, plate.pad, plate.hostY); }
+  }
+  c.restore();
 }
 
 // The crowd along the bottom: hooded mice, cats and bears that bob and throw their arms up (front row bigger, in front).
@@ -264,10 +339,11 @@ export async function recordCanvas(canvas, ms, { signal, fps = 30, bitrate = 180
 }
 export const fileName = (gift, blob) => 'wishboard-' + (gift?.id || 'gift') + (String(blob?.type || '').includes('mp4') ? '.mp4' : '.webm');
 // Saves a Blob as a file: the share sheet with the file where the phone takes it (so it can go straight to a story), else a download.
-export async function saveBlob(blob, name) {
+// words: { title, text } for the share sheet (2026-11-29: the film's own words, giftpage.js filmWords), sent only with the file.
+export async function saveBlob(blob, name, words = null) {
   try {
     const file = new File([blob], name, { type: blob.type });
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return 'shared'; }
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], ...(words?.title ? { title: String(words.title) } : {}), ...(words?.text ? { text: String(words.text) } : {}) }); return 'shared'; }
   } catch (e) { if (e?.name === 'AbortError') return 'cancel'; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);

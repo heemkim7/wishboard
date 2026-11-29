@@ -5,11 +5,12 @@
 // cheering crew (timesSquare3d.js giftShow), drawn into a 9:16 frame with the words and the free watermark, recorded with
 // MediaRecorder (MP4 where it can, WebM otherwise) and uploaded to the board when the Worker has the R2 store (else kept on the device).
 // main.js calls mountGift once and gift.apply(remote.gifts) with every world; ui.js is not touched (the button is put next to 🌠); the frame asks it for ui.layer.
-import { GIFT_ID, OCCASIONS, windowText, plazaLook, plazaNote, CER, CER_TEXT, cerStart, cerArrive, cerBack, cerDebugStart, cerSteps, cerDigit, cerPinMs, cerArriveNote, cerBand, cerPhotoText, beaconOnce, kstDay, revealAt, isMe, filmMark, toLine, paintBrand, brandHost } from './giftrules.js';
+import { GIFT_ID, OCCASIONS, windowText, plazaLook, plazaNote, CER, CER_TEXT, cerStart, cerArrive, cerBack, cerDebugStart, cerSteps, cerDigit, cerPinMs, cerArriveNote, cerBand, cerPhotoText, beaconOnce, kstDay, revealAt, isMe, filmMark, toLine, brandHost } from './giftrules.js';
 import { towerLook } from './towerrules.js';
 import { nowMs, clock, skewOf } from './live.js';
 import { GIFT_SANS, fitSize, cardReady } from './giftart.js?v=202611291248';
-import { recordCanvas, canRecord, saveBlob, fileName, within, FILM_READY_MS } from './giftfilm.js?v=202611291248';
+import { recordCanvas, canRecord, saveBlob, fileName, within, FILM_READY_MS, tickerFor, paintTicker, HEAD_Y } from './giftfilm.js?v=202611291248';
+import { filmHeadline, filmWords } from './filmrules.js?v=202611291248'; // the 15 s film's words (2026-11-29): the headline, the bar of friends' lines
 import { doToken } from './net.js?v=202611291248';
 import { videoMade, videoKept } from './funnel.js?v=202611291248'; // the funnel's video steps (plaza-account.js FUNNEL)
 
@@ -259,13 +260,17 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
       const comp = document.createElement('canvas'); comp.width = 720; comp.height = 1280;
       const c = comp.getContext('2d');
       const t0 = performance.now();
+      // The bar of friends' lines (2026-11-29): the lines this read carries (none before the reveal, filmrules.js filmLines; then the bar has
+      // the board's own message, or nothing) and the channel plate on a free board. Its clock starts with the recording (rec0).
+      const lines = tickerFor(g, { now: nowMs(), mark: filmMark(g), host: brandHost() });
+      let rec0 = 0;
       unhook = world.onFrame(() => {
         const W = comp.width, H = comp.height, vw = view.width, vh = view.height;
         if (!vw || !vh) return;
         // Cover: the middle of the drawn frame at 9:16.
         let sw = vw, sh = vw * 16 / 9; if (sh > vh) { sh = vh; sw = vh * 9 / 16; }
         c.drawImage(view, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
-        words(c, W, H, (performance.now() - t0) / 1000, g, O);
+        words(c, W, H, (performance.now() - t0) / 1000, g, O, lines, rec0 ? (performance.now() - rec0) / 1000 : -1);
       });
       for (let n = 3; n > 0; n--) { if (ctl.signal.aborted) break; label.textContent = n + '초 뒤에 시작해요'; await new Promise((r) => setTimeout(r, 700)); }
       if (ctl.signal.aborted) return;
@@ -274,6 +279,7 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
       const tick = setInterval(() => { left = Math.max(1, left - 1); label.textContent = '녹화 중 ' + left; }, 1000);
       show = world.giftShow(slot, { ms: 15000 });
       if (!show) { clearInterval(tick); note('운전 중에는 영상을 만들 수 없어요. 내린 뒤에 해 주세요', 'err'); return; }
+      rec0 = performance.now();
       blob = await recordCanvas(comp, 15200, { signal: ctl.signal });
       clearInterval(tick);
     } finally {
@@ -287,15 +293,16 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
     if (!blob) { note('영상을 만들지 못했어요. 다시 해 주세요', 'err'); return; }
     done(g, blob, d);
   }
-  // The opening line, the closing words and the watermark: the same as the drawn film's (none on a clean board: giftrules.js filmMark).
-  function words(c, W, H, t, g, O) {
+  // The opening line, the closing words, the bar of friends' lines and the watermark: the same as the drawn film's (giftfilm.js paintTicker,
+  // filmrules.js filmHeadline; no plate on a clean board: giftrules.js filmMark). tr: seconds into the recording (-1 before it starts).
+  function words(c, W, H, t, g, O, lines = null, tr = -1) {
     const a1 = Math.max(0, Math.min(1, (t - 2.6) / 0.6)) * (1 - Math.max(0, Math.min(1, (t - 5.8) / 0.6)));
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    if (a1 > 0) {
-      c.globalAlpha = a1; c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(0, H * 0.08, W, H * 0.13);
-      c.fillStyle = '#ffb020'; c.font = `700 ${Math.round(W * 0.042)}px ${GIFT_SANS}`; c.fillText('오늘 밤, 뉴욕 타임스퀘어', W / 2, H * 0.115);
-      const line = (g.to || '당신') + (isMe(g) ? '님의 전광판이 켜졌어요' : '님을 위한 전광판이 켜졌어요'); // 내 전광판: no "for"
-      c.fillStyle = '#fff'; c.font = `800 ${fitSize(c, line, W * 0.88, W * 0.062, W * 0.04)}px ${GIFT_SANS}`; c.fillText(line, W / 2, H * 0.17);
+    if (a1 > 0) { // 2026-11-29: below the story apps' top 15 %, as in the drawn film (HEAD_Y)
+      c.globalAlpha = a1; c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(0, H * (HEAD_Y[0] - 0.025), W, H * 0.1);
+      c.fillStyle = '#ffb020'; c.font = `700 ${Math.round(W * 0.042)}px ${GIFT_SANS}`; c.fillText('오늘 밤, 뉴욕 타임스퀘어', W / 2, H * HEAD_Y[0]);
+      const line = filmHeadline(g); // the friends counted (N = pn - 1); 내 전광판: no "위해"
+      c.fillStyle = '#fff'; c.font = `800 ${fitSize(c, line, W * 0.88, W * 0.062, W * 0.04)}px ${GIFT_SANS}`; c.fillText(line, W / 2, H * HEAD_Y[1]);
     }
     const a2 = Math.max(0, Math.min(1, (t - 13.2) / 0.8));
     if (a2 > 0) {
@@ -306,9 +313,9 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
       c.fillStyle = '#ffb020'; c.fillText(big, W / 2, H * 0.62);
       if (g.from) { c.font = `700 ${Math.round(W * 0.042)}px ${GIFT_SANS}`; c.fillStyle = '#fff'; c.fillText('From. ' + g.from, W / 2, H * 0.67); }
     }
-    c.globalAlpha = 1; c.textBaseline = 'alphabetic';
-    if (filmMark(g)) paintBrand(c, W, H, brandHost(), GIFT_SANS); // 'WISH BOARD · <host>', the drawn film's mark (giftrules.js); never 무료: the paid tiers are hidden (2026-11-28)
-    c.textAlign = 'left'; c.font = `600 ${Math.round(W * 0.022)}px ${GIFT_SANS}`; c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillText('가상 광장 · 실제 타임스퀘어와 무관', W * 0.04, H - H * 0.022);
+    c.globalAlpha = 1;
+    paintTicker(c, W, H, tr, lines); // the friends' lines from a second into the file, and the channel plate on a free board (never 무료: the paid tiers are hidden, 2026-11-28)
+    c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = `600 ${Math.round(W * 0.022)}px ${GIFT_SANS}`; c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillText('가상 광장 · 실제 타임스퀘어와 무관', W * 0.04, H - H * 0.022);
   }
   // The result: play it back, save it, and put it on the recipient page when the Worker keeps videos.
   function done(g, blob, d) {
@@ -321,7 +328,7 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
     const info = document.createElement('p'); info.textContent = (blob.type.includes('mp4') ? 'MP4' : 'WebM') + ' · ' + (blob.size / 1048576).toFixed(1) + 'MB · 세로 9:16';
     const up = document.createElement('p');
     const save = document.createElement('button'); save.className = 'b gold'; save.type = 'button'; save.textContent = '영상 저장';
-    save.addEventListener('click', async () => { const how = await saveBlob(blob, fileName(g, blob)); videoKept(how, 'plaza'); if (how !== 'cancel') up.textContent = up.textContent || '저장했어요.'; });
+    save.addEventListener('click', async () => { const how = await saveBlob(blob, fileName(g, blob), filmWords(g)); videoKept(how, 'plaza'); if (how !== 'cancel') up.textContent = up.textContent || '저장했어요.'; });
     const page = document.createElement('a'); page.className = 'b'; page.href = '/g/' + g.id; page.textContent = '받는 사람 페이지 보기';
     const close = document.createElement('button'); close.className = 'b'; close.type = 'button'; close.textContent = '광장으로 돌아가기';
     close.addEventListener('click', () => { wrap.remove(); URL.revokeObjectURL(url); });

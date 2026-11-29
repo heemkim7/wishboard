@@ -163,15 +163,18 @@ describe('the gift pages send each step once, where it happens (funnel.js)', () 
     assert.deepEqual([...gp.matchAll(/makeAfterSign\(g\.id, '(\w+)'\)/g)].map((m) => m[1]).sort(), ['bar', 'card', 'me', 'paper', 'reply']); // paper: the sheet after a line (협동 승격, 2026-11-29)
     // video: the drawn film recorded, the 실사 one made; kept from the stored file, the recorded film, the 실사 save and share, a long press
     assert.deepEqual([...gp.matchAll(/videoMade\('(\w+)'\)/g)].map((m) => m[1]).sort(), ['film', 'real']);
-    assert.match(gp, /videoMade\('film'\); const how = await saveBlob\(blob, fileName\(g, blob\)\); videoKept\(how, 'film'\);/);
-    assert.match(gp, /const b = await r\.blob\(\); const how = await saveBlob\(b, fileName\(g, b\)\); videoKept\(how, 'plaza'\);/);
+    // 2026-11-29 (module 2): the share sheet gets the film's words; in an app's own browser the recorded film goes on the page instead
+    // (keepHint: its <video>'s first long press is how=longpress, kind film)
+    assert.match(gp, /videoMade\('film'\);\n    if \(inApp\) \{ keepHint\(st, blob\); say\(note, IN_APP_SAVE, true\); return; \}[^\n]*\n    const how = await saveBlob\(blob, fileName\(g, blob\), filmWords\(g, ed\)\); videoKept\(how, 'film'\);/);
+    assert.match(gp, /const b = await r\.blob\(\); const how = await saveBlob\(b, fileName\(g, b\), filmWords\(g\)\); videoKept\(how, 'plaza'\);/);
+    assert.match(gp, /v\.addEventListener\('contextmenu', \(\) => videoKept\('longpress', 'film'\), \{ once: true \}\);/);
     assert.match(gp, /beacon\(g\.id, 'real_made'\); videoMade\('real'\);/);
     assert.match(gp, /beacon\(g\.id, 'real_save'\); videoKept\('download', 'real'\);/);
     assert.match(gp, /beacon\(g\.id, 'real_share'\); videoKept\('share', 'real'\);/);
     assert.match(gp, /v\.addEventListener\('contextmenu', \(\) => videoKept\('longpress', 'plaza'\), \{ once: true \}\);/);
-    assert.equal(count(gp, /videoKept\(/g), 5);
+    assert.equal(count(gp, /videoKept\(/g), 6);
     assert.match(g, /function done\(g, blob, d\) \{\n    videoMade\('plaza'\);/);
-    assert.match(g, /const how = await saveBlob\(blob, fileName\(g, blob\)\); videoKept\(how, 'plaza'\);/);
+    assert.match(g, /const how = await saveBlob\(blob, fileName\(g, blob\), filmWords\(g\)\); videoKept\(how, 'plaza'\);/);
     // page_landing: still once per load on `/`, now with where it came from
     const ui = read('ui.js');
     assert.equal(count(ui, /trackEvent\('page_landing'/g), 1);
