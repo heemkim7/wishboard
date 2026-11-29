@@ -7,6 +7,7 @@
 // device and day for the board's own numbers; these count every press, per KST day, for the funnel.
 import { trackEvent } from './analytics.js?v=202611291248';
 import { paperProps, keptHow } from './plaza-account.js';
+import { doorProps } from './doorrules.js'; // the Worker bundles it: no query
 
 const ss = {
   get(k) { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } },
@@ -71,3 +72,17 @@ export function videoKept(how, kind) {
   const h = KEPT_HOW.includes(how) ? how : keptHow(how);
   if (h && VIDEO_KINDS.includes(kind)) trackEvent('video_save_or_share', { how: h, kind });
 }
+// The 업그레이드 카드 (doorrules.js, a fake door, 2026-11-29; only while /rt/config carries door): upgrade_fake_door_view when the card is
+// half on screen, once per page view (kept per document, as soon.js keeps its impressions: the owner page built again on the same page,
+// after a checkout read or back and forward, is still the same view); upgrade_fake_door_click at every press of its button; upgrade_waitlist_submit when
+// its sheet's 열리면 알림 받기 went through (the web push on and the opt-in kept). Props: where (fresh | owner) and ct (1..3), nothing else.
+const DOOR_PV = new WeakMap();
+export function doorSeen(where, ct) {
+  const d = typeof document === 'object' && document ? document : DOOR_PV;
+  if (DOOR_PV.get(d)) return false;
+  DOOR_PV.set(d, true);
+  trackEvent('upgrade_fake_door_view', doorProps(where, ct));
+  return true;
+}
+export function doorClick(where, ct) { trackEvent('upgrade_fake_door_click', doorProps(where, ct)); }
+export function doorWaited(where, ct) { trackEvent('upgrade_waitlist_submit', doorProps(where, ct)); }

@@ -83,8 +83,9 @@ export const EVENT_NAMES = Object.freeze([
   'post_sign_create_click',  // a "make one" button pressed after this tab left a line on that board: where (bar | card | me | reply)
   'video_generate_complete', // a video finished on this device: kind (film | plaza | real)
   'video_save_or_share',     // a finished video kept: how (share | download | longpress), kind
-  'upgrade_fake_door_click', // reserved for the upgrade card (not built yet)
-  'upgrade_waitlist_submit', // reserved for the upgrade card's waitlist (not built yet; no contact data)
+  'upgrade_fake_door_view',  // the 업그레이드 카드 (doorrules.js, a fake door, behind FAKE_DOOR_ON) half on screen, once per page view: where (fresh | owner), ct
+  'upgrade_fake_door_click', // its 3,900원 button pressed (no money moves: a sheet says it is not open yet), every press: where, ct
+  'upgrade_waitlist_submit', // its sheet's 열리면 알림 받기 went through (web push on and the opt-in kept; no contact data): where, ct
 ]);
 const GUEST_SUB = /^g-[0-9a-f-]{36}$/i;
 const TICKET = /^h1\.[A-Za-z0-9_-]{20,200}\.[A-Za-z0-9_-]{20,90}$/;
@@ -422,7 +423,7 @@ export function statsFromCounts(counts) {
 export const FUNNEL = Object.freeze([
   ['page_landing', '랜딩'], ['create_start', '만들기 시작'], ['create_complete', '만들기 완료'], ['share_link', '링크 공유'],
   ['rolling_paper_submit', '롤링페이퍼'], ['post_sign_create_click', '남긴 뒤 만들기'], ['video_generate_complete', '영상 완성'],
-  ['video_save_or_share', '영상 저장·공유'], ['upgrade_fake_door_click', '업그레이드 클릭'], ['upgrade_waitlist_submit', '대기 신청'],
+  ['video_save_or_share', '영상 저장·공유'], ['upgrade_fake_door_view', '업그레이드 카드 봄'], ['upgrade_fake_door_click', '업그레이드 클릭'], ['upgrade_waitlist_submit', '대기 신청'],
 ]);
 // [key, label, numerator, denominator]
 export const FUNNEL_RATIOS = Object.freeze([
@@ -430,6 +431,7 @@ export const FUNNEL_RATIOS = Object.freeze([
   ['paper_per_made', '롤링페이퍼/완료', 'rolling_paper_submit', 'create_complete'],
   ['make_per_paper', '남긴 뒤 만들기/롤링페이퍼', 'post_sign_create_click', 'rolling_paper_submit'],
   ['kept_per_video', '저장·공유/영상', 'video_save_or_share', 'video_generate_complete'],
+  ['door_per_view', '업그레이드/카드 봄', 'upgrade_fake_door_click', 'upgrade_fake_door_view'], // the fake door's own conversion (2026-11-29)
   ['door_per_made', '업그레이드/완료', 'upgrade_fake_door_click', 'create_complete'],
   ['wait_per_door', '대기 신청/업그레이드', 'upgrade_waitlist_submit', 'upgrade_fake_door_click'],
 ]);
@@ -446,7 +448,7 @@ export function funnelDay(d) {
 }
 // The properties a day's count is split by (worker.js evSum `split`: { 'page_landing.src': { kakao: 3, direct: 9 } }). SPLIT_MAX values a
 // day per name.prop; any value past them is counted as SPLIT_OTHER. Values were already cut to 40 characters by the Worker (evProps).
-export const EV_SPLIT = Object.freeze({ page_landing: ['src', 'inapp', 'utm'], share_link: ['kind', 'where', 'via', 'how'], create_complete: ['occ', 'me'], video_generate_complete: ['kind'], video_save_or_share: ['how', 'kind'], post_sign_create_click: ['where'] });
+export const EV_SPLIT = Object.freeze({ page_landing: ['src', 'inapp', 'utm'], share_link: ['kind', 'where', 'via', 'how'], create_complete: ['occ', 'me'], video_generate_complete: ['kind'], video_save_or_share: ['how', 'kind'], post_sign_create_click: ['where'], upgrade_fake_door_view: ['where', 'ct'], upgrade_fake_door_click: ['where', 'ct'], upgrade_waitlist_submit: ['where'] });
 export const SPLIT_MAX = 20, SPLIT_OTHER = '(기타)';
 export function splitAdd(split, name, p) {
   const keys = Object.prototype.hasOwnProperty.call(EV_SPLIT, name) ? EV_SPLIT[name] : null; if (!keys || !p || !split) return split;

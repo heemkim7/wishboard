@@ -25,7 +25,7 @@
 //   gd(d, k, n)                                daily counters (KST): made, made_ref, made_again, start, start_ref, view, view_day, return_day,
 //                                              heart, hit, hitbot, msg, video, ladder, pick:t, ev:<beacon>, ...
 //   gr(k, d, n)                                limits: per account / network and KST day, video uploads per board ('*')
-//   gi(uid, t, at, sent)                       "열리면 알림" opt-ins (consented) per paid tier; sent: when the opening notice went
+//   gi(uid, t, at, sent)                       "열리면 알림" opt-ins (consented) per paid tier (t 9: the 업그레이드 카드, DOOR.t); sent: when the opening notice went
 //   grp(g, m, ip)                              reports per board ('') or line (its id), one per network
 //   gc(g, jpg, at)                             the link-preview card (JPEG the sender's device drew)
 //   gn(g, net, at, paid)                       networks that reacted on a board's page (a checked 💖 or a 롤링페이퍼 line), once each; never the
@@ -62,6 +62,7 @@ import { payOn } from './payrules.js';
 import { opsRate } from './ops.js';
 import { publicSite, brandDomain, brandMark, OG_IMAGE } from './plaza-account.js'; // the preview tags on the public address (PUBLIC_SITE_URL)
 import { SOON_KEEP, SOON_IDS, SOON_SRC, soonFault, soonKeys, soonReport } from './soonrules.js'; // 출시 예정 관심 (the interest counts, no Supabase)
+import { DOOR, fakeDoorOn } from './doorrules.js'; // 업그레이드 카드 (2026-11-29, a fake door): its "열리면 알림" sign-up (act 'door')
 
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
 const ERR = { ...GIFT_ERR, ...TOWER_ERR };
@@ -493,6 +494,15 @@ export const giftDb = {
     const A = /^[A-Z]$/.test(String(arm?.a || '')) && Array.isArray(arm?.p) && arm.p.length === 4 ? arm : { a: 'A', p: TIERS.map((x) => x.price) };
     const tag = (k) => k + ':' + tier + ':' + A.a + ':' + kind + ':' + (Math.floor(Number(A.p[tier])) || 0);
     if (act === 'view') { bump(q, d, 'ladder'); bump(q, d, 'ladder:' + A.a + ':' + kind); return { ok: true }; }
+    // 'door' (업그레이드 카드, 2026-11-29): the same opt-in as 'notify', with the same consent, kept under the card's own tier (DOOR.t) so the
+    // operator's 알림 신청 counts tell it apart; the opening notice reaches it like any other (admin 'notify' takes every row of the account).
+    if (act === 'door') {
+      if (consent !== true) return { ok: false, code: 'consent' };
+      const had = q.exec('select 1 from gi where uid = ? and t = ?', uid, DOOR.t).toArray().length > 0;
+      q.exec('insert into gi(uid, t, at, sent) values(?, ?, ?, 0) on conflict(uid, t) do update set at = excluded.at', uid, DOOR.t, now);
+      if (!had) { bump(q, d, 'door_notify'); bump(q, d, 'door_notify:' + kind); }
+      return { ok: true };
+    }
     if (!(tier >= 1 && tier <= 3)) return { ok: false, code: 'down' };
     if (act === 'pick') { bump(q, d, 'pick:' + tier); bump(q, d, tag('pick')); return { ok: true }; }
     if (act === 'notify') {
@@ -1203,12 +1213,14 @@ async function soonSeen(req, env, ctx, k) {
 
 // POST /rt/gift/<id>/interest { act: 'view' | 'pick' | 'notify', t, consent }: the owner's preview only (E1). view and pick are anonymous
 // daily totals; notify needs consent: true (the advertising consent the page asked for) and keeps the account against the tier.
+// act 'door' (업그레이드 카드, doorrules.js): the card's sign-up, the same consent, only while FAKE_DOOR_ON is "1" (else 404 off, no DO call).
 async function interest(req, env, id, k) {
   if (req.method !== 'POST') return J({ err: 'post' }, 405);
   const actor = await actorOf(req, k, env); if (!actor) return no('auth', 401);
   if (!(await opsRate(env, req, 'gint', 30))) return no('rate', 429);
   const got = await readSmall(req, 300); if (!got.b) return no('down', 400);
-  const act = String(got.b.act || ''); if (!['view', 'pick', 'notify'].includes(act)) return no('down', 400);
+  const act = String(got.b.act || ''); if (!['view', 'pick', 'notify', 'door'].includes(act)) return no('down', 400);
+  if (act === 'door' && !fakeDoorOn(env)) return no('off', 404);
   if (await hard(k, env)) return no('busy', 503);
   let r = null; try { r = await giftM(env).giftInterest(id, String(actor.id), act, Number(got.b.t), got.b.consent === true, Date.now(), ladderArm(id, env.GIFT_ARMS)); } catch { r = null; }
   if (!r) return no('down', 503);

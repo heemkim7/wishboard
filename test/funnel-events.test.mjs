@@ -13,7 +13,7 @@ import { inAppBrowser } from '../realrules.js';
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const count = (s, re) => (s.match(re) || []).length;
 const NOON = Date.parse('2027-05-03T03:00:00Z'); // 12:00 KST
-const NEW = ['create_start', 'create_complete', 'rolling_paper_submit', 'post_sign_create_click', 'video_generate_complete', 'video_save_or_share', 'upgrade_fake_door_click', 'upgrade_waitlist_submit'];
+const NEW = ['create_start', 'create_complete', 'rolling_paper_submit', 'post_sign_create_click', 'video_generate_complete', 'video_save_or_share', 'upgrade_fake_door_view', 'upgrade_fake_door_click', 'upgrade_waitlist_submit'];
 
 // ---- the browser side, on stand-ins: sessionStorage, localStorage (a guest token, so nothing is held), fetch -------------------------
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), clear: () => m.clear() }; };
@@ -35,7 +35,7 @@ describe('the names', () => {
   it('are on the one list the Worker and analytics.js read, in the GA name shape', () => {
     for (const n of NEW) { assert.ok(EVENT_NAMES.includes(n), n); assert.match(n, /^[a-z][a-z0-9_]{0,39}$/); }
     for (const [n] of FUNNEL) assert.ok(EVENT_NAMES.includes(n), n);
-    assert.deepEqual(FUNNEL.map((x) => x[0]), ['page_landing', 'create_start', 'create_complete', 'share_link', 'rolling_paper_submit', 'post_sign_create_click', 'video_generate_complete', 'video_save_or_share', 'upgrade_fake_door_click', 'upgrade_waitlist_submit']);
+    assert.deepEqual(FUNNEL.map((x) => x[0]), ['page_landing', 'create_start', 'create_complete', 'share_link', 'rolling_paper_submit', 'post_sign_create_click', 'video_generate_complete', 'video_save_or_share', 'upgrade_fake_door_view', 'upgrade_fake_door_click', 'upgrade_waitlist_submit']);
     assert.equal(new Set(EVENT_NAMES).size, EVENT_NAMES.length);
     for (const [, , a, b] of FUNNEL_RATIOS) { assert.ok(FUNNEL.some((x) => x[0] === a), a); assert.ok(FUNNEL.some((x) => x[0] === b), b); }
     for (const n of Object.keys(EV_SPLIT)) assert.ok(EVENT_NAMES.includes(n), n);
@@ -179,8 +179,9 @@ describe('the gift pages send each step once, where it happens (funnel.js)', () 
     const ui = read('ui.js');
     assert.equal(count(ui, /trackEvent\('page_landing'/g), 1);
     assert.match(ui, /window\.__ktsLand = 1;\n\s*trackEvent\('page_landing', landingProps\(\)\);/);
-    // the fake door is not built: its names are reserved only
-    for (const f of ['giftpage.js', 'gift.js', 'ui.js', 'main.js', 'landing.js', 'funnel.js']) assert.doesNotMatch(read(f), /upgrade_fake_door_click|upgrade_waitlist_submit/, f);
+    // the fake door (2026-11-29, test/fake-door.test.mjs): its three names only in funnel.js, called once each from giftpage.js doorCard / doorSheet
+    for (const f of ['giftpage.js', 'gift.js', 'ui.js', 'main.js', 'landing.js']) assert.doesNotMatch(read(f), /upgrade_fake_door_view|upgrade_fake_door_click|upgrade_waitlist_submit/, f);
+    assert.deepEqual([...gp.matchAll(/\b(doorSeen|doorClick|doorWaited)\(where, g\.ct\)/g)].map((m) => m[1]), ['doorClick', 'doorSeen', 'doorSeen', 'doorWaited']);
   });
   it('no contact data: no property carries an email, an Instagram id or anything written', () => {
     const f = read('funnel.js');
@@ -211,8 +212,8 @@ describe('the Meter counts and splits them per KST day; the operator screen read
       assert.deepEqual(today.split['video_save_or_share.how'], { share: 1 });
       const f = funnelDay(today);
       assert.equal(f.known, true);
-      assert.deepEqual(f.counts, { page_landing: 5, create_start: 1, create_complete: 2, share_link: 1, rolling_paper_submit: 3, post_sign_create_click: 1, video_generate_complete: 2, video_save_or_share: 1, upgrade_fake_door_click: 0, upgrade_waitlist_submit: 0 });
-      assert.deepEqual(f.ratios, { made_per_land: 40, paper_per_made: 150, make_per_paper: 33.3, kept_per_video: 50, door_per_made: 0, wait_per_door: null });
+      assert.deepEqual(f.counts, { page_landing: 5, create_start: 1, create_complete: 2, share_link: 1, rolling_paper_submit: 3, post_sign_create_click: 1, video_generate_complete: 2, video_save_or_share: 1, upgrade_fake_door_view: 0, upgrade_fake_door_click: 0, upgrade_waitlist_submit: 0 });
+      assert.deepEqual(f.ratios, { made_per_land: 40, paper_per_made: 150, make_per_paper: 33.3, kept_per_video: 50, door_per_view: null, door_per_made: 0, wait_per_door: null });
       // the next day's first event folds it into `daily` with its split, so the history keeps it after the raw rows go
       clock.add(DAY);
       await h.ev('page_landing', 'sid-funnel-3', null, { src: 'direct', inapp: 'none' });
