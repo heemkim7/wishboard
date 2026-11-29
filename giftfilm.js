@@ -5,7 +5,7 @@
 // sought and recorded the same way each time; the scene is seeded by the board id.
 // recordCanvas is shared with the plaza's 3D recording (gift.js): MP4 where MediaRecorder makes it, WebM otherwise.
 import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, paintBrand, brandHost } from './giftrules.js';
-import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611291014';
+import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611291248';
 
 export const FILM_MS = 15000;
 // The longest a recording waits for the board's card style and its fonts (boards/index.js cardReady) before it starts; past it the board
