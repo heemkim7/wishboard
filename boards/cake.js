@@ -6,9 +6,9 @@
 // same call can paint the plaza texture (1024 x 576), the film's frames and the 1200 x 630 link card. The art is laid out in a design
 // space 576 high and as wide as the canvas's aspect asks (1024 for the board, ~1097 for the link card), the cake in the middle.
 //   drawBoard(canvas, { occ, to, msg, from, n }, { share, brand })
-// The words go on the cake's top: they shrink, then wrap (the name to two lines, the message to two or three), and only past that end
-// with an ellipsis; they never cross the piped border, the candles or the topper.
-// Fonts (all SIL OFL, Google Fonts): Jua (the name, labels), Gaegu Bold (the message), Nanum Pen Script (To. / by / From.).
+// The words go on the cake's top (2026-11-29, boards/headline.js): the big line "지민아, 생일 축하해!" piped in Jua, the sender's line under
+// it in Gaegu; they shrink and wrap and never cross the piped border, the candles or the topper.
+// Fonts (all SIL OFL, Google Fonts): Jua (the big line, labels), Gaegu Bold (the message), Nanum Pen Script (From.).
 
 export const NAME_FONT = '"Jua", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 export const MSG_FONT = '"Gaegu", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; // weight 700
@@ -393,8 +393,8 @@ function bow(c, x, y, s, col) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Words. Widths come from per-character advances measured once per draw at 100 px and scaled (Korean has no kerning to speak of); a
-// text's breaks are found on prefix sums, so trying many sizes stays cheap.
+// Words. Widths come from per-character advances measured once per draw at 100 px and scaled (Korean has no kerning to speak of), so
+// trying many sizes stays cheap.
 function measurer(c) {
   const m = new Map(); let cur = ''; // setting c.font parses CSS each time, so only when the family changes
   const adv = (fam, ch) => {
@@ -403,57 +403,16 @@ function measurer(c) {
     if (v === undefined) { if (cur !== fam) { c.font = `${fam === MSG_FONT ? '700 ' : ''}100px ${fam}`; cur = fam; } v = c.measureText(ch).width; f.set(ch, v); }
     return v;
   };
-  const W = (fam, text, size) => { let s = 0; for (const ch of arr(text)) s += adv(fam, ch); return (s * size) / 100; };
-  // a text as chars and prefix widths at 100 px
-  W.prep = (fam, text) => { const a = arr(text), P = [0]; for (const ch of a) P.push(P[P.length - 1] + adv(fam, ch)); return { a, P }; };
-  return W;
+  return (fam, text, size) => { let s = 0; for (const ch of arr(text)) s += adv(fam, ch); return (s * size) / 100; };
 }
-// Greedy lines no wider than maxW (in 100 px units), broken at a space when the line has one; [start, end) pairs, spaces trimmed.
-function breaks({ a, P }, maxW) {
-  const n = a.length, out = []; let s = 0;
-  while (s < n) {
-    while (s < n && a[s] === ' ') s++;
-    if (s >= n) break;
-    let j = s + 1; while (j < n && P[j + 1] - P[s] <= maxW) j++;
-    if (j >= n) { out.push([s, n]); break; }
-    let sp = -1; for (let i = j; i > s; i--) if (a[i] === ' ') { sp = i; break; }
-    if (sp > s) { out.push([s, sp]); s = sp + 1; } else { out.push([s, j]); s = j; }
-  }
-  return out.map(([i, j]) => { while (j > i && a[j - 1] === ' ') j--; return [i, j]; });
-}
-const seg = (T, [i, j]) => T.a.slice(i, j).join('');
-const segW = (T, [i, j]) => T.P[j] - T.P[i];
-// two lines broken at the space that makes the longer line shortest (after , ! ? . a little shorter); at a character when there is no space
-function balanced(T) {
-  const { a } = T, n = a.length; let best = null, bw = Infinity;
-  const spaces = a.some((ch, i) => ch === ' ' && i > 0 && i < n - 1);
-  for (let i = 1; i < n; i++) {
-    if (spaces && a[i] !== ' ') continue;
-    const L = [0, i], R = [spaces ? i + 1 : i, n];
-    const m = Math.max(segW(T, L), segW(T, R)) * (/[,!?.~]$/.test(a[i - 1]) ? 0.92 : 1);
-    if (m < bw) { bw = m; best = [L, R]; }
-  }
-  return best && best.map((s) => seg(T, s).trim());
-}
-function even(T, n) { // n lines of about the same width, or null
-  const total = T.P[T.a.length];
-  for (let f = 1 / n; f < 2 / n + 0.05; f += 0.02) { const l = breaks(T, total * f); if (l.length <= n) return l.length === n ? l.map((s) => seg(T, s)) : null; }
-  return null;
-}
-function splitName(name, w) {
-  const a = arr(name); let best = [name, ''], bw = Infinity;
-  for (let i = 1; i < a.length; i++) {
-    const l = a.slice(0, i).join('').trim(), r = a.slice(i).join('').trim();
-    if (!l || !r) continue;
-    let m = Math.max(w(l) + 60, w(r));
-    if (a[i - 1] === ' ' || a[i] === ' ') m *= 0.7; else if (/[A-Za-z0-9]/.test(a[i - 1]) && /[A-Za-z0-9]/.test(a[i])) m *= 1.6;
-    if (m < bw) { bw = m; best = [l, r]; }
-  }
-  return best;
-}
-// Lays the name and the message out on the cake's top: area { pts (the inner polygon), cx, top, bot, block: [[x0, y0, x1, y1]] }.
-// Tries the name big and the message whole first, then lets both shrink, the message wrap, the name go to two lines.
-function planWords(c, area, name, pre, msg) {
+// Lays the words out on the cake's top (2026-11-29, boards/headline.js): area { pts (the inner polygon), cx, top, bot, block: [[x0, y0,
+// x1, y1]] }. The big line (g.head, piped in Jua, 1-3 lines) as big as it fits with the sender's line under it (Gaegu, kept at 30 px or
+// more when the cake has room, never more than 0.62 of the big line); each row clears the piped border, the candles and the topper.
+const LAY0 = { fitText: (t, w100, maxW, maxH, lh, smax, smin) => ({ lines: [{ t, i: 0, j: arr(t).length }], size: Math.max(smin, Math.min(smax, (maxW * 100) / Math.max(1, w100(t)), maxH / lh)) }), runs: (l) => [[l.t, false]] };
+// the ways to break a text into 1 .. n lines (the line breaker's; one line when the module is called on its own)
+const lineSets = (text, w100, n) => (LAYK.candidates ? LAYK.candidates(text, w100, n).filter(Boolean) : [[{ t: text, i: 0, j: arr(text).length }]]);
+let LAYK = LAY0; // the line breaker for this draw (set by drawBoard)
+function planWords(c, area, head, second) {
   const W = measurer(c), hc = new Map();
   const half = (y) => { const k = Math.round(y); let v = hc.get(k); if (v === undefined) { v = halfAt(area.pts, area.cx, k); hc.set(k, v); } return v; };
   const room = (y0, y1, w) => {
@@ -461,80 +420,35 @@ function planWords(c, area, name, pre, msg) {
     const x0 = area.cx - w / 2, x1 = area.cx + w / 2;
     return !area.block.some(([bx0, by0, bx1, by1]) => bx0 < x1 && x0 < bx1 && by0 < y1 && y0 < by1);
   };
-  const preW = (ns) => W(PEN_FONT, pre, Math.round(ns * 0.5)) + ns * 0.1;
-  const names = [];
-  for (let s = 128; s >= 84; s -= 4) names.push({ ns: s, lines: [name] });
-  if (arr(name).length > 1) { const sp = splitName(name, (t) => W(NAME_FONT, t, 100)); for (let s = 100; s >= 44; s -= 4) names.push({ ns: s, lines: sp }); }
-  else for (let s = 80; s >= 44; s -= 4) names.push({ ns: s, lines: [name] });
-  const T = W.prep(MSG_FONT, msg), one = [msg], two = balanced(T), tri = even(T, 3), four = even(T, 4), msgs = [];
-  for (let s = 46; s >= 24; s -= 2) {
-    msgs.push({ ms: s, lines: one }); if (two) msgs.push({ ms: s, lines: two });
-    if (tri && s <= 38) msgs.push({ ms: s, lines: tri }); if (four && s <= 30) msgs.push({ ms: s, lines: four });
-  }
-  const tryIt = (N, M, shift) => {
-    const nLH = N.ns * 0.98, mLH = M.ms * 1.16, gap = M.lines.length ? Math.max(8, N.ns * 0.1) : 0;
-    const total = N.lines.length * nLH + gap + M.lines.length * mLH;
-    if (total > area.bot - area.top) return null;
+  const bigs = lineSets(head, (t) => W(NAME_FONT, t, 100), 3), secs = second ? lineSets(second, (t) => W(MSG_FONT, t, 100), 4) : [];
+  const tryIt = (hs, hl, ms, ml, shift) => {
+    const hLH = hs * 0.98, mLH = ms * 1.16, gap = ml ? Math.max(8, hs * 0.1) : 0;
+    const total = hl.length * hLH + (ml ? gap + ml.length * mLH : 0);
     let y = area.top + (area.bot - area.top - total) / 2 + shift;
     if (y < area.top || y + total > area.bot) return null;
     const rows = [];
-    for (let i = 0; i < N.lines.length; i++) {
-      const yc = y + nLH / 2, pw = i === 0 ? preW(N.ns) : 0, w = pw + W(NAME_FONT, N.lines[i], N.ns) * 1.02 + 12, a = N.ns * 0.43 + 5;
+    for (const l of hl) {
+      const yc = y + hLH / 2, w = W(NAME_FONT, l.t, hs) * 1.02 + 12, a = hs * 0.43 + 5;
       if (!room(yc - a, yc + a, w)) return null;
-      rows.push({ kind: 'name', text: N.lines[i], size: N.ns, y: yc, w, pw }); y += nLH;
+      rows.push({ kind: 'big', line: l, size: hs, y: yc, w }); y += hLH;
     }
-    y += gap;
-    for (const l of M.lines) {
-      const yc = y + mLH / 2, w = W(MSG_FONT, l, M.ms) * 1.02 + 8, a = M.ms * 0.46 + 3;
-      if (!room(yc - a, yc + a, w)) return null;
-      rows.push({ kind: 'msg', text: l, size: M.ms, y: yc, w }); y += mLH;
+    if (ml) {
+      y += gap;
+      for (const l of ml) {
+        const yc = y + mLH / 2, w = W(MSG_FONT, l.t, ms) * 1.02 + 8, a = ms * 0.46 + 3;
+        if (!room(yc - a, yc + a, w)) return null;
+        rows.push({ kind: 'msg', text: l.t, size: ms, y: yc, w }); y += mLH;
+      }
     }
     return rows;
   };
-  // passes: [the smallest name, the smallest message]
-  for (const [nf, mf] of [[104, 36], [96, 32], [84, 30], [0, 24]]) {
-    // for each message size the biggest name that fits with it; the pair with the most name + 2 x message wins (ties: the bigger name)
-    const ms = msgs.filter((m) => m.ms >= mf).sort((p, q) => q.ms - p.ms || p.lines.length - q.lines.length), top = names[0].ns;
-    let best = null, bs = -1;
-    for (const M of ms) {
-      if (top + 2 * M.ms < bs) break;
-      find: for (const N of names) {
-        if (N.ns < nf || N.ns + 2 * M.ms < bs) break;
-        for (const sh of [0, -14, 14, -28]) { const r = tryIt(N, M, sh); if (r) { const s = N.ns + 2 * M.ms + N.ns * 0.01; if (s > bs) { bs = s; best = r; } break find; } }
-      }
-    }
-    if (best) return best;
+  for (const minMs of [30, 22]) for (let hs = 112; hs >= 24; hs -= 2) for (const hl of bigs) {
+    const opts = []; if (secs.length) { for (let ms = 40; ms >= minMs; ms -= 2) if (ms <= Math.max(22, hs * 0.62)) for (const ml of secs) opts.push([ms, ml]); } else opts.push([0, null]);
+    for (const [ms, ml] of opts) for (const sh of [0, -14, 14, -28, 28]) { const r = tryIt(hs, hl, ms, ml, sh); if (r) return r; }
   }
-  // past everything: the smallest name at the top of the area, and under it as many lines of the message as the narrowest part of the
-  // space left can hold, the last one ending with an ellipsis
-  const N = names[names.length - 1], s = 24, mLH = s * 1.16, nLH = N.ns * 0.98, gap = 8;
-  const nameW = (l, i) => (i ? 0 : preW(N.ns)) + W(NAME_FONT, l, N.ns) * 1.02 + 12, a = N.ns * 0.43 + 5;
-  let top = area.top; // the first height where the name clears the candles and the topper
-  while (top < area.bot - 60 && !N.lines.every((l, i) => room(top + i * nLH + nLH / 2 - a, top + i * nLH + nLH / 2 + a, nameW(l, i)))) top += 4;
-  const y0 = top + N.lines.length * nLH + gap, k = Math.max(0, Math.min(5, Math.floor((area.bot - y0) / mLH)));
-  const rows = [];
-  let y = top;
-  N.lines.forEach((l, i) => { rows.push({ kind: 'name', text: l, size: N.ns, y: y + nLH / 2, w: nameW(l, i), pw: i ? 0 : preW(N.ns) }); y += nLH; });
-  y += gap;
-  // each line as wide as its own height allows, broken at a space when it can be; the last one cut with an ellipsis
-  const dots = W(MSG_FONT, '…', 100), n = T.a.length;
-  let s0 = 0;
-  for (let i = 0; i < k && s0 < n; i++) {
-    while (s0 < n && T.a[s0] === ' ') s0++;
-    let w = Infinity; for (let yy = y + 2; yy <= y + mLH - 2; yy += 3) w = Math.min(w, 2 * half(yy));
-    for (const [bx0, by0, bx1, by1] of area.block) if (by0 < y + mLH && y < by1) w = Math.min(w, 2 * (bx0 > area.cx ? bx0 - area.cx : bx1 < area.cx ? area.cx - bx1 : 0));
-    const max = ((w - 12) * 100) / s, last = i === k - 1;
-    let j = s0; while (j < n && T.P[j + 1] - T.P[s0] <= max) j++;
-    if (j >= n) { const l = seg(T, [s0, n]).trim(); rows.push({ kind: 'msg', text: l, size: s, y: y + mLH / 2, w: W(MSG_FONT, l, s) * 1.02 + 8 }); break; }
-    let e = j;
-    if (last) { while (e > s0 && T.P[e] - T.P[s0] + dots > max) e--; }
-    else { for (let q = j; q > s0; q--) if (T.a[q] === ' ') { e = q; break; } }
-    if (e <= s0) break;
-    const l = seg(T, [s0, e]).trimEnd() + (last ? '…' : '');
-    rows.push({ kind: 'msg', text: l, size: s, y: y + mLH / 2, w: W(MSG_FONT, l, s) * 1.02 + 8 });
-    y += mLH; s0 = e;
-  }
-  return rows;
+  // past everything (a cake with no room at all): the big line alone, small, in the middle
+  const hl = bigs[bigs.length - 1], hs = 24, y0 = (area.top + area.bot) / 2 - (hl.length * hs * 0.98) / 2;
+  return hl.map((l, i) => ({ kind: 'big', line: l, size: hs, y: y0 + (i + 0.5) * hs * 0.98, w: W(NAME_FONT, l.t, hs) * 1.02 + 12 }));
 }
 // piped lettering: a soft shadow on the cream, the dark outline, a sheen on the top edges, the fill
 function piped(c, text, x, y, font, K, lw) {
@@ -544,13 +458,14 @@ function piped(c, text, x, y, font, K, lw) {
   c.fillStyle = K.hi; c.fillText(text, x, y - Math.max(1.4, lw * 0.22));
   c.fillStyle = K.ink; c.fillText(text, x, y + lw * 0.05);
 }
-function drawWords(c, rows, cx, pre, K) {
+// the rows: the big line in Jua (the call in the other lettering ink: K2), the sender's line in Gaegu
+function drawWords(c, rows, cx, K, K2, ha, hb) {
   c.textAlign = 'left'; c.textBaseline = 'middle';
   for (const r of rows) {
-    let x = cx - r.w / 2 + (r.kind === 'name' ? 6 : 4);
-    if (r.kind === 'name') {
-      if (r.pw) { const ps = Math.round(r.size * 0.5); piped(c, pre, x, r.y + r.size * 0.13, `${ps}px ${PEN_FONT}`, K, Math.max(4, ps * 0.12)); x += r.pw; }
-      piped(c, r.text, x, r.y + r.size * 0.03, `${r.size}px ${NAME_FONT}`, K, Math.max(5, r.size * 0.08));
+    let x = cx - r.w / 2 + (r.kind === 'big' ? 6 : 4);
+    if (r.kind === 'big') {
+      const font = `${r.size}px ${NAME_FONT}`, lw = Math.max(5, r.size * 0.08);
+      for (const [t, acc] of LAYK.runs(r.line, ha, hb)) { piped(c, t, x, r.y + r.size * 0.03, font, acc ? K2 : K, lw); c.font = font; x += c.measureText(t).width; }
     } else piped(c, r.text, x, r.y + r.size * 0.04, `700 ${r.size}px ${MSG_FONT}`, K, Math.max(3, r.size * 0.12));
   }
 }
@@ -693,8 +608,9 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   const occ = Object.hasOwn(DAYS, String(g.occ)) ? String(g.occ) : 'bday', me = occ === 'me';
   const n = Math.max(0, Math.floor(Number(g.n) || 0));
   const name = arr(g.to).slice(0, 12).join('').trim() || (me ? '나' : '당신'), from = me ? '' : arr(g.from).slice(0, 12).join('').trim();
-  const S = scene(occ, D), P = S.P, pre = me ? 'by' : 'To.';
-  const msg = arr(String(g.msg ?? '').trim()).slice(0, 60).join('') || P.hint;
+  const S = scene(occ, D), P = S.P;
+  const head = String(g.head || '') || name, [ha, hb] = Array.isArray(g.ha) ? g.ha : [0, 0];
+  const second = g.lone ? '' : arr(String(g.msg ?? '').trim()).slice(0, 60).join('') || P.hint;
   const K = INK[P.ink], pipe = PIPE[P.pipe];
   c.save();
   const bg = opts.cache === false ? null : cached(W, H, k, occ, S, D);
@@ -710,7 +626,8 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   if (from) avoid.push((x, y) => x > D - 290 && y > 460);
   sprinkles(c, seeded(occ + '|' + name), D, avoid, [pipe, P.ribbon, '#FFFFFF', '#FFC94D', shade(CLOTH[P.cloth].gh, -0.25)]);
 
-  drawWords(c, planWords(c, S.area, name, pre, msg), S.area.cx, pre, K);
+  LAYK = opts.lay || LAY0;
+  drawWords(c, planWords(c, S.area, head, second), S.area.cx, K, K === INK.rose ? INK.choc : INK.rose, ha, hb);
 
   // the gift tag on a string from the bow (none on a board of one's own)
   const [bx, by] = S.bow;
