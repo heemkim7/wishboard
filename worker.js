@@ -3656,9 +3656,13 @@ function makeOf(dest) {
 }
 // The live billboard row is the previous screen. A pending S-tier review stays in billboard_reviews and is not drawn here.
 async function loadCard(env, slot) {
-  const empty = { ref: '', holder_name: '', line1: '', line2: '', line3: '', tier: '', updated_at: '' };
+  const empty = { ref: '', holder_name: '', line1: '', line2: '', line3: '', tier: '', updated_at: '', th: '' };
   try {
-    const s = await fetch(SUPA + '/rest/v1/billboards?select=slot_id,holder_id,holder_name,line1,line2,line3,tier,updated_at&slot_id=eq.' + encodeURIComponent(slot), { headers: { apikey: ANON, accept: 'application/json' } });
+    // bg_theme (2026-11-29): the share page draws the board in its own colours (sharepage.js th). The same one read with one more column;
+    // a database without the column (PostgREST 400) is read again the old way once, and the page is gold.
+    const ask = (cols) => fetch(SUPA + '/rest/v1/billboards?select=' + cols + '&slot_id=eq.' + encodeURIComponent(slot), { headers: { apikey: ANON, accept: 'application/json' } });
+    let s = await ask('slot_id,holder_id,holder_name,line1,line2,line3,tier,updated_at,bg_theme');
+    if (s.status === 400) s = await ask('slot_id,holder_id,holder_name,line1,line2,line3,tier,updated_at');
     if (!s.ok) return empty;
     const rows = await s.json();
     const row = Array.isArray(rows) ? rows[0] : null;
@@ -3672,7 +3676,7 @@ async function loadCard(env, slot) {
         if (/^[a-z0-9]{8}$/.test(code)) ref = code;
       } catch { ref = ''; }
     }
-    return { ref, holder: holder, holder_name: String(row.holder_name || ''), line1: String(row.line1 || ''), line2: String(row.line2 || ''), line3: String(row.line3 || ''), tier: String(row.tier || ''), updated_at: String(row.updated_at || '') };
+    return { ref, holder: holder, holder_name: String(row.holder_name || ''), line1: String(row.line1 || ''), line2: String(row.line2 || ''), line3: String(row.line3 || ''), tier: String(row.tier || ''), updated_at: String(row.updated_at || ''), th: String(row.bg_theme || '').slice(0, 32) };
   } catch { return empty; }
 }
 async function cardPage(req, env, u, ctx) {
@@ -3704,7 +3708,7 @@ async function cardPage(req, env, u, ctx) {
   // The page itself (sharepage.js, 2026-11-27): the board drawn as a card with 3D 광장에서 보기 (dest, where it used to jump at once),
   // 공유하기 and 나도 만들기. The preview tags carry the same words as before; sharePage escapes them and the card's text.
   const lines = [card.line1, card.line2, card.line3].map((s) => clip(s, 24)).filter(Boolean);
-  const html = sharePage({ kind: 'card', title, desc, image, url: page, dest, chip: '가상 타임스퀘어 전광판', big: lines[0] || clip(card.holder_name, 16) || '빈 전광판', line: lines.slice(1).join(' · '),
+  const html = sharePage({ kind: 'card', th: card.th, title, desc, image, url: page, dest, chip: '가상 타임스퀘어 전광판', big: lines[0] || clip(card.holder_name, 16) || '빈 전광판', line: lines.slice(1).join(' · '),
     by: card.holder_name ? 'by ' + clip(card.holder_name, 16) : '', fr: sl.fr, shot: shot ? image : '', share: { title, text: (lines.join(' ') || title) + ' · 가상 타임스퀘어 전광판' }, make: makeOf(dest) });
   // Not for search results (a player's name and line); link-preview crawlers still read the Open Graph tags (robots.txt allows /rt/card/).
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...(sl.cookie ? { 'set-cookie': sl.cookie } : {}) } });
