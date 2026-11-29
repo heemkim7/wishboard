@@ -6,7 +6,7 @@
 // day, first come first served: (A) once 10 different networks reacted on its page (a 💖 with the human check, or a 롤링페이퍼 line), the
 // maker's own network never counting, or (B) for 2,000 응원 포인트 (accounts only, once in 30 days). Never on the hour (the anniversary
 // teams' minute), never in the 21 o'clock hour (the 9 pm team), never within 5 minutes. Nothing about how a minute was won is ever shown.
-import { OCC_KEYS, kstDay, giftPhase, styleOf } from './giftrules.js';
+import { OCC_KEYS, kstDay, addDays, giftPhase, styleOf } from './giftrules.js';
 
 export const TOWER = Object.freeze({
   perDay: 30,             // minutes a KST day (the day of the minute)
@@ -101,8 +101,8 @@ export function towerMinutes(g, now, taken = []) {
   for (let m = Math.ceil(Number(g.a) / TOWER.minMs) * TOWER.minMs; m + TOWER.minMs <= Number(g.b); m += TOWER.minMs) out.push({ m, why: minuteFault(g, m, now) || (busy.has(m) ? 'taken' : '') });
   return out;
 }
-/** The KST days g's window touches (a "지금" board can cross midnight). */
-export function towerDays(g) { const a = kstDay(Number(g.a)), b = kstDay(Number(g.b) - 1); return a === b ? [a] : [a, b]; }
+/** The KST days g's window touches, in order (a 24-hour window crosses midnight; 오래 걸기 spans four days). */
+export function towerDays(g) { const b = kstDay(Number(g.b) - 1), out = [kstDay(Number(g.a))]; while (out.length < 8 && out[out.length - 1] < b) out.push(addDays(out[out.length - 1], 1)); return out; }
 /**
  * Why a booking is refused, or ''. o: { g (the stored board), uid (the asker), how, m, now, guest (a guest or an anonymous login),
  * boardHas (this board already has one), taken (minute m has a board), dayN (bookings on m's KST day), mine (this maker has one that day),

@@ -111,8 +111,8 @@ async function buy(H, token, bid, product) {
 const owner = async (H, token, bid) => (await (await H.get('/rt/gift/' + bid, token)).json());
 const firstMinute = (a, now) => { let m = Math.ceil((Math.max(a, now) + TOWER.leadMs) / 60e3) * 60e3; while (new Date(m + 9 * 36e5).getUTCMinutes() === 0 || new Date(m + 9 * 36e5).getUTCHours() === TOWER.goldHour) m += 60e3; return m; };
 
-describe('오래 걸기: the window becomes 12 hours once the order is published', () => {
-  it('scheduling, the owner read, /rt/world and the admin refund (back to 6 hours)', async () => {
+describe('오래 걸기: the window becomes GIFT.paidHours (3 days) once the order is published', () => {
+  it('scheduling, the owner read, /rt/world and the admin refund (back to the free GIFT.hours)', async () => {
     const { clock, state, done } = setup();
     try {
       const env = makeEnv(), H = harness(env), A = await userToken(state, clock, U1), bid = await board(H, A.token);
@@ -122,16 +122,16 @@ describe('오래 걸기: the window becomes 12 hours once the order is published
       const g1 = await owner(H, A.token, bid);
       assert.equal(g1.gift.b - g1.gift.a, GIFT.paidHours * 36e5); assert.deepEqual(g1.mine.perks, ['long']); assert.equal(g1.gift.clean, undefined, 'no clean films in 오래 걸기');
       const mine = await (await H.get('/rt/order/board/' + bid, A.token)).json(); assert.equal(mine.orders[0].ownerSt, '게시됨'); assert.equal(mine.orders[0].perksActive, true);
-      // the plaza: past the free 6 hours it still hangs
-      clock.add(7 * 36e5); giftDrop(bid);
-      const w = await giftWorld(env, { lvlNow: async () => 0 }); assert.ok(w?.gifts?.some((x) => x.id === bid), '/rt/world carries it at hour 7');
-      // refunded: its perks come off; past the free 6 hours it comes down now
+      // the plaza: past the free GIFT.hours it still hangs
+      clock.add((GIFT.hours + 1) * 36e5); giftDrop(bid);
+      const w = await giftWorld(env, { lvlNow: async () => 0 }); assert.ok(w?.gifts?.some((x) => x.id === bid), '/rt/world carries it an hour past the free window');
+      // refunded: its perks come off; past the free GIFT.hours it comes down now
       const rf = await (await H.admin('/rt/admin/order/' + o.id + '/refund', { note: '고객 요청' })).json(); assert.equal(rf.order.st, 'REFUNDED');
       const g2 = await owner(H, A.token, bid); assert.deepEqual(g2.mine.perks, []); assert.equal(g2.gift.b, clock.now(), 'down now'); assert.equal(g2.gift.phase, 'after');
       const again = await (await H.get('/rt/order/board/' + bid, A.token)).json(); assert.equal(again.orders[0].ownerSt, '환불'); assert.equal(again.orders[0].perksActive, false);
     } finally { done(); }
   });
-  it('refused before paying: a board that is over, someone else\'s board, a second paid order; screens counted with the 12 hours', async () => {
+  it('refused before paying: a board that is over, someone else\'s board, a second paid order; screens counted with the paid hours', async () => {
     const { clock, state, done } = setup();
     try {
       const env = makeEnv(), H = harness(env), A = await userToken(state, clock, U1), B = await userToken(state, clock, U2);
@@ -139,11 +139,12 @@ describe('오래 걸기: the window becomes 12 hours once the order is published
       assert.equal((await H.post('/rt/order', { product: 'gift_long', boardId: other }, A.token)).status, 403);
       await buy(H, A.token, bid, 'gift_long');
       const second = await H.post('/rt/order', { product: 'gift_video', boardId: bid }, A.token); assert.equal(second.status, 409); assert.equal((await second.json()).code, 'have');
-      // B's board after 12 hours and a bit: too late for any perk
-      clock.add(12 * 36e5 + 60e3);
-      const late = await H.post('/rt/order', { product: 'gift_video', boardId: other }, B.token); assert.equal(late.status, 409); assert.equal((await late.json()).code, 'late');
-      // the extended window counts on its screen: a 13th-hour board elsewhere does not change it, and the 12 hours are in the store
-      const row = env.meter('gift').sql.db.prepare('select a, b from gb where id = ?').get(bid); assert.equal(row.b - row.a, 12 * 36e5);
+      // B's board after the paid window and a bit: too late for any perk (past its free window alone, 오래 걸기 could still bring it back)
+      clock.add(GIFT.paidHours * 36e5 + 60e3);
+      const B2 = await userToken(state, clock, U2); // a token lives 30 hours here
+      const late = await H.post('/rt/order', { product: 'gift_video', boardId: other }, B2.token); assert.equal(late.status, 409); assert.equal((await late.json()).code, 'late');
+      // the extended window counts on its screen, and the paid hours are in the store
+      const row = env.meter('gift').sql.db.prepare('select a, b from gb where id = ?').get(bid); assert.equal(row.b - row.a, GIFT.paidHours * 36e5);
     } finally { done(); }
   });
   it('the store: its own screen when there is room, another screen when not, refused when none has (perkFit full)', () => {
@@ -155,7 +156,7 @@ describe('오래 걸기: the window becomes 12 hours once the order is published
     for (let i = 0; i < 4; i++) put('late000' + i, GIFT_SCREENS[0], b, b + 6 * 36e5);
     assert.deepEqual(giftDb.perkFit(q, 'mine0001', 'user:a', ['long'], now), { ok: true, kind: 'gift', ref: '' });
     const r = giftDb.perkOn(q, 'mine0001', 'user:a', 'o_' + 'a'.repeat(20), ['long'], now);
-    assert.equal(r.ok, true); assert.equal(r.moved, true); assert.equal(r.scr, GIFT_SCREENS[1]); assert.equal(r.b, a + 12 * 36e5);
+    assert.equal(r.ok, true); assert.equal(r.moved, true); assert.equal(r.scr, GIFT_SCREENS[1]); assert.equal(r.b, a + GIFT.paidHours * 36e5);
     assert.deepEqual(giftDb.perkOn(q, 'mine0001', 'user:a', 'o_' + 'a'.repeat(20), ['long'], now).again, true, 'the same order again changes nothing');
     assert.deepEqual(perksOf(q.db.prepare('select pk from gb where id = ?').get('mine0001').pk), ['long']);
     // every screen full in hours 6..12: nowhere to go
@@ -207,16 +208,16 @@ describe('메인 타워 주인공: the minute booked directly', () => {
       const rf = await (await H.admin('/rt/admin/order/' + o.id + '/refund', { note: '고객 요청' })).json(); assert.equal(rf.order.st, 'REFUNDED');
       assert.equal(env.meter('gift').sql.db.prepare('select count(*) n from gt where g = ?').get(bid).n, 0);
       assert.equal(state.calls.filter((u) => u.includes('/rpc/grant_coins')).length, 0, 'a paid booking is never refunded as points');
-      const g2 = await owner(H, A.token, bid); assert.deepEqual(g2.mine.perks, []); assert.equal(g2.gift.b - g2.gift.a, GIFT.hours * 36e5, 'before hour 6: back to 6 hours');
+      const g2 = await owner(H, A.token, bid); assert.deepEqual(g2.mine.perks, []); assert.equal(g2.gift.b - g2.gift.a, GIFT.hours * 36e5, 'inside the free window: back to the free GIFT.hours');
     } finally { done(); }
   });
   it('a full day: perkFit refuses the tower product before paying', () => {
-    const q = sqliteStorage(), now = Date.parse('2028-01-10T09:00:00Z'); // 18:00 KST: 12 hours reach into the next day
+    const q = sqliteStorage(), now = Date.parse('2028-01-10T09:00:00Z'); // 18:00 KST, a board made under the old 6 hours: 오래 걸기 reaches into the next days
     giftDb.tables(q);
     q.db.prepare("insert into gb(id, at, uid, ip, day, a, b, scr, st, j) values('tw000001', ?, 'user:a', 'n', ?, ?, ?, 'STREET_31', 'live', '{}')").run(now, kstDay(now), now, now + 6 * 36e5);
     const day = kstDay(now), dayEnd = Date.parse(day + 'T00:00:00+09:00') + 864e5;
     for (let i = 0; i < TOWER.perDay; i++) q.db.prepare("insert into gt(m, day, g, how, uid, at, hold) values(?, ?, ?, 'friends', 'user:x', ?, 0)").run(dayEnd - (i + 1) * 120e3, day, 'x' + String(i).padStart(7, '0'), now);
-    // the 12-hour window crosses midnight: the next day still has places
+    // the paid window crosses midnight: the next day still has places
     assert.equal(giftDb.perkFit(q, 'tw000001', 'user:a', ['long', 'clean', 'tower'], now).ok, true);
     assert.deepEqual(giftDb.perkFit(q, 'tw000001', 'user:a', ['clean', 'tower'], now), { ok: false, code: 'tower' }, 'within its own 6 hours the day is sold out');
   });

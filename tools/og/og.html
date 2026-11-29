@@ -32,13 +32,16 @@
   <div class="copy">
     <div class="brand"><i></i>WISH BOARD</div>
     <h1>모두의<br />전광판</h1>
-    <p class="sub">친구 이름이나 내 다짐을<br /><b>가상 타임스퀘어</b> 전광판에.<br />6시간 무료예요.</p>
+    <p class="sub">친구 이름이나 내 다짐을<br /><b>가상 타임스퀘어</b> 전광판에.<br /><span class="free-h">24시간</span> 무료예요.</p>
   </div>
   <div class="board"><canvas id="c1" width="1024" height="576"></canvas></div>
-  <div class="ticker">거리 전광판 68곳 · 6시간 무료 · 15초 축하 영상 · 친구들의 롤링페이퍼 · WISH BOARD</div>
+  <div class="ticker">거리 전광판 68곳 · <span class="free-h">24시간</span> 무료 · 15초 축하 영상 · 친구들의 롤링페이퍼 · WISH BOARD</div>
 </div>
 <script type="module">
   import { paintGift, GIFT_SANS } from '/giftart.js';
+  import { GIFT, spanText } from '/giftrules.js';
+  // The free window in the product's own number (giftrules.js FREE_EXPOSURE_HOURS), not the words typed above.
+  for (const el of document.querySelectorAll('.free-h')) el.textContent = spanText(GIFT.hours);
   // A sample board. The name is made up; the words are the product's own occasion line.
   const G = { id: 'og-main', to: '민지', from: '지수', occ: 'bday', msg: '태어나 줘서 고마워!', n: 3 };
   window.ogReady = (async () => {

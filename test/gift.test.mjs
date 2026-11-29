@@ -152,9 +152,13 @@ describe('the form', () => {
   });
   it('says the window in Korean', () => {
     const w = windowFor('2026-12-25', 18, NOW);
-    assert.equal(windowText(w.a, w.b), '12월 25일 (금) 저녁 6시 ~ 자정');
+    assert.equal(windowText(w.a, w.b), '12월 25일 (금) 저녁 6시 ~ 다음 날 저녁 6시', 'GIFT.hours (24) from 18:00: into the next day');
     const late = windowFor('2026-11-23', 'now', KST('2026-11-23T22:05:00'));
-    assert.equal(windowText(late.a, late.b), '11월 23일 (월) 밤 10시 ~ 다음 날 새벽 4시');
+    assert.equal(windowText(late.a, late.b), '11월 23일 (월) 밤 10시 ~ 다음 날 밤 10시');
+    // a window of under a day that ends at midnight (a board made under 6 hours), a whole day from midnight, and 오래 걸기's three days
+    assert.equal(windowText(KST('2026-12-25T18:00:00'), KST('2026-12-26T00:00:00')), '12월 25일 (금) 저녁 6시 ~ 자정');
+    assert.equal(windowText(KST('2026-12-25T00:00:00'), KST('2026-12-26T00:00:00')), '12월 25일 (금) 자정 ~ 다음 날 자정');
+    assert.equal(windowText(KST('2026-12-25T18:00:00'), KST('2026-12-25T18:00:00') + GIFT.paidHours * 36e5), '12월 25일 (금) 저녁 6시 ~ 12월 28일 (월) 저녁 6시');
     assert.equal(hourText(12), '낮 12시'); assert.equal(hourText(9), '오전 9시'); assert.equal(hourText(15), '오후 3시'); assert.equal(dayText('2026-11-23'), '11월 23일 (월)');
     assert.equal(countdown(3 * 864e5 + 5), 'D-3'); assert.equal(countdown(3 * 36e5 + 12 * 6e4), '3시간 12분'); assert.equal(countdown(65000), '1분 5초');
   });
@@ -295,7 +299,7 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
       await P.step(1); assert.equal(P.loc.pathname, '/gift'); assert.deepEqual(P.heads('h1'), ['답장 전광판을 걸어요']);
       assert.deepEqual(['to', 'msg', 'from'].map((id) => P.input(id).value), ['지수', REPLY_MSG, '민지'], 'who it is for, the thanks line, who it is from');
       assert.equal(P.all('button').find((n) => n.attrs['aria-pressed'] === 'true' && /고마움/.test(n.textContent)).textContent, '고마움');
-      assert.match(P.all('p').map((n) => n.textContent).join('\n'), /11월 25일 \(수\) 저녁 7시 ~ 다음 날 새벽 1시/, 'today, now');
+      assert.match(P.all('p').map((n) => n.textContent).join('\n'), /11월 25일 \(수\) 저녁 7시 ~ 다음 날 저녁 7시 · 24시간/, 'today, now');
       assert.equal(P.timeouts.length, 0, 'a filled reply does not pull the keyboard up');
       await P.press(P.btn(/^다음$/)); // a filled reply opens on its names; one 다음 to the last step
       assert.equal(P.btn(/답장 걸기/).textContent, '답장 걸기');
@@ -633,7 +637,7 @@ describe('attribution (E2), the price ladder (E1), quiet hours', () => {
     assert.equal(TIERS.filter((t) => t.best).map((t) => t.t).join(), '2');
     assert.equal(TIERS.filter((t) => /커피 한 잔/.test(t.tag)).map((t) => t.t).join(), '1', 'the coffee words only on the 3,900 tier');
     assert.match(TIER_NOTE, /부가세 포함/); assert.match(TIER_ASK, /결제는 준비 중이에요 · 열리면 알려 드릴까요\?/);
-    assert.equal(/퍼레이드|24시간/.test(JSON.stringify(TIERS)), false, 'no parade and no 24-hour big screen: the code has neither (b2c-rules.test.mjs)');
+    assert.equal(/퍼레이드|큰 화면/.test(JSON.stringify(TIERS)), false, 'no parade and no big screen: the code has neither (b2c-rules.test.mjs)');
     assert.equal(/남은|마감|한정/.test(JSON.stringify(TIERS)), false);
     assert.equal(won(7900), '7,900원'); assert.equal(won(0), '0원');
     const page = fs.readFileSync(new URL('../giftpage.js', import.meta.url), 'utf8');

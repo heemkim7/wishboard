@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   GIFT, OCCASIONS, OCC_KEYS, GIFT_PICK, ME_KINDS, TIERS, TIER_NOTE, giftFault, isMe, toLine, boardTitle, giftShareText, visitorShareText, plazaNote,
-  replyDraft, replyLabel, cerBand, cerTeaser, publicView, teaserCard, ladderArm, armsFrom, LADDER_ARMS, giftBack, MORE_BEACONS, cpLen, kstDay,
+  replyDraft, replyLabel, cerBand, cerTeaser, publicView, teaserCard, ladderArm, armsFrom, LADDER_ARMS, giftBack, MORE_BEACONS, cpLen, kstDay, spanText,
 } from '../giftrules.js';
 import { wishFault } from '../wish.js';
 import { cardWords, musicUrl, musicUrls, MUSIC_BACKUP } from '../realrules.js';
@@ -73,12 +73,16 @@ describe('the real video\'s card and music for the new days', () => {
 
 describe('the honest ladder (E1) and its arms', () => {
   const said = JSON.stringify(TIERS);
-  it('promises nothing the code cannot do: no 24 hours on a big screen, no 30-day or 1-year pages, no parade, no photo download', () => {
-    for (const w of ['24시간', '30일', '1년', '퍼레이드', '내려받기', '사진', '큰 화면']) assert.equal(said.includes(w), false, w);
+  it('promises nothing the code cannot do: no big screen, no 30-day or 1-year pages, no parade, no photo download', () => {
+    for (const w of ['30일', '1년', '퍼레이드', '내려받기', '사진', '큰 화면']) assert.equal(said.includes(w), false, w);
+    // 2026-11-29: the free window is 24 hours on a street screen. The hours a tier names are the code's own (GIFT.hours, GIFT.paidHours).
+    assert.deepEqual(said.match(/\d+시간/g), [spanText(GIFT.hours)], 'the only hours named are the free window');
+    assert.equal(TIERS[1].items[0], `광장 화면에 ${spanText(GIFT.paidHours)} (무료의 세 배)`);
+    assert.equal(spanText(GIFT.hours), '24시간'); assert.equal(spanText(GIFT.paidHours), '3일');
   });
   it('free says what is there now; every paid tier is labelled as what comes once payment opens', () => {
     assert.equal(TIERS[0].price, 0); assert.equal(TIERS[0].label || '', '');
-    assert.match(TIERS[0].items.join(' '), /6시간/); assert.match(TIERS[0].items.join(' '), /메인 타워 축하 1분/); assert.match(TIERS[0].items.join(' '), /실사 축하 영상/);
+    assert.ok(TIERS[0].items.includes(`광장 화면에 ${spanText(GIFT.hours)} (메인거리·건물 앞 화면)`)); assert.match(TIERS[0].items.join(' '), /메인 타워 축하 1분/); assert.match(TIERS[0].items.join(' '), /실사 축하 영상/);
     for (const t of TIERS.slice(1)) assert.equal(t.label, '결제가 열리면', t.name);
     assert.match(said, /AI 합성/, 'the AI mark stays on the clean real video');
     assert.match(TIER_NOTE, /부가세 포함/);
