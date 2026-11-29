@@ -37,7 +37,8 @@ describe('the boot card (the landing)', () => {
   });
   it('the coming-soon entry stays out (landingrules.js ENABLE_COMING_SOON) but its link is kept for when it is on', () => {
     assert.match(boot, /<a class="bootsoon" href="\/discover#soon" hidden>준비 중인 기능<\/a>/);
-    assert.match(read('landingrules.js'), /^export const ENABLE_COMING_SOON = false;$/m);
+    assert.match(read('landingrules.js'), /^export \{ ENABLE_COMING_SOON \} from '\.\/soonrules\.js';$/m); // one switch for the landing and /discover
+    assert.match(read('soonrules.js'), /^export const ENABLE_COMING_SOON = false;$/m);
     assert.match(read('landing.js'), /if \(ENABLE_COMING_SOON\) \{ const soon = boot\?\.querySelector\('\.bootsoon'\); if \(soon\) soon\.hidden = false; \}/);
   });
   it('no loading lines, no photo of the 3D scene, no counts of empty places on the first paint', () => {

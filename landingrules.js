@@ -5,9 +5,9 @@
 // card styles (landing.js, giftart.js paintGift). The 3D plaza (timesSquare3d.js, three.js, the city and the models: about 3.7 MB) is not
 // asked for until the visitor taps 3D 광장 들어가기, unless the address or the visitor's last visit needs it at once (plazaAtOnce).
 
-// 출시 예정 (soon.js, /discover#soon): its entry on the landing stays out while this is false. soonrules.js holds the shared flag of the
-// same name (the pages' and the plaza's); this one is the landing's own copy until the two are merged.
-export const ENABLE_COMING_SOON = false;
+// 출시 예정 (soon.js, /discover#soon): its entry on the landing stays out while this is false. The one switch lives in soonrules.js
+// (the landing, /discover and the plaza read the same flag).
+export { ENABLE_COMING_SOON } from './soonrules.js';
 
 // The last time this browser entered the 3D plaza (main.js enter). A visitor who entered within PLAZA_KEEP_MS gets the plaza loading at
 // once behind the landing, as every visit did before 2026-11-29; anyone else (a first visit, a visitor who only makes gift boards) gets
