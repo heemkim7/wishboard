@@ -5080,9 +5080,9 @@ export function createUI(root, hooks) {
     if (pushBusy || btn?.disabled) return null;
     pushBusy = true;
     const face = btn ? [...btn.childNodes] : [];
-    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.replaceChildren(...withIcon('bell', '알림 켜는 중…')); }
+    const mark = () => { if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.replaceChildren(...withIcon('bell', '알림 켜는 중…')); } };
     let r = null;
-    try { r = await subscribePush({ test: true }); } catch { r = { ok: false, code: 'subscribe', hint: PUSH_FAIL, granted: false, tested: false }; }
+    try { r = await subscribePush({ test: true, busy: mark }); } catch { r = { ok: false, code: 'subscribe', hint: PUSH_FAIL, granted: false, tested: false }; }
     finally { pushBusy = false; if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.replaceChildren(...face); } }
     if (r.ok) { trackEvent('push_on'); note(r.tested ? '알림을 켰어요. 시험 알림을 보냈어요' : '알림을 켰어요', 'ok'); }
     else note(msgText(r.hint) || PUSH_FAIL, r.granted ? 'err' : '');

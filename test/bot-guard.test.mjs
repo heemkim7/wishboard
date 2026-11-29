@@ -280,13 +280,14 @@ describe('per-account limits (ACT_RL), the snapshot read and the event drop', { 
 describe('a room against one account flooding it', { concurrency: false }, () => {
   const sock = () => ({ sent: [], closed: null, send(s) { this.sent.push(JSON.parse(String(s))); }, close(code) { this.closed = code; }, serializeAttachment() {}, deserializeAttachment() { return null; } });
   const seat = (room, k, t) => { const w = sock(), a = { k, q: true, v2: true, fl: 0, lob: false, t, ls: t, m: { x: 0, y: 0 } }; room.socks().set(w, a); return w; };
-  it('an account holds at most 3 sockets in a room: a newer one sends the oldest away (moved, 4005); other accounts stay', () => {
+  it('an account holds one socket in a room: a newer one sends the others away (moved, 4005); other accounts stay', () => {
     const room = new Room(makeCtx(sqliteStorage()), makeEnv());
-    const a1 = seat(room, 'guest:a', 1), a2 = seat(room, 'guest:a', 2), a3 = seat(room, 'guest:a', 3), b = seat(room, 'guest:b', 0);
+    const a1 = seat(room, 'guest:a', 1), a2 = seat(room, 'guest:a', 2), b = seat(room, 'guest:b', 0);
     room.crowd('guest:a');
     assert.equal(a1.closed, 4005); assert.deepEqual(a1.sent.at(-1), { t: 'moved' }); assert.equal(room.socks().has(a1), false);
-    assert.equal(a2.closed, null); assert.equal(a3.closed, null); assert.equal(b.closed, null);
-    room.crowd('guest:b'); assert.equal(b.closed, null);
+    assert.equal(a2.closed, 4005); assert.equal(room.socks().has(a2), false);
+    assert.equal(b.closed, null);
+    room.crowd('guest:b'); assert.equal(b.closed, 4005);
   });
   it('past 120 messages in 10 s a socket is closed (4008) and its account kept out of the room for 60 s; reactions and presence are capped', async () => {
     const { clock, done } = setup();

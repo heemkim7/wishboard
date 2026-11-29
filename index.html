@@ -602,10 +602,10 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .modal { position: fixed; inset: 0; top: var(--app-top, 0px); bottom: auto; height: var(--app-h, 100dvh); z-index: 40; display: grid; place-items: center; padding: max(28px, var(--safe-t)) max(32px, var(--safe-r)) max(28px, var(--safe-b)) max(32px, var(--safe-l)); background: rgba(0,0,0,.5); pointer-events: auto !important; transform: translateZ(0); }
   .sheet { width: min(980px, 100%); max-height: min(88vh, 860px, calc(var(--app-h, 100dvh) - 56px)); overflow: auto; padding: 0; background: var(--mat-thick); -webkit-backdrop-filter: var(--mat-blur); backdrop-filter: var(--mat-blur); border-radius: var(--r-sheet); box-shadow: var(--shadow-sheet); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   .sheet.narrow { width: min(560px, 100%); }
-  .sheet.steady { width: min(640px, 100%); height: min(680px, 78vh, calc(var(--app-h, 100dvh) - 56px)); display: flex; flex-direction: column; overflow: hidden; }
+  .sheet.steady { width: min(640px, 100%); height: auto; max-height: min(680px, 78vh, calc(var(--app-h, 100dvh) - 56px)); display: flex; flex-direction: column; overflow: hidden; }
   .sheet.steady > header { flex: none; }
   .sheet.steady .content { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-  .sheet.steady .ranks { flex: 1; min-height: 0; overflow: auto; }
+  .sheet.steady .ranks { flex: 1; min-height: 0; overflow: auto; align-items: start; align-content: start; }
   .sheet .content { padding: 20px 24px 24px; }
   .sheet > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 14px 24px; background: var(--mat-thick); border-bottom: 1px solid var(--line); }
   .sheet h2 { margin: 0; display: flex; align-items: center; gap: 10px; font: 800 17px/1.2 var(--font); letter-spacing: -.01em; }
@@ -766,7 +766,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .credits a { color: var(--info); text-decoration: none; }
   .credits .c { padding: 10px 12px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
   .credits .c b { color: var(--text); }
-  .ranks { display: grid; gap: 8px; }
+  .ranks { display: grid; gap: 8px; align-items: start; align-content: start; }
   .rank { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
   .rank .n { width: 28px; font: 800 15px/1 var(--font); color: var(--muted); font-variant-numeric: tabular-nums; }
   .rank b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

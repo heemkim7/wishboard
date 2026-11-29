@@ -310,6 +310,11 @@ describe('wish meter (instance wish)', { concurrency: false }, () => {
     assert.equal(q('select count(*) n from wrp where uid = ?', 'user:u')[0].n, 1);
     assert.deepEqual(m.wWin(y).map((x) => x.uid), ['user:u']);
     assert.equal(m.wPost('user:u', 'G', '두 번째', d, 1e7).fresh, false); // the moved wish is the user's one wish of the day
+    assert.equal(m.wList(d, 'guest:g').mine.id, g.id, '로그아웃한 손님도 같은 소원');
+    assert.equal(m.wPost('guest:g', '새이름', '고친 줄', d, 2e7).fresh, false);
+    assert.equal(m.wList(d, 'user:u').mine.txt, '고친 줄');
+    assert.equal(m.wNick('user:u', '바꾼이름', d).ok, true);
+    assert.equal(m.wList(d, 'guest:g').mine.nick, '바꾼이름');
     // Both had a wish today: the user's stays, the guest's is hidden.
     const u2 = m.wPost('user:v', 'V', '유저 소원', d, 5).wish, g2 = m.wPost('guest:h', 'H', '게스트 소원', d, 6).wish;
     m.wMove('guest:h', 'user:v');

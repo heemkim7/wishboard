@@ -1646,7 +1646,14 @@ function doorSheet(g, where, from = null) {
   ok.addEventListener('change', () => { if (go.getAttribute('aria-busy') !== 'true') go.disabled = !ok.checked; });
   let busy = false;
   go.addEventListener('click', async () => {
-    if (busy || go.disabled) return; busy = true;
+    if (busy || go.disabled) return;
+    // The permission question has to start in this tap. token() and import() below are awaits, and a phone then never shows the prompt.
+    try {
+      const ios = /iPhone|iPad/.test(navigator.userAgent);
+      const stand = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      if (!(ios && !stand) && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
+    } catch { /* subscribePush asks again, or says this phone needs the home-screen app */ }
+    busy = true;
     go.disabled = true; go.setAttribute('aria-busy', 'true'); go.replaceChildren(icon('bell'), DOOR.busy); say(msg, '');
     const again = (line) => { busy = false; go.setAttribute('aria-busy', 'false'); go.replaceChildren(icon('bell'), DOOR.go); go.disabled = !ok.checked; say(msg, line); };
     const tok = await token(false);

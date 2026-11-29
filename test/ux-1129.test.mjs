@@ -6,7 +6,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { subscribePush, readPush, testPush, unsubscribePush, pushState, pushView, pushFail, PUSH_DONE, PUSH_MS, PUSH_TEST, SW_URL } from '../push.js';
+import { subscribePush, readPush, testPush, unsubscribePush, pushState, pushView, pushFail, keyBytes, PUSH_DONE, PUSH_MS, PUSH_TEST, SW_URL } from '../push.js';
 import { wishPinPick, wishPinPlan, cleanWishes } from '../ts3d/art.js';
 
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -71,7 +71,7 @@ describe('push.js subscribePush: a tap always ends, with a line', () => {
     const { env, log } = browser();
     const r = await subscribePush({ ...env, test: true, url: '/g/abcd1234' });
     assert.deepEqual(r, { ok: true, code: 'on', hint: PUSH_DONE, granted: true, tested: true });
-    assert.equal(log.asked, 1); assert.deepEqual(log.registered, []); assert.equal(log.key, 'BKEY');
+    assert.equal(log.asked, 1); assert.deepEqual(log.registered, []); assert.deepEqual(log.key, keyBytes('BKEY'));
     const post = log.sent.find((s) => s.method === 'POST');
     assert.equal(post.url, '/rt/push'); assert.equal(post.auth, 'Bearer tok-1'); assert.equal(post.body.s.endpoint, 'https://push.example/new');
     assert.deepEqual(log.shown, [{ title: '알림이 켜졌어요', body: PUSH_TEST.body, icon: PUSH_TEST.icon, tag: 'push-on', data: { url: '/g/abcd1234' } }]);
@@ -148,7 +148,7 @@ describe('the plaza and the gift pages use the one flow', () => {
   it('every 알림 button says 알림 켜는 중… at once, busy, and turns into 알림 켜짐 (not a button) with a toast and the test notification', () => {
     const tap = ui.slice(ui.indexOf('async function pushTap(btn)'), ui.indexOf('// 설정 › 알림: the row'));
     assert.match(tap, /btn\.disabled = true; btn\.setAttribute\('aria-busy', 'true'\); btn\.replaceChildren\(\.\.\.withIcon\('bell', '알림 켜는 중…'\)\);/);
-    assert.match(tap, /subscribePush\(\{ test: true \}\)/);
+    assert.match(tap, /subscribePush\(\{ test: true, busy: mark \}\)/);
     assert.match(tap, /note\(r\.tested \? '알림을 켰어요\. 시험 알림을 보냈어요' : '알림을 켰어요', 'ok'\)/);
     assert.match(ui, /h\('p', \{ class: 'push-on' \}, icon\('check'\), h\('b', \{ text: '알림 켜짐' \}\)\)/);
     assert.equal((ui.match(/await pushTap\(/g) || []).length, 3, 'the sheet, the wish card and the proof bar');

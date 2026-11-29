@@ -24,7 +24,7 @@ const CSS = `
 .team-why { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .team-why.ok { color: var(--ok); }
 .team-cheer { width: 100%; min-height: 52px; margin-top: 12px; font-size: 16px; }
-.team-list { display: grid; gap: 6px; margin-top: 6px; }
+.team-list { display: grid; gap: 6px; margin-top: 6px; align-items: start; align-content: start; }
 .team-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }
 .team-row .n { width: 22px; flex: none; color: var(--muted); font-weight: 800; font-variant-numeric: tabular-nums; }
 .team-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }

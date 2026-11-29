@@ -485,15 +485,15 @@ describe('one actor per window (main.js, stubbed)', () => {
     await w.run();
     assert.equal(w.calls.notes.length, 1, 'said once');
   });
-  it('a sign-out nobody made a guest for (the session ended by itself): the merged guest goes and this window makes the new one', async () => {
+  it('a sign-out nobody minted for (the session ended by itself): this window keeps the merged guest', async () => {
     const w = actorWin({ user: 'u-1', linked: 'guest:g-old' });
     w.stored = { session: null };
     w.storage(SESSION_LS);
     await w.run();
-    assert.deepEqual(w.calls.guestToken, [true]);
-    assert.ok(w.calls.removed.includes(GT_LS));
-    assert.equal(w.net.id, 'guest:g-made1');
-    assert.deepEqual(plain(w.calls.resendPush), [{ force: true }]);
+    assert.deepEqual(w.calls.guestToken, []);
+    assert.ok(!w.calls.removed.includes(GT_LS));
+    assert.equal(w.net.id, 'guest:g-old');
+    assert.deepEqual(w.calls.resendPush, []);
   });
   it('does nothing when the stored session cannot be read', async () => {
     const w = actorWin({ user: 'u-1', linked: 'guest:g-old' });
@@ -523,15 +523,18 @@ describe('one actor per window (main.js, stubbed)', () => {
     w.storage('kts_nick'); // some other key: not asked
     assert.equal(w.pending(), 0);
   });
-  it("this window's own sign-out makes the new guest and moves the push subscription to it; a withdrawal does not", async () => {
+  it("this window's own sign-out keeps the merged guest and moves the push subscription to it; a withdrawal mints and does not", async () => {
     const out = actorWin({ user: 'u-1', linked: 'guest:g-old' });
-    assert.equal(await out.api.becomeGuest(), true);
-    assert.deepEqual(out.calls.guestToken, [true]);
-    assert.equal(out.net.id, 'guest:g-made1');
+    assert.equal(await out.api.becomeGuest({ fresh: false }), true);
+    assert.deepEqual(out.calls.guestToken, []);
+    assert.ok(!out.calls.removed.includes(GT_LS));
+    assert.equal(out.net.id, 'guest:g-old');
     assert.deepEqual(plain(out.calls.resendPush), [{ force: true }]);
     assert.deepEqual([out.state.grants.length, out.state.pending, out.state.confirmed, out.state.walletKnown], [0, 0, 0, false]);
     const gone = actorWin({ user: 'u-1', linked: 'guest:g-old' });
     await gone.api.becomeGuest({ push: false });
+    assert.deepEqual(gone.calls.guestToken, [true]);
+    assert.equal(gone.net.id, 'guest:g-made1');
     assert.deepEqual(gone.calls.resendPush, []);
   });
   it('main.js: finishLink is a no-op for the account this window already shows, so no path can merge twice', () => {
@@ -661,21 +664,23 @@ describe('account: nickname, sign-out, settings, handover, withdrawal', () => {
     assert.match(fl, /net\.mergeGuest\(guest\.id, guest\.token, state\.nick\)/);
     assert.doesNotMatch(fl, /state\.nick =|NICK_KEY|setName/);
   });
-  it('signs out to a brand-new guest: the old guest token and the merged mark go, the account keeps its boards', () => {
+  it('signs out as the same guest: a withdrawal still mints, the account keeps its boards', () => {
     const guest = between(main, 'async function becomeGuest(', 'async function withdrawAccount() {');
     assert.match(guest, /localStorage\.removeItem\(GT_LS\)/);
     assert.match(guest, /sessionStorage\.removeItem\('kts_merged'\)/);
+    assert.match(guest, /if \(!fresh\)/);
     assert.ok(guest.indexOf('localStorage.removeItem(GT_LS)') < guest.indexOf('guestToken(true)'));
     assert.match(guest, /await rejoin\(\);/);
     const out = between(main, 'async function signOutAccount() {', '\n// In-app browser: after the player was sent');
     assert.match(out, /await net\.signOut\(\);/);
-    assert.ok(out.indexOf('net.signOut()') < out.indexOf('becomeGuest()'));
+    assert.match(out, /becomeGuest\(\{ fresh: false \}\)/);
+    assert.ok(out.indexOf('net.signOut()') < out.indexOf('becomeGuest('));
     assert.doesNotMatch(out, /withdraw/i); // no server call that removes anything
     assert.match(between(main, 'async function withdrawAccount() {', '// 로그아웃'), /await net\.withdrawAccount\(\);\s+await becomeGuest\(\{ push: false \}\);/);
     assert.match(read('net.js'), /async signOut\(\) \{[^\n]*auth\.signOut\(\{ scope: 'local' \}\)/);
   });
   it('leaves nothing of the account behind: wallet figures, the 응원 팀 chip, the old taken-board list', () => {
-    const forget = between(main, '\nfunction forgetActor() {', '\n// The new guest another window stored');
+    const forget = between(main, '\nfunction forgetActor() {', '\n// The guest another window left.');
     for (const line of ['walletGen += 1;', 'state.grants = [];', 'state.pending = 0;', 'state.confirmed = 0;', 'state.walletKnown = false;', 'ui.setWallet(state);', 'ui.forgetActor?.();']) assert.ok(forget.includes(line), line);
     const guest = between(main, 'async function becomeGuest(', 'async function withdrawAccount() {');
     assert.ok(guest.indexOf('forgetActor();') > 0 && guest.indexOf('forgetActor();') < guest.indexOf('refreshWallet()'), 'before the new wallet is read');

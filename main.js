@@ -2200,22 +2200,26 @@ function forgetActor() {
   ui.forgetActor?.();
   ui.setInboxDot?.(false);
 }
-// The new guest another window stored after its sign-out: a stored guest with a token that is not `old` (the one this window's
-// account had merged). That window removes the old one first and stores the new one a moment later: up to 3 s of waiting.
+// The guest another window left. A sign-out keeps the merged guest (same token). A withdrawal deletes it and stores a new
+// one a moment later: up to 3 s of waiting for that new token.
 async function sharedGuest(old) {
+  let g = null;
+  try { g = JSON.parse(localStorage.getItem(GT_LS) || 'null'); } catch { g = null; }
+  if (g?.sub && g.token && 'guest:' + g.sub === old) return g;
   for (let i = 0; i < 10; i++) {
-    let g = null;
     try { g = JSON.parse(localStorage.getItem(GT_LS) || 'null'); } catch { g = null; }
     if (g?.sub && g.token && 'guest:' + g.sub !== old) return g;
     await sleep(300);
   }
-  return null;
+  try { g = JSON.parse(localStorage.getItem(GT_LS) || 'null'); } catch { g = null; }
+  return g?.sub && g.token ? g : null;
 }
-// After a withdrawal or a sign-out this device goes on as a brand-new guest. The stored guest token goes first: that guest was already
-// merged into the account, and keeping it would offer the same guest to the next sign-in again. Resolves false when no new guest came.
-// adopt: the sign-out happened in another window (syncActor), which makes the new guest; this window takes that one instead of
-// making a second, and makes one only when none came. push: false after a withdrawal (its subscriptions were deleted on purpose).
-async function becomeGuest({ adopt = false, push = true } = {}) {
+// After a withdrawal this device mints a new guest (fresh). A sign-out keeps the guest that was merged: a new one was a second
+// person (another wish today, another wallet) under the same name. The next sign-in merges that guest again; the database
+// treats a replay as nothing to move. Resolves false when no guest came.
+// adopt: the change happened in another window (syncActor). This window takes the guest that window left.
+// push: false after a withdrawal (its subscriptions were deleted on purpose).
+async function becomeGuest({ adopt = false, push = true, fresh = true } = {}) {
   sessionUser = null;
   const old = linkedGuest;
   linkedGuest = '';
@@ -2224,9 +2228,16 @@ async function becomeGuest({ adopt = false, push = true } = {}) {
   let g = adopt ? await sharedGuest(old) : null;
   const made = !g;
   if (made) {
-    try { localStorage.removeItem(GT_LS); localStorage.removeItem(INV_CODE_KEY); } catch { /* private mode */ }
-    g = await guestToken(true);
-    if (!g?.sub) { await sleep(1500); g = await guestToken(true); }
+    if (!fresh) {
+      try { g = JSON.parse(localStorage.getItem(GT_LS) || 'null'); } catch { g = null; }
+      if (!g?.sub || !g.token) g = null;
+      else { try { localStorage.removeItem(INV_CODE_KEY); } catch { /* the account's code; this guest asks for its own */ } }
+    }
+    if (!g) {
+      try { localStorage.removeItem(GT_LS); localStorage.removeItem(INV_CODE_KEY); } catch { /* private mode */ }
+      g = await guestToken(true);
+      if (!g?.sub) { await sleep(1500); g = await guestToken(true); }
+    }
   }
   net.id = g?.sub ? 'guest:' + g.sub : Net.cid(); // never keep presenting the account's id
   accountReady = true;
@@ -2259,7 +2270,7 @@ async function signOutAccount() {
   const ok = await actorOp(async () => {
     try { await net.signOut(); }
     catch (e) { console.warn('[auth] sign-out', e?.message || e); throw new Error('로그아웃하지 못했어요. 연결을 확인하고 다시 해 주세요.'); }
-    return becomeGuest();
+    return becomeGuest({ fresh: false });
   });
   ui.note(ok ? '로그아웃했어요. 응원 포인트와 전광판은 계정에 남아 있어요' : '로그아웃했어요. 새로고침하면 새 손님으로 이어져요', ok ? 'ok' : 'err');
 }

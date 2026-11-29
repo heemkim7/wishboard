@@ -167,10 +167,10 @@ const AD_PAY = 15, AD_DAY = 5; // link visit: once per account per board per KST
 const SHARE_EVENTS = new Set(['share_link', 'share_send', 'wish_share']); // /rt/event names that mean the account shared a link (공유 보상's maker network)
 const MOVE_N = 8, MOVE_MS = 30000; // room moves per account: 8 in a row (a full queue bumps through square-2..8), then one per 30 s
 const RELAY = ['take', 'react', 'jump'], RELAY_N = 30, RELAY_MS = 10000; // client broadcasts the game uses, numbers only; 30 per 10 s per socket
-// Bot protection in a room (docs/bot-protection.md). SOCK_PER: sockets one account may hold in one room (its oldest goes, told 'moved', when a
-// newer one joins). FLOOD_N: messages one socket may send in FLOOD_MS (the game sends a few a second at most); past that the socket is closed
+// Bot protection in a room (docs/bot-protection.md). SOCK_PER: sockets one account may hold in one room (the older ones go, told 'moved', when a
+// newer one joins — one, so a phone sign-in drops the PC). FLOOD_N: messages one socket may send in FLOOD_MS (the game sends a few a second at most); past that the socket is closed
 // (4008) and the account cannot join this room for FLOOD_BAN. Reactions (E) are broadcast at most RELAY_N per RELAY_MS, presence (tr) TR_N.
-const SOCK_PER = 3, FLOOD_N = 120, FLOOD_MS = 10000, FLOOD_BAN = 60000, TR_N = 20;
+const SOCK_PER = 1, FLOOD_N = 120, FLOOD_MS = 10000, FLOOD_BAN = 60000, TR_N = 20;
 const burst = (a, f, n, now = Date.now()) => { const t = a[f + 't'] || 0; if (now - t > RELAY_MS || now < t) { a[f + 't'] = now; a[f + 'n'] = 0; } a[f + 'n'] = (a[f + 'n'] || 0) + 1; return a[f + 'n'] <= n; };
 const EV_STEP = { page_landing: 1, enter_square: 2, first_coin: 4, board_claim: 8 }, EV_RET = [1, 7, 30], EV_KEEP = 14, LH_KEEP = 100, CH_KEEP = 100;
 // Growth funnel steps (admin 성장 퍼널), one bit each: landing, entered, posted a wish, shared a link, arrived by a shared link, came back on a later day.
@@ -659,9 +659,15 @@ export class Meter extends DurableObject {
     q.exec('create index if not exists wsh_d on wsh(day, hid, hearts)'); q.exec('create table if not exists wht(wid text, uid text, day text, primary key(wid, uid))'); q.exec('create index if not exists wht_u on wht(uid, day)');
     q.exec('create table if not exists wip(day text, wid text, ip text, n integer not null, primary key(day, wid, ip))'); q.exec('create table if not exists wrp(wid text, uid text, ip text, primary key(wid, uid))');
     q.exec('create table if not exists wst(day text primary key, j text not null)'); q.exec('create table if not exists wpi(day text, ip text, n integer not null, primary key(day, ip))'); // fresh wishes per IP net per day
+    q.exec('create table if not exists wlk(g text primary key, u text not null)'); // guest merged into a user: one wish a day for both
     // An earlier build made wsh without et/ed and wrp without ip; create-if-not-exists keeps that shape, so add the columns (an existing column throws).
     for (const s of ['alter table wsh add column et integer', 'alter table wsh add column ed integer not null default 0', 'alter table wrp add column ip text', 'alter table wsh add column dup integer not null default 0']) { try { q.exec(s); } catch { /* column already exists */ } } }
   wRow(id) { this.wInit(); return this.ctx.storage.sql.exec('select * from wsh where id = ?', String(id || '')).toArray()[0] || null; }
+  // A guest that was merged writes, hearts and is listed as that user. A new guest (no row) stays itself. A rename does not make a second wish.
+  wWho(uid) { this.wInit(); const id = String(uid || ''); if (!id.startsWith('guest:')) return id;
+    try { const r = this.ctx.storage.sql.exec('select u from wlk where g = ?', id).toArray()[0]; return r?.u ? String(r.u) : id; } catch { return id; } }
+  wNick(uid, nick, day) { this.wInit(); const id = this.wWho(uid), n = String(nick || '').slice(0, 16); if (!id || !n || !day) return { ok: false };
+    this.ctx.storage.sql.exec('update wsh set nick = ? where day = ? and uid = ? and hid = 0', n, String(day), id); return { ok: true }; }
   wPub(r, uid = '', rank = 0) { const o = { id: String(r.id), day: String(r.day), nick: String(r.nick || ''), txt: String(r.txt || ''), hearts: Number(r.hearts) || 0, at: Number(r.at) || 0, mine: !!uid && r.uid === uid }; if (rank) o.rank = rank; if (r.hid) o.hidden = true; return o; }
   wRank(r) { return 1 + (Number(this.ctx.storage.sql.exec('select count(*) n from wsh where day = ? and hid = 0 and (hearts > ? or (hearts = ? and (at < ? or (at = ? and id < ?))))', r.day, r.hearts, r.hearts, r.at, r.at, r.id).one().n) || 0); }
   wTop(day, n) { return rankWishes(this.ctx.storage.sql.exec('select * from wsh where day = ? and hid = 0 order by hearts desc, at asc, id asc limit ?', day, n).toArray()); }
@@ -669,7 +675,7 @@ export class Meter extends DurableObject {
   wUsed(uid, day) { return Number(this.ctx.storage.sql.exec('select count(*) n from wht where uid = ? and day = ?', uid, day).one().n) || 0; }
   wIps(wid) { return Number(this.ctx.storage.sql.exec('select count(distinct ip) n from wip where wid = ?', wid).one().n) || 0; }
   // ip: the hashed IP net; a fresh wish (not an edit) counts against WISH.ipPostsPerDay for it. No ip (direct calls) counts nothing.
-  wPost(uid, nick, txt, day, now, ip = '') { this.wInit(); const q = this.ctx.storage.sql, cur = q.exec('select * from wsh where day = ? and uid = ?', day, uid).toArray()[0], t = Math.floor(Number(now) || Date.now());
+  wPost(uid, nick, txt, day, now, ip = '') { this.wInit(); uid = this.wWho(uid); const q = this.ctx.storage.sql, cur = q.exec('select * from wsh where day = ? and uid = ?', day, uid).toArray()[0], t = Math.floor(Number(now) || Date.now());
     if (cur) { if (cur.hid) return { ok: false, error: 'hidden' }; if (Number(cur.hearts) > 0) return { ok: false, error: 'already' }; if (Number(cur.ed) >= WISH.editsPerDay) return { ok: false, error: 'edits' };
       if (t - (Number(cur.et) || Number(cur.at) || 0) < WISH.editGapMs) return { ok: false, error: 'soon' };
       q.exec('update wsh set txt = ?, nick = ?, ed = ed + 1, et = ? where id = ?', txt, nick, t, cur.id); return { ok: true, wish: this.wPub(this.wRow(cur.id), uid), fresh: false }; }
@@ -677,7 +683,7 @@ export class Meter extends DurableObject {
     const b = crypto.getRandomValues(new Uint8Array(10)); let id = ''; for (const x of b) id += (x % 36).toString(36);
     q.exec('insert into wsh(id, day, uid, nick, txt, at, et) values(?, ?, ?, ?, ?, ?, ?)', id, day, uid, nick, txt, t, t);
     if (ipk) q.exec('insert into wpi(day, ip, n) values(?, ?, 1) on conflict(day, ip) do update set n = n + 1', day, ipk); return { ok: true, wish: this.wPub(this.wRow(id), uid), fresh: true }; }
-  wHeart(uid, wid, ip, day) { const q = this.ctx.storage.sql, w = this.wRow(wid);
+  wHeart(uid, wid, ip, day) { uid = this.wWho(uid); const q = this.ctx.storage.sql, w = this.wRow(wid);
     if (!w || w.hid) return { ok: false, error: 'gone' }; if (w.day !== day) return { ok: false, error: 'closed' }; if (w.uid === uid) return { ok: false, error: 'own' };
     if (q.exec('select wid from wht where wid = ? and uid = ?', w.id, uid).toArray()[0]) return { ok: false, error: 'dup' };
     const used = this.wUsed(uid, day); if (used >= WISH.heartsPerDay) return { ok: false, error: 'limit' };
@@ -692,7 +698,7 @@ export class Meter extends DurableObject {
   wWin(day) { const row = this.ctx.storage.sql.exec('select j from wst where day = ?', day).toArray()[0]; let list = [];
     if (row) { try { list = JSON.parse(row.j); } catch { list = []; } } else list = this.wPick(day);
     return list.filter(w => { const r = this.wRow(w.id); return r && !r.hid; }); }
-  wList(day, uid = '') { this.wInit(); const q = this.ctx.storage.sql, top = this.wTop(day, WISH.topMax), rk = new Map(top.map(r => [r.id, r.rank]));
+  wList(day, uid = '') { this.wInit(); uid = this.wWho(uid); const q = this.ctx.storage.sql, top = this.wTop(day, WISH.topMax), rk = new Map(top.map(r => [r.id, r.rank]));
     const me = uid ? q.exec('select * from wsh where day = ? and uid = ?', day, uid).toArray()[0] : null;
     return { day, count: Number(q.exec('select count(*) n from wsh where day = ? and hid = 0', day).one().n) || 0, top: top.map(r => this.wPub(r, uid, r.rank)), recent: this.wNew(day, WISH.recentMax).map(r => this.wPub(r, uid, rk.get(r.id) || 0)),
       mine: me ? this.wPub(me, uid, me.hid ? 0 : this.wRank(me)) : null, left: uid ? Math.max(0, WISH.heartsPerDay - this.wUsed(uid, day)) : 0,
@@ -707,7 +713,7 @@ export class Meter extends DurableObject {
   wWorld(day) { this.wInit(); const k = this.wWin(dayShift(day, -1)).find(w => w.rank === 1);
     return { board: this.wBoard(day), king: k ? { nick: k.nick, txt: k.txt, hearts: k.hearts } : null, count: Number(this.ctx.storage.sql.exec('select count(*) n from wsh where day = ? and hid = 0', day).one().n) || 0 }; }
   // One report per account per wish; the wish hides when reports come from WISH.reportHide distinct IP nets (fresh guests on one IP count once).
-  wReport(uid, wid, ip) { const q = this.ctx.storage.sql, w = this.wRow(wid); if (!w || w.hid) return { ok: false, error: 'gone' }; if (w.uid === uid) return { ok: false, error: 'own' };
+  wReport(uid, wid, ip) { uid = this.wWho(uid); const q = this.ctx.storage.sql, w = this.wRow(wid); if (!w || w.hid) return { ok: false, error: 'gone' }; if (w.uid === uid) return { ok: false, error: 'own' };
     if (q.exec('insert or ignore into wrp(wid, uid, ip) values(?, ?, ?)', w.id, uid, String(ip || 'x').slice(0, 16)).rowsWritten < 1) return { ok: true, hidden: false, dup: true };
     const rep = Number(q.exec('select count(distinct ip) n from wrp where wid = ?', w.id).one().n) || 0, hid = rep >= WISH.reportHide ? 1 : 0;
     q.exec('update wsh set rep = ?, hid = max(hid, ?) where id = ?', rep, hid, w.id); return { ok: true, hidden: !!hid }; }
@@ -727,6 +733,7 @@ export class Meter extends DurableObject {
   wMove(from, to) { this.wInit(); const q = this.ctx.storage.sql, f = String(from || ''), t = String(to || ''); if (!f || !t || f === t) return { ok: false };
     const unheart = (uid, sel, ...a) => { for (const r of q.exec(sel, ...a).toArray()) { q.exec('update wsh set hearts = max(0, hearts - 1) where id = ?', r.wid); q.exec('delete from wht where wid = ? and uid = ?', r.wid, uid); } };
     this.ctx.storage.transactionSync(() => {
+      q.exec('insert into wlk(g, u) values(?, ?) on conflict(g) do update set u = excluded.u', f, t); // logout keeps this guest; its wish is the user's
       unheart(f, 'select wid from wht where uid = ? and wid in (select wid from wht where uid = ?)', f, t); // both hearted it: the user's heart stays
       q.exec('update or ignore wsh set uid = ? where uid = ?', t, f); q.exec('update wsh set hid = 1, dup = 1 where uid = ?', f);
       q.exec('update or ignore wht set uid = ? where uid = ?', t, f); q.exec('delete from wht where uid = ?', f);
@@ -738,6 +745,7 @@ export class Meter extends DurableObject {
   // dropped (a wish already hidden by reports stays hidden), its stored winner entries removed.
   wForget(uid) { this.wInit(); const q = this.ctx.storage.sql, u = String(uid || ''); if (!u) return { ok: false };
     this.ctx.storage.transactionSync(() => {
+      q.exec('delete from wlk where u = ? or g = ?', u, u);
       q.exec("update wsh set uid = 'gone:' || id, nick = '', txt = '', hid = 1 where uid = ?", u);
       q.exec('update wsh set hearts = max(0, hearts - 1) where id in (select wid from wht where uid = ?)', u); q.exec('delete from wht where uid = ?', u);
       const reported = q.exec('select wid from wrp where uid = ?', u).toArray().map(r => String(r.wid)); q.exec('delete from wrp where uid = ?', u);
@@ -1964,6 +1972,8 @@ async function profileApi(req, env, u, ctx) {
       if (!rpc.ok || rpc.data?.ok === false) return J({ ok: false, error: '이름을 저장하지 못했어요' }, rpc.ok ? 400 : 502);
       out.nickname = rpc.data?.nickname || nick;
       try { ctx?.waitUntil?.(Promise.resolve().then(() => lgM(env).lgNick(isoWeek(), actor.id, out.nickname)).then(lgDrop).catch(() => null)); } catch { /* the week's list shows the new name at the next spend */ }
+      // Today's wish shows this name. A new name is not a new wish (wWho): the row stays, the nick changes.
+      try { if (!(await budgetHard(env))) ctx?.waitUntil?.(wishM(env).wNick(actor.id, out.nickname, kstDay()).catch(() => null)); } catch { /* the next edit of the wish still writes the name */ }
       try { await invalidateWorld(env, ctx); } catch { /* the next world read still picks up the name */ }
     }
     if (typeof b.color === 'string') {
@@ -3607,8 +3617,12 @@ async function accountApi(req, env, ctx, u) {
   ctx.waitUntil(Promise.resolve().then(() => env.METER.get(env.METER.idFromName('ev')).evAlias(guestId, actor.id)).catch(() => { })); // return and funnel numbers follow the person across the link
   // Pushes to the user: id reach the guest's browsers, and the guest's board shots stay the holder's own (card page, share-page title).
   // The guest's wish, hearts, reports and stored winner entries become the user's (wMove), so mine, the one-wish-a-day rule and 어제의 소원 follow the person.
+  // Awaited: logout can post before this answer returns, and that post must already be the user's one wish (wlk).
+  const wishMoved = wishM(env).wMove(guestId, actor.id).then(() => { WISHC.at = 0; WONE.clear(); WAU.clear(); }, () => {});
+  ctx.waitUntil(wishMoved);
   ctx.waitUntil(Promise.resolve().then(() => Promise.all([pushM(env).psMove(guestId, actor.id), snapM(env).snapMove(guestId, actor.id).then(() => { SNX.clear(); SNC.clear(); }),
-    wishM(env).wMove(guestId, actor.id).then(() => { WISHC.at = 0; WONE.clear(); WAU.clear(); }), darkM(env).dkMove(guestId, actor.id), lgM(env).lgMove(guestId, actor.id).then(lgDrop), invM(env).ivMove(guestId, actor.id), giftMove(env, guestId, actor.id), teamMove(env, guestId, actor.id)])).catch(() => { })); // the invite code, counts and pending rewards too; 선물 전광판 boards; 응원 팀 membership and supports
+    darkM(env).dkMove(guestId, actor.id), lgM(env).lgMove(guestId, actor.id).then(lgDrop), invM(env).ivMove(guestId, actor.id), giftMove(env, guestId, actor.id), teamMove(env, guestId, actor.id)])).catch(() => { })); // the invite code, counts and pending rewards too; 선물 전광판 boards; 응원 팀 membership and supports
+  await wishMoved;
   // The guest's cosmetics (bought or from attendance) go with it (move_cosmetics, migrations/2026-11-22-shop.sql; before it the call is a 404).
   // Once per guest per isolate in 10 minutes: a replay of the same link asks nothing extra (the move is idempotent anyway).
   if (!(COSM_MOVED.get(guestId) > Date.now() - 600000)) { if (COSM_MOVED.size >= 2000) COSM_MOVED.clear(); COSM_MOVED.set(guestId, Date.now());

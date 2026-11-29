@@ -48,6 +48,16 @@ const FAIL = Object.freeze({
 });
 export function pushFail(code) { return FAIL[code] || FAIL.subscribe; }
 
+// Chrome on a phone rejects a base64url string as applicationServerKey. 65-byte P-256 point, url-safe, padding optional.
+export function keyBytes(k) {
+  const s = String(k || '').replace(/-/g, '+').replace(/_/g, '/');
+  const pad = s + '='.repeat((4 - (s.length % 4)) % 4);
+  const bin = atob(pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 /** This device's notifications now: 'install' (an iPhone tab: only a home-screen app gets them), 'unsupported', 'blocked' (denied),
  *  'on' (allowed and subscribed), else 'off'. */
 export function pushState({ supported = false, ios = false, standalone = false, permission = 'default', subscribed = false } = {}) {
@@ -140,10 +150,25 @@ export async function subscribePush(env = {}) {
   let perm = 'default';
   try { perm = E.N.permission; } catch { perm = 'default'; }
   if (perm === 'denied') return fail('denied');
+  // Ask before anything else in this turn. A phone drops the prompt if the button is disabled first, or if the promise is left hanging.
   if (perm !== 'granted') {
-    try { perm = await E.N.requestPermission(); } catch { perm = 'default'; }
+    let asked = null;
+    try { asked = E.N.requestPermission(); } catch { asked = null; }
+    try { env.busy?.(); } catch { /* the button face is optional */ }
+    if (asked) {
+      let timer = 0;
+      try {
+        perm = await Promise.race([
+          Promise.resolve(asked),
+          new Promise((resolve) => { timer = E.later(() => resolve('default'), 12000); }),
+        ]);
+      } catch { perm = 'default'; }
+      clearTimeout(timer);
+    } else perm = 'default';
     if (perm === 'denied') return fail('denied');
     if (perm !== 'granted') return fail('dismissed'); // a quiet permission prompt (a small bell in the address bar) leaves it 'default'
+  } else {
+    try { env.busy?.(); } catch { /* the button face is optional */ }
   }
   const end = E.now() + (Number(env.ms) > 0 ? Number(env.ms) : PUSH_MS), left = () => Math.max(0, end - E.now());
   let reg = null, stage = 'sw';
@@ -155,8 +180,10 @@ export async function subscribePush(env = {}) {
       stage = 'key';
       const key = await within(E.send('/rt/push/key').then((r) => r.json()), left(), 'key', E.later);
       if (!key?.k) throw { code: 'key' };
+      let raw = null;
+      try { raw = keyBytes(key.k); } catch { throw { code: 'key' }; }
       stage = 'subscribe';
-      sub = await within(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key.k }), left(), 'subscribe', E.later);
+      sub = await within(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }), left(), 'subscribe', E.later);
     }
     stage = 'server';
     const tok = env.token ? await env.token() : await bearer();
