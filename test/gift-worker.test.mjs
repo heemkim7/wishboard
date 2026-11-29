@@ -334,7 +334,7 @@ describe('선물 전광판 on the Worker', { concurrency: false }, () => {
       const env = makeEnv(), H = harness(env), A = await H.guest();
       const r = await (await H.post('/rt/gift', FORM({ to: '<b>민지</b>' }), A.token)).json();
       const og = await H.get('/rt/gift/' + r.id + '/card.jpg');
-      assert.equal(og.status, 302); assert.match(og.headers.get('location'), /\/og\.jpg\?v=4$/);
+      assert.equal(og.status, 302); assert.match(og.headers.get('location'), /\/og\.jpg\?v=5$/);
       assert.equal((await H.call('/rt/gift/' + r.id + '/card', { method: 'POST', headers: { authorization: 'Bearer ' + A.token, 'content-type': 'image/jpeg' }, body: JPEG() })).status, 200);
       const jpg = await H.get('/rt/gift/' + r.id + '/card.jpg');
       assert.equal(jpg.status, 200); assert.equal(jpg.headers.get('content-type'), 'image/jpeg');
@@ -356,6 +356,23 @@ describe('선물 전광판 on the Worker', { concurrency: false }, () => {
       assert.equal(/three|timesSquare3d|\/rt\/ws/.test(html), false);
       assert.equal((await H.get('/g/zzzzzzzz')).status, 404);
       const bad = await H.get('/g/BAD'); assert.equal(bad.status, 302); assert.match(bad.headers.get('location'), /\/gift$/);
+    } finally { done(); }
+  });
+  it('with PUBLIC_SITE_URL / BRAND_DISPLAY_DOMAIN the recipient page\'s preview tags and the films\' mark name them; redirects stay on the request\'s own', async () => {
+    const { done } = setup();
+    try {
+      for (const [extra, site, brand] of [[{}, 'https://sq.example', 'sq.example'], [{ PUBLIC_SITE_URL: 'https://wishboard.example/', BRAND_DISPLAY_DOMAIN: '' }, 'https://wishboard.example', 'wishboard.example'],
+        [{ PUBLIC_SITE_URL: 'https://wishboard.example', BRAND_DISPLAY_DOMAIN: 'WishBoard.KR' }, 'https://wishboard.example', 'wishboard.kr'], [{ PUBLIC_SITE_URL: 'javascript:alert(1)' }, 'https://sq.example', 'sq.example']]) {
+        const env = makeEnv(extra), H = harness(env), A = await H.guest();
+        const r = await (await H.post('/rt/gift', FORM({ to: '민지' }), A.token)).json();
+        const html = await (await H.get('/g/' + r.id)).text();
+        assert.match(html, new RegExp('og:url" content="' + site.replace(/[./]/g, '\\$&') + '/g/' + r.id + '"'), JSON.stringify(extra));
+        assert.match(html, new RegExp('og:image" content="' + site.replace(/[./]/g, '\\$&') + '/rt/gift/' + r.id + '/card\\.jpg"'), 'the card picture on the public address');
+        assert.match(await (await H.get('/g/zzzzzzzz')).text(), new RegExp('og:image" content="' + site.replace(/[./]/g, '\\$&') + '/og\\.jpg\\?v=5"'), 'a gone board: og.jpg there');
+        assert.match(html, new RegExp('<meta name="wb-brand" content="' + brand.replace(/\./g, '\\.') + '">'));
+        const og = await H.get('/rt/gift/' + r.id + '/card.jpg'); assert.equal(new URL(og.headers.get('location')).origin, 'https://sq.example');
+        const bad = await H.get('/g/BAD'); assert.equal(new URL(bad.headers.get('location')).origin, 'https://sq.example');
+      }
     } finally { done(); }
   });
 

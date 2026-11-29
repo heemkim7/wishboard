@@ -3,54 +3,63 @@
 <head>
 <meta charset="utf-8" />
 <title>og.jpg source (1200 x 630)</title>
-<!-- The source of /og.jpg, the link-preview picture. Build: node tools/build-og.mjs (serves the repo root, so /icons and /giftart.js resolve).
-     The board is painted by the product's own giftart.js, so the picture shows what a 선물 전광판 really looks like.
-     2026-11-28 (A. LED 전광판): true black, the marquee amber, one flat board on a capture of the 3D plaza at night (icons/street.jpg), the
-     ticker band along the foot. No glow, gradient, reflection or tilted cards. -->
+<!-- The source of /og.jpg, the link-preview picture. Build: node tools/build-og.mjs (serves the repo root, so /boards, /assets/fonts and
+     /giftrules.js resolve).
+     2026-11-29 (the gift-first landing): the landing's own night (the same glows as index.html #boot), its headline word for word, and the
+     landing's first board (landingrules.js HERO[0]: 친구들 · 생일) drawn by the product's card module in hierarchy B ("지민아, 생일 축하해!"
+     big, the line under it). The board waits for its style and fonts; the build fails rather than bake the plain LED board. The hours and
+     the number of screens come from giftrules.js. The ticker band along the foot, the marquee amber. -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
-  html, body { margin: 0; background: #000; }
-  #card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #000; color: #f7f5ee;
-    font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
-  .bg { position: absolute; top: 0; right: 0; width: 640px; height: 566px; background: url(/icons/street.jpg) 50% 50% / cover no-repeat; }
-  .bg::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.35); }
-  .copy { position: absolute; left: 64px; top: 92px; width: 520px; }
-  .brand { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 900; color: #f7f5ee; }
-  .brand i { width: 16px; height: 16px; background: #ffb020; }
-  h1 { margin: 34px 0 0; font-size: 92px; line-height: 1.05; font-weight: 900; letter-spacing: -.035em; }
-  .sub { margin: 28px 0 0; font-size: 33px; line-height: 1.4; font-weight: 600; color: #c9c6bc; }
+  html, body { margin: 0; background: #09080f; }
+  #card { position: relative; width: 1200px; height: 630px; overflow: hidden; color: #fbf8f2;
+    font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    background:
+      radial-gradient(90% 46% at 50% 108%, rgba(255, 176, 32, .20), transparent 62%),
+      radial-gradient(52% 38% at 6% 14%, rgba(255, 61, 154, .26), transparent 72%),
+      radial-gradient(48% 36% at 96% 26%, rgba(63, 230, 255, .18), transparent 72%),
+      radial-gradient(40% 30% at 70% 70%, rgba(184, 77, 255, .12), transparent 72%),
+      linear-gradient(180deg, #0d0b1d 0%, #09080f 58%, #0e0c0a 100%); }
+  .copy { position: absolute; left: 60px; top: 96px; width: 540px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 900; letter-spacing: .02em; color: #fbf8f2; }
+  .brand i { width: 14px; height: 14px; border-radius: 4px; background: #ffb020; }
+  h1 { margin: 30px 0 0; font-size: 56px; line-height: 1.18; font-weight: 900; letter-spacing: -.04em; word-break: keep-all; }
+  h1 em { font-style: normal; color: #ffb020; }
+  .sub { margin: 24px 0 0; font-size: 26px; line-height: 1.45; font-weight: 600; color: #ddd8cf; letter-spacing: -.02em; word-break: keep-all; }
   .sub b { font-weight: 800; color: #ffb020; }
-  .board { position: absolute; left: 640px; top: 150px; width: 504px; height: 284px; }
+  .board { position: absolute; left: 628px; top: 150px; width: 520px; height: 292.5px; border-radius: 18px; overflow: hidden;
+    border: 3px solid #050407; box-shadow: 0 2px 6px rgba(0,0,0,.4), 0 24px 60px rgba(0,0,0,.55), 0 0 90px rgba(255,176,32,.16); }
   .board canvas { display: block; width: 100%; height: 100%; }
-  .ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: #000; border-top: 1px solid #2e2e2e;
-    display: flex; align-items: center; padding: 0 64px; font-size: 26px; font-weight: 800; color: #ffb020; white-space: nowrap; }
+  .cap { position: absolute; left: 628px; width: 526px; top: 458px; text-align: center; font-size: 19px; font-weight: 700; color: #c2bcb1; }
+  .ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 62px; background: #000; border-top: 1px solid #2e2a26;
+    display: flex; align-items: center; padding: 0 60px; font-size: 24px; font-weight: 800; color: #ffb020; white-space: nowrap; }
 </style>
 </head>
 <body>
 <div id="card">
-  <div class="bg"></div>
   <div class="copy">
     <div class="brand"><i></i>WISH BOARD</div>
-    <h1>모두의<br />전광판</h1>
-    <p class="sub">친구 이름이나 내 다짐을<br /><b>가상 타임스퀘어</b> 전광판에.<br /><span class="free-h">24시간</span> 무료예요.</p>
+    <h1><em>타임스퀘어 전광판</em>에<br />소중한 사람의 이름을<br />띄워 주세요</h1>
+    <p class="sub">15초 축하 영상과 친구들의 롤링페이퍼까지<br />함께 선물해요. <b><span class="free-h">24시간</span> 무료</b>로 걸려요.</p>
   </div>
   <div class="board"><canvas id="c1" width="1024" height="576"></canvas></div>
-  <div class="ticker">거리 전광판 68곳 · <span class="free-h">24시간</span> 무료 · 15초 축하 영상 · 친구들의 롤링페이퍼 · WISH BOARD</div>
+  <div class="cap">생일 · 친구들 카드</div>
+  <div class="ticker"><span>타임스퀘어 거리 전광판 <span class="screens">68</span>곳 · <span class="free-h">24시간</span> 무료 · 15초 축하 영상 · 친구들의 롤링페이퍼 · WISH BOARD</span></div>
 </div>
 <script type="module">
-  import { paintGift, GIFT_SANS } from '/giftart.js';
-  import { GIFT, spanText } from '/giftrules.js';
-  // The free window in the product's own number (giftrules.js FREE_EXPOSURE_HOURS), not the words typed above.
+  import { GIFT, GIFT_SCREENS, OCCASIONS, CARD_STYLES, spanText } from '/giftrules.js';
+  import { HERO } from '/landingrules.js';
+  import { cardReady, drawCard } from '/boards/index.js';
+  // The free window and the screens in the product's own numbers (giftrules.js), not the words typed above.
   for (const el of document.querySelectorAll('.free-h')) el.textContent = spanText(GIFT.hours);
-  // A sample board. The name is made up; the words are the product's own occasion line.
-  const G = { id: 'og-main', to: '민지', from: '지수', occ: 'bday', msg: '태어나 줘서 고마워!', n: 3 };
+  document.querySelector('.screens').textContent = String(GIFT_SCREENS.length);
+  // The landing's first board (made-up names, the day's own soft line).
+  const G = HERO[0];
+  document.querySelector('.cap').textContent = `${OCCASIONS[G.occ].name} · ${CARD_STYLES[G.cs].name} 카드`;
   window.ogReady = (async () => {
-    const text = 'To. From. 친구 메시지 개 WISH BOARD 선물 전광판 생일 축하해요 ' + G.to + G.from + G.msg + '0123456789';
-    // Canvas text does not start a font download by itself: ask for the weights the board uses first.
-    try { await Promise.all([700, 800, 900].map((w) => document.fonts.load(`${w} 40px ${GIFT_SANS}`, text))); } catch { /* the system font draws instead */ }
-    try { await document.fonts.ready; } catch { /* same */ }
-    await new Promise((res) => { const im = new Image(); im.onload = im.onerror = res; im.src = '/icons/street.jpg'; });
-    paintGift(document.getElementById('c1'), G);
+    try { await Promise.all([600, 800, 900].map((w) => document.fonts.load(`${w} 40px "Pretendard Variable"`, document.body.innerText))); } catch { /* checked below */ }
+    await cardReady(G, 15000);
+    if (!drawCard(document.getElementById('c1'), G)) throw new Error('the card style did not load: no LED board in og.jpg');
     await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
     return document.fonts.check('800 40px "Pretendard Variable"') ? 'pretendard' : 'fallback font';
   })();

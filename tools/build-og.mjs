@@ -3,8 +3,9 @@
 //   node tools/build-og.mjs --out x.jpg
 //   node tools/build-og.mjs --icons    -> the app icons from tools/og/icon.html: icons/app-icon-192.png, -512.png, -maskable-512.png,
 //                                         app-icon.png and app-icon.jpg (512). Raise ?v= on app-icon.jpg in the pages after a rebuild.
-// The page is served from a throwaway local server rooted at the repo, so it can import giftart.js and read icons/street.jpg.
-// Set CHROME to the browser's path if it is not found. After a rebuild, raise og.jpg?v= in index.html, gift.html and ads.html
+// The page is served from a throwaway local server rooted at the repo, so it can import the card styles (boards/) and their fonts.
+// Set CHROME to the browser's path if it is not found. After a rebuild, raise og.jpg?v= in plaza-account.js OG_IMAGE and in index.html,
+// gift.html, discover.html and ads.html (test/site-url.test.mjs checks they agree)
 // (link scrapers cache the picture by address).
 import { spawn } from 'node:child_process';
 import http from 'node:http';
@@ -15,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const W = 1200, H = 630, MAX_BYTES = 300 * 1024;
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 function findBrowser() {
   const pf = process.env.PROGRAMFILES || 'C:\\Program Files', pf86 = process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)';
@@ -66,7 +67,7 @@ async function main() {
   if (!exe) throw new Error('No Chrome or Edge found. Set CHROME to the browser path.');
   const srv = await serve(), port = srv.address().port;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kts-og-'));
-  const child = spawn(exe, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
+  const child = spawn(exe, ['--headless=new', '--disable-gpu', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
     '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${W},${H}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   try {
     const wsUrl = await new Promise((ok, no) => {

@@ -4,10 +4,15 @@
 // "영상 저장" records on a phone that has no stored video. Every frame is a pure function of time (draw(t)), so it can be replayed,
 // sought and recorded the same way each time; the scene is seeded by the board id.
 // recordCanvas is shared with the plaza's 3D recording (gift.js): MP4 where MediaRecorder makes it, WebM otherwise.
-import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, paintBrand } from './giftrules.js';
+import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, paintBrand, brandHost } from './giftrules.js';
 import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611291014';
 
 export const FILM_MS = 15000;
+// The longest a recording waits for the board's card style and its fonts (boards/index.js cardReady) before it starts; past it the board
+// is recorded as it is then (the plain LED board when the style never came), so a slow font never holds the save button for long.
+export const FILM_READY_MS = 3000;
+/** Resolves true once p settles, false after ms (whichever is first). */
+export const within = (p, ms) => Promise.race([Promise.resolve(p).then(() => true, () => true), new Promise((r) => setTimeout(() => r(false), ms))]);
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 const clamp01 = (u) => Math.max(0, Math.min(1, u));
 const NEON = ['#ff3d9a', '#3fe6ff', '#ffcf5a', '#39f58a', '#b84dff', '#ff7a3d', '#ffffff'];
@@ -54,7 +59,8 @@ export function createFilm(canvas, gift, opts = {}) {
   const g = canvas.getContext('2d'), scene = buildScene(gift?.id || gift?.to || 'gift');
   const board = document.createElement('canvas'); board.width = 1024; board.height = 576;
   paintGift(board, gift);
-  cardReady(gift).then(() => paintGift(board, gift)); // its card style and fonts, once they are here (the frames copy this canvas)
+  // its card style and fonts, once they are here (the frames copy this canvas); ready() lets a recording wait for it
+  const styled = cardReady(gift).then(() => { paintGift(board, gift); return true; }, () => false);
   const O = OCCASIONS[gift?.occ] || OCCASIONS.bday;
   let raf = 0, t0 = 0, playing = false, ended = false;
   const ends = new Set(); if (opts.onEnd) ends.add(opts.onEnd);
@@ -155,7 +161,7 @@ export function createFilm(canvas, gift, opts = {}) {
     }
     if (opts.watermark !== false) { // the line that it is a virtual plaza stays on a clean film; only the free mark goes
       g.textBaseline = 'alphabetic';
-      if (filmMark(gift)) paintBrand(g, W, H, globalThis.location?.host || '', GIFT_SANS); // 'WISH BOARD · <host>' just above the apps' bottom fifth (giftrules.js)
+      if (filmMark(gift)) paintBrand(g, W, H, brandHost(), GIFT_SANS); // 'WISH BOARD · <host>' just above the apps' bottom fifth (giftrules.js)
       g.textAlign = 'left'; g.font = `600 ${Math.round(W * 0.022)}px ${GIFT_SANS}`; g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillText('가상 광장 · 실제 타임스퀘어와 무관', W * 0.04, H - H * 0.022);
     }
     // Fade in and the last half second's fade to black, so a loop or the end card does not jump.
@@ -176,6 +182,8 @@ export function createFilm(canvas, gift, opts = {}) {
     still(t = 12.4) { this.stop(); draw(t); },
     onEnd(fn) { ends.add(fn); return () => ends.delete(fn); },
     get playing() { return playing; }, get ended() { return ended; },
+    /** Resolves true once the board is drawn in its card style with its fonts, false after ms (it is then recorded as it is). */
+    ready(ms = FILM_READY_MS) { return within(styled, ms); },
   };
 }
 

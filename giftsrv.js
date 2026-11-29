@@ -58,6 +58,7 @@ import { TOWER, SHARE, shareAmount, linkFault, TOWER_HOW, SPEND_OLD, TOWER_ERR, 
 import { orderPerks } from './ordersrv.js'; // 메인 타워 주인공: the order ledger says whether a board's paid booking stands
 import { payOn } from './payrules.js';
 import { opsRate } from './ops.js';
+import { publicSite, brandDomain, OG_IMAGE } from './plaza-account.js'; // the preview tags on the public address (PUBLIC_SITE_URL)
 import { SOON_KEEP, SOON_IDS, SOON_SRC, soonFault, soonKeys, soonReport } from './soonrules.js'; // 출시 예정 관심 (the interest counts, no Supabase)
 
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
@@ -1435,7 +1436,7 @@ const CARD = new Map(); // id (or id:t, the teaser) -> { at, v: bytes | null }, 
 // budget hard with no copy here, og.jpg with no DO call, as before.
 async function cardGet(req, env, id, k) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method', { status: 405 });
-  const og = () => Response.redirect(new URL('/og.jpg?v=4', req.url).href, 302);
+  const og = () => Response.redirect(new URL(OG_IMAGE, req.url).href, 302);
   if (!(await opsRate(env, req, 'gcard', 240, env.EVENT_RL))) return og();
   const now = Date.now(), want = new URL(req.url).searchParams.get('t') === '1', h = await hard(k, env);
   if (h && !ONE.has(id)) return og();
@@ -1524,7 +1525,7 @@ export async function giftPage(req, env, ctx, u, k) {
   if (!GIFT_ID.test(id)) return Response.redirect(new URL('/gift', req.url).href, 302);
   if (!(await opsRate(env, req, 'gpage', 120, env.EVENT_RL))) return Response.redirect(new URL('/gift', req.url).href, 302);
   let g = null, down = false, h = false; try { ({ v: g, h } = await loadGiftH(env, k, id)); } catch { down = true; }
-  const now = Date.now(), live = !!g && giftPhase(g, now) !== 'gone', origin = new URL(req.url).origin;
+  const now = Date.now(), live = !!g && giftPhase(g, now) !== 'gone', origin = publicSite(env, req.url); // the preview tags' address (redirects stay on the request's own)
   // A link hit: a GET of this HTML for a board that is there, summed in the isolate as people or automated fetchers (botAgent: link
   // previews, crawlers, no User-Agent). Nothing about the request is kept and the answer does not wait. The sums ride on the next beacon
   // batch, or go by themselves once they have waited (hitsFlush: at most one DO call per GIFT.seenMs per isolate). Not at budget hard
@@ -1534,11 +1535,12 @@ export async function giftPage(req, env, ctx, u, k) {
   const view = live ? publicView(giftView(g, now), now) : null; // before the reveal: no line, no sender (the page is public and cached)
   const words = live ? giftShareText(view, now) : { title: down ? '잠시 뒤에 다시 열어 주세요 · WISH BOARD' : '선물 전광판 · WISH BOARD', text: down ? '지금은 광장이 붐벼요.' : '뉴욕 타임스퀘어를 본뜬 가상 광장에 친구를 위한 전광판을 ' + spanText(GIFT.hours) + ' 무료로 걸어 보세요.' };
   const desc = words.text; // giftShareText says the window and how long the page stays
-  const img = live ? origin + '/rt/gift/' + id + '/card.jpg' + (view.hide ? '?t=1' : '') : origin + '/og.jpg?v=4'; // ?t=1: the teaser card (a preview fetched now keeps no line)
+  const img = live ? origin + '/rt/gift/' + id + '/card.jpg' + (view.hide ? '?t=1' : '') : origin + OG_IMAGE; // ?t=1: the teaser card (a preview fetched now keeps no line)
   const meta = '<title>' + esc(words.title) + '</title><meta name="robots" content="noindex, nofollow"><meta name="description" content="' + esc(desc) + '">'
     + '<meta property="og:type" content="website"><meta property="og:site_name" content="WISH BOARD"><meta property="og:title" content="' + esc(words.title) + '"><meta property="og:description" content="' + esc(desc) + '">'
     + '<meta property="og:url" content="' + esc(origin + '/g/' + id) + '"><meta property="og:image" content="' + esc(img) + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
-    + '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + esc(words.title) + '"><meta name="twitter:description" content="' + esc(desc) + '"><meta name="twitter:image" content="' + esc(img) + '">';
+    + '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + esc(words.title) + '"><meta name="twitter:description" content="' + esc(desc) + '"><meta name="twitter:image" content="' + esc(img) + '">'
+    + '<meta name="wb-brand" content="' + esc(brandDomain(env, req.url)) + '">'; // the films' mark (giftrules.js brandHost)
   // site: the public Turnstile key while it is on ('' when off): the page asks a 'theart' token for 💖 itself (a heart is never refused for
   // want of one, so the route cannot answer 403 with the key the way the others do).
   const data = { id, gift: view, now, media: mediaOn(env), down: !!down, occ: live ? OCCASIONS[view.occ]?.name || '' : '', site: k.humanSite ? k.humanSite(env) : '', ...(h ? { hard: true } : {}) };

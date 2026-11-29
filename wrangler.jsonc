@@ -5,6 +5,15 @@
   "compatibility_date": "2026-11-09",
   "workers_dev": true,
   "observability": { "enabled": true },
+  // The public address, one place (plaza-account.js publicSite / brandDomain). The link previews the Worker builds use PUBLIC_SITE_URL.
+  // BRAND_DISPLAY_DOMAIN is the host the free films name (WISH BOARD · <host>); empty means PUBLIC_SITE_URL's host. A domain of its own
+  // later: change PUBLIC_SITE_URL, and add plaza-account.js SITE_PAGES to run_worker_first below so the static pages (index, gift, discover,
+  // ads and the two crawler files) carry it too (test/site-url.test.mjs fails until both are done). While it is the default those pages never
+  // reach the Worker, so this costs nothing.
+  "vars": {
+    "PUBLIC_SITE_URL": "https://studio.wishboard.workers.dev",
+    "BRAND_DISPLAY_DOMAIN": ""
+  },
   // Hourly game push. Later plans append crons; do not replace this array.
   "triggers": { "crons": ["5 * * * *", "50 11 * * *", "0 12 * * *"] },
   "assets": {

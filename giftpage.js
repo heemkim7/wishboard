@@ -195,7 +195,8 @@ async function saveVideo(g, st, btn, note) {
       beacon(g.id, 'save'); say(note, how === 'cancel' ? '' : '영상을 저장했어요.', true); return;
     }
     if (!canRecord()) { say(note, '이 브라우저에서는 영상을 만들 수 없어요. 화면 녹화로 저장해 주세요.'); return; }
-    const tag = h('div', { class: 'rec' }); st.box.append(tag);
+    const tag = h('div', { class: 'rec' }, '● 영상 준비 중…'); st.box.append(tag);
+    st.film.stop(); await st.film.ready(); // the board in its card style and fonts first (FILM_READY_MS at most), so the file never keeps the LED board
     let left = Math.ceil(FILM_MS / 1000); const tick = setInterval(() => { left = Math.max(1, left - 1); tag.textContent = '● 영상 만드는 중 ' + left; }, 1000); tag.textContent = '● 영상 만드는 중 ' + left;
     st.film.play();
     const ctl = new AbortController(), onHide = () => { if (document.hidden) ctl.abort(); }; document.addEventListener('visibilitychange', onHide);

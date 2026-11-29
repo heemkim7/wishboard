@@ -5,11 +5,11 @@
 // cheering crew (timesSquare3d.js giftShow), drawn into a 9:16 frame with the words and the free watermark, recorded with
 // MediaRecorder (MP4 where it can, WebM otherwise) and uploaded to the board when the Worker has the R2 store (else kept on the device).
 // main.js calls mountGift once and gift.apply(remote.gifts) with every world; ui.js is not touched (the button is put next to 🌠); the frame asks it for ui.layer.
-import { GIFT_ID, OCCASIONS, windowText, plazaLook, plazaNote, CER, CER_TEXT, cerStart, cerArrive, cerBack, cerDebugStart, cerSteps, cerDigit, cerPinMs, cerArriveNote, cerBand, cerPhotoText, beaconOnce, kstDay, revealAt, isMe, filmMark, toLine, paintBrand } from './giftrules.js';
+import { GIFT_ID, OCCASIONS, windowText, plazaLook, plazaNote, CER, CER_TEXT, cerStart, cerArrive, cerBack, cerDebugStart, cerSteps, cerDigit, cerPinMs, cerArriveNote, cerBand, cerPhotoText, beaconOnce, kstDay, revealAt, isMe, filmMark, toLine, paintBrand, brandHost } from './giftrules.js';
 import { towerLook } from './towerrules.js';
 import { nowMs, clock, skewOf } from './live.js';
-import { GIFT_SANS, fitSize } from './giftart.js?v=202611291014';
-import { recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611291014';
+import { GIFT_SANS, fitSize, cardReady } from './giftart.js?v=202611291014';
+import { recordCanvas, canRecord, saveBlob, fileName, within, FILM_READY_MS } from './giftfilm.js?v=202611291014';
 import { doToken } from './net.js?v=202611291014';
 
 const CSS = `
@@ -248,6 +248,9 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
     try {
       // The canvas is now a 9:16 column: give the renderer a few frames to take the new size before the poses are measured.
       label.textContent = '준비 중…';
+      // The plaza paints the pinned board with its card style once the style and its fonts are here (ts3d/screens.js onBoards): the
+      // countdown below runs while they come, and recording starts no later than FILM_READY_MS after this (then the board as it is).
+      const styled = within(cardReady(g), FILM_READY_MS);
       await new Promise((r) => setTimeout(r, 450));
       const slot = world.pinGift(g, 20000);
       if (!slot) { note('지금은 이 전광판을 걸 화면이 없어요. 잠시 뒤에 다시 해 주세요', 'err'); return; }
@@ -265,6 +268,7 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
       });
       for (let n = 3; n > 0; n--) { if (ctl.signal.aborted) break; label.textContent = n + '초 뒤에 시작해요'; await new Promise((r) => setTimeout(r, 700)); }
       if (ctl.signal.aborted) return;
+      await styled; if (ctl.signal.aborted) return;
       let left = 15; label.textContent = '녹화 중 ' + left;
       const tick = setInterval(() => { left = Math.max(1, left - 1); label.textContent = '녹화 중 ' + left; }, 1000);
       show = world.giftShow(slot, { ms: 15000 });
@@ -302,7 +306,7 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
       if (g.from) { c.font = `700 ${Math.round(W * 0.042)}px ${GIFT_SANS}`; c.fillStyle = '#fff'; c.fillText('From. ' + g.from, W / 2, H * 0.67); }
     }
     c.globalAlpha = 1; c.textBaseline = 'alphabetic';
-    if (filmMark(g)) paintBrand(c, W, H, location.host, GIFT_SANS); // 'WISH BOARD · <host>', the drawn film's mark (giftrules.js); never 무료: the paid tiers are hidden (2026-11-28)
+    if (filmMark(g)) paintBrand(c, W, H, brandHost(), GIFT_SANS); // 'WISH BOARD · <host>', the drawn film's mark (giftrules.js); never 무료: the paid tiers are hidden (2026-11-28)
     c.textAlign = 'left'; c.font = `600 ${Math.round(W * 0.022)}px ${GIFT_SANS}`; c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillText('가상 광장 · 실제 타임스퀘어와 무관', W * 0.04, H - H * 0.022);
   }
   // The result: play it back, save it, and put it on the recipient page when the Worker keeps videos.

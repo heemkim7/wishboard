@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BRAND_SAFE, brandText, brandBox, paintBrand, filmMark } from '../giftrules.js';
+import { BRAND_SAFE, brandText, brandBox, paintBrand, filmMark, brandHost } from '../giftrules.js';
 
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 // A 2D context that keeps what was drawn; a character is 0.6 of the font size wide.
@@ -43,11 +43,24 @@ describe('the brand mark on the films', () => {
     const long = ctx(), p2 = paintBrand(long, 720, 1280, 'a-very-long-preview-host-name.pages.example.com', 'x');
     assert.ok(p2.w <= 720 * 0.9 + 1, String(p2.w)); assert.match(long.calls.find((c) => c[0] === 'fillText')[4], /^700 1\dpx x$/, 'smaller than 20px');
   });
-  it('only on a free film; the drawn film, the plaza video and the real video all draw it from location.host', () => {
+  it('names the page\'s wb-brand meta (the Worker\'s BRAND_DISPLAY_DOMAIN) when there is one, else location.host', () => {
+    const keep = { document: globalThis.document, location: globalThis.location };
+    const page = (content) => ({ querySelector: (q) => (q === 'meta[name="wb-brand"]' && content != null ? { getAttribute: () => content } : null) });
+    try {
+      globalThis.location = { host: 'studio.wishboard.workers.dev' };
+      globalThis.document = page(null); assert.equal(brandHost(), 'studio.wishboard.workers.dev');
+      globalThis.document = page(''); assert.equal(brandHost(), 'studio.wishboard.workers.dev', 'an empty meta is no brand');
+      globalThis.document = page(' WishBoard.KR '); assert.equal(brandHost(), 'wishboard.kr');
+      globalThis.document = page('<b>x</b>'); assert.equal(brandHost(), 'studio.wishboard.workers.dev', 'not a host name');
+      delete globalThis.document; delete globalThis.location; assert.equal(brandHost(), '');
+    } finally { for (const [k, v] of Object.entries(keep)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
+  });
+  it('only on a free film; the drawn film, the plaza video and the real video all draw it from brandHost()', () => {
     assert.equal(filmMark({}), true); assert.equal(filmMark({ clean: 1 }), false);
-    assert.match(read('giftfilm.js'), /if \(filmMark\(gift\)\) paintBrand\(g, W, H, globalThis\.location\?\.host/);
-    assert.match(read('gift.js'), /if \(filmMark\(g\)\) paintBrand\(c, W, H, location\.host/);
+    assert.match(read('giftfilm.js'), /if \(filmMark\(gift\)\) paintBrand\(g, W, H, brandHost\(\)/);
+    assert.match(read('gift.js'), /if \(filmMark\(g\)\) paintBrand\(c, W, H, brandHost\(\)/);
     const real = read('realvideo.js');
+    assert.match(real, /paintBrand\(g, W, H, brandHost\(\), GIFT_SANS\)/);
     assert.match(real, /captionCanvas\(W \/ plate\.w, filmMark\(gift\), W, H\)/);
     assert.match(real, /g\.fillText\('AI 합성', x, y\)/, 'AI 합성 stays bottom right on every real video');
     assert.equal(/fillText\('WISH BOARD'/.test(read('giftfilm.js') + read('gift.js') + real), false, 'no bare mark left');

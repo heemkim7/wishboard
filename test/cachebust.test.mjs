@@ -19,6 +19,13 @@ it('loads every local module under exactly one URL', () => {
   assert.deepEqual(split, []);
 });
 
+it('looks into boards/ too: boards/index.js and giftpage.js ask for headline.js under one URL (2026-11-29, it loaded twice)', () => {
+  const files = browserFiles();
+  for (const f of ['boards/index.js', 'boards/headline.js', 'boards/friends.js']) assert.ok(files.includes(f), f);
+  const build = currentBuild(), want = { target: 'boards/headline.js', query: '?v=' + build };
+  for (const f of ['boards/index.js', 'giftpage.js']) assert.ok(importsOf(f).some((x) => x.target === want.target && x.query === want.query), f);
+});
+
 it('uses one build id, and the same one index.html loads main.js with', () => {
   const build = currentBuild();
   assert.match(build, /^[0-9a-z]{6,20}$/);

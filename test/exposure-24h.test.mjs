@@ -63,8 +63,27 @@ describe('one constant drives the free window', () => {
     assert.equal(html.includes('6시간'), false);
     // the link-preview source fills its words from giftrules.js when og.jpg is built
     const og = read('tools/og/og.html');
-    assert.match(og, /import \{ GIFT, spanText \} from '\/giftrules\.js'/);
+    assert.match(og, /import \{ GIFT, GIFT_SCREENS, OCCASIONS, CARD_STYLES, spanText \} from '\/giftrules\.js'/);
     assert.equal(og.split('class="free-h"').length - 1, 2); assert.equal(og.includes('6시간'), false);
+    // 2026-11-29: the landing's headline and first board, in its card style (the build fails rather than bake the LED board)
+    assert.match(og, /<h1><em>타임스퀘어 전광판<\/em>에<br \/>소중한 사람의 이름을<br \/>띄워 주세요<\/h1>/);
+    assert.match(read('index.html'), /타임스퀘어 전광판에 소중한 사람의 이름을 띄워 주세요/, 'the landing says the same');
+    assert.match(og, /const G = HERO\[0\];/); assert.match(og, /if \(!drawCard\(document\.getElementById\('c1'\), G\)\) throw/);
+    assert.match(og, /textContent = String\(GIFT_SCREENS\.length\)/); assert.equal(/68곳|24시간 한정/.test(og.replace(/>68</, '><')), false);
+  });
+  it('no old words left on any page a visitor reads (2026-11-29 copy pass)', () => {
+    const files = fs.readdirSync(new URL('../', import.meta.url)).filter((f) => /\.(js|html|txt|xml|webmanifest)$/.test(f) && f !== 'worker.js').concat('tools/og/og.html');
+    const code = (f) => read(f).split('\n').filter((l) => !/^\s*(\/\/|\/\*\*|\*|<!--)/.test(l)).join('\n'); // comments may give examples
+    for (const f of files) {
+      const t = code(f);
+      assert.equal(/[^0-9]6시간|12시간 무료|24시간 한정|한정 공개|3D 광장 둘러보기/.test(t), false, f);
+      assert.equal(/(전광판|화면) ?68 ?곳|68곳/.test(t), false, f + ': the screens are GIFT_SCREENS.length');
+    }
+    // the landing's static line says the constant's hours
+    assert.ok(read('index.html').includes('함께 선물해요. ' + spanText(GIFT.hours) + ' 동안 무료로 걸려요.'));
+    // /discover's way into the plaza is the landing's own words and link
+    assert.match(read('discoverpage.js'), /h\('a', \{ href: '\/\?plaza=1' \}, '3D 광장 들어가기'\)/);
+    assert.match(read('index.html'), /<a class="boot3d" id="boot3d" href="\/\?plaza=1">3D 광장 들어가기<\/a>/);
   });
   it('/rt/world can carry every board the screens hold at once', () => {
     assert.ok(GIFT.liveMax >= GIFT_SCREENS.length * GIFT.perScreen, 'a board taken is a board shown');
