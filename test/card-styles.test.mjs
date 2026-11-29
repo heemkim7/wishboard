@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, giftFault, giftView, publicView, teaserCard, OCCASIONS, kstDay } from '../giftrules.js';
 import { BOARDS, styleList } from '../boards/index.js';
-import { callOf, headline, secondLine, PHRASES, SOFT, HEAD_TEXT, LAY, fitText, candidates } from '../boards/headline.js';
+// headline.js under the URL boards/index.js asks for it with (its build query), so LAY is the very object the adapter hands the styles
+const HQ = (fs.readFileSync(new URL('../boards/index.js', import.meta.url), 'utf8').match(/from '\.\/headline\.js(\?v=[^']*)?'/) || [])[1] || '';
+const { callOf, headline, secondLine, PHRASES, SOFT, HEAD_TEXT, LAY, fitText, candidates } = await import('../boards/headline.js' + HQ);
 import { paintGift, paintLed, loadBoard, onBoards, cardReady } from '../giftart.js';
 
 const root = new URL('../', import.meta.url);

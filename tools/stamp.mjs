@@ -21,7 +21,9 @@ const posix = (p) => p.split(path.sep).join('/');
 export function browserFiles(root = ROOT) {
   const top = fs.readdirSync(root).filter((f) => (f.endsWith('.js') && f !== 'worker.js' && f !== 'sw.js') || f === 'index.html' || f === 'admin.html' || f === 'ads.html' || f === 'gift.html' || f === 'discover.html');
   const scene = fs.existsSync(path.join(root, 'ts3d')) ? fs.readdirSync(path.join(root, 'ts3d')).filter((f) => f.endsWith('.js')).map((f) => 'ts3d/' + f) : [];
-  return top.concat(scene).sort();
+  // boards/: the card styles and their loader (boards/index.js imports headline.js; giftpage.js imports it too, so both carry the query)
+  const boards = fs.existsSync(path.join(root, 'boards')) ? fs.readdirSync(path.join(root, 'boards')).filter((f) => f.endsWith('.js')).map((f) => 'boards/' + f) : [];
+  return top.concat(scene, boards).sort();
 }
 
 function targetOf(file, spec) {
