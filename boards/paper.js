@@ -2,10 +2,11 @@
 // no imports), so the same call can feed the plaza texture (1024 x 576), the gift page's live preview, the film and the 1200 x 630 link card.
 //   drawBoard(canvas, g, opts)   g: { occ, to, msg, from, n, av }   opts: { share, brand }   (the same call as direction B's board.js)
 // occ: bday anniv love pass grad cheer just thanks me (anything else is bday). Layout is done in a 1024 x 576 virtual space scaled by
-// min(W/1024, H/576); a wider canvas (the link card) gets the extra width between the words and the art.
+// min(W/1024, H/576); a wider canvas (the link card) gets the extra width between the words and the art. The words (2026-11-29,
+// boards/headline.js): the day's head small, the big line "지민아, 생일 축하해!", the sender's line, from.
 // The paper, the art, the grain, the rule and the postmark do not depend on the words: they are painted once per (occ, size, fonts loaded)
 // into an offscreen canvas and copied, so a redraw on each keystroke only lays the words on top.
-// Fonts: Gowun Batang (serif, the printed words) and Nanum Pen Script (the handwritten To. / by / from.), both SIL OFL. Load them with
+// Fonts: Gowun Batang (serif, the printed words) and Nanum Pen Script (the handwritten from.), both SIL OFL. Load them with
 // boardFontsReady before painting; without them the stack falls back to the system serif / cursive and nothing moves.
 
 export const SERIF = '"Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", AppleMyungjo, Batang, serif';
@@ -30,40 +31,6 @@ export const PAPER = Object.freeze({
 export function seeded(seed) { let h = 2166136261 >>> 0; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
 
 // ---------- text helpers ----------
-// At most `lines` lines that fit maxW (words kept whole when they can be), the last cut with an ellipsis. -> { lines, cut }
-function wrap(text, maxW, measure, lines) {
-  const out = []; let cur = '';
-  for (const ch of arr(text)) {
-    const t = cur + ch;
-    if (cur && measure(t) > maxW) {
-      const sp = cur.lastIndexOf(' ');
-      if (sp > 0 && ch !== ' ') { out.push(cur.slice(0, sp)); cur = cur.slice(sp + 1) + ch; } else { out.push(cur); cur = ch === ' ' ? '' : ch; }
-    } else cur = t;
-  }
-  if (cur) out.push(cur);
-  if (out.length <= lines) return { lines: out, cut: false };
-  const keep = out.slice(0, lines); let last = arr(keep[lines - 1]);
-  while (last.length && measure(last.join('') + '…') > maxW) last.pop();
-  keep[lines - 1] = last.join('').trimEnd() + '…';
-  return { lines: keep, cut: true };
-}
-// Two lines of about equal width, broken at a space, when a greedy wrap gave two lines.
-function balance(text, maxW, measure, got) {
-  if (got.cut || got.lines.length !== 2) return got;
-  let best = null, bw = Infinity;
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] !== ' ') continue;
-    const a = text.slice(0, i).trim(), b = text.slice(i + 1).trim(), w = Math.max(measure(a), measure(b));
-    if (a && b && w <= maxW && w < bw) { bw = w; best = [a, b]; }
-  }
-  return best ? { lines: best, cut: false } : got;
-}
-// A name in two balanced halves (at a space when there is one near the middle).
-function splitName(name) {
-  const a = arr(name), sp = name.indexOf(' ');
-  if (sp > 0 && Math.abs(sp - a.length / 2) <= 3) return [name.slice(0, sp), name.slice(sp + 1)];
-  const h = Math.ceil(a.length / 2); return [a.slice(0, h).join(''), a.slice(h).join('')];
-}
 // Printed (letterpress) words: a faint light edge under the ink, as if pressed into the paper.
 function press(c, P, text, x, y, fill, alpha = 1) {
   c.save();
@@ -538,6 +505,34 @@ function artMe(c, rnd) {
 
 const ART = { bday: artBday, anniv: artAnniv, love: artLove, pass: artPass, grad: artGrad, cheer: artCheer, just: artJust, thanks: artThanks, me: artMe };
 
+// The words (2026-11-29, boards/headline.js), between the head (y 116) and the foot (VH - 84): the big line in Gowun Batang 700 (the call
+// in the accent), the sender's line under it in Gowun Batang 400, "from." in the pen hand. lay: the line breaker boards/index.js hands
+// over (LAY0: one line, when the module is called on its own).
+const LAY0 = { fitText: (t, w100, maxW, maxH, lh, smax, smin) => ({ lines: [{ t, i: 0, j: arr(t).length }], size: Math.max(smin, Math.min(smax, (maxW * 100) / Math.max(1, w100(t)), maxH / lh)) }), runs: (l) => [[l.t, false]] };
+function words(c, P, lay, head, ha, hb, second, from, x0, x1, VH) {
+  const colW = x1 - x0, top = 116, bottom = VH - 84, fromS = 46, gM = 16, gF = 18;
+  const w100 = (font) => (t) => { c.font = font(100); return c.measureText(t).width; };
+  const bold = (s) => `700 ${s}px ${SERIF}`, reg = (s) => `400 ${s}px ${SERIF}`, hand = (s) => `400 ${s}px ${HAND}`;
+  let avail = bottom - top - (from ? fromS + gF : 0), sec = null;
+  if (second) { sec = lay.fitText(second, w100(reg), colW, Math.min(avail * 0.36, 2 * 38 * 1.45), 1.45, 38, 26, 2); avail -= sec.lines.length * Math.floor(sec.size) * 1.45 + gM; }
+  const big = lay.fitText(head, w100(bold), colW, avail, 1.14, 108, 30, 3);
+  const hs = Math.floor(big.size), hLH = hs * 1.14, ss = sec ? Math.floor(sec.size) : 0;
+  const total = big.lines.length * hLH + (sec ? gM + sec.lines.length * ss * 1.45 : 0) + (from ? gF + fromS : 0);
+  let y = top + Math.max(0, (bottom - top - total) / 2);
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = bold(hs);
+  for (const line of big.lines) {
+    let x = x0; const base = y + hs * 0.95;
+    for (const [t, acc] of lay.runs(line, ha, hb)) { press(c, P, t, x, base, acc ? P.acc : P.ink); x += c.measureText(t).width; }
+    y += hLH;
+  }
+  if (sec) { y += gM; c.font = reg(ss); for (const l of sec.lines) { press(c, P, l.t, x0, y + ss * 1.1, P.ink, 0.92); y += ss * 1.45; } }
+  if (from) {
+    y += gF; const ft = 'from. ' + from; let fs = fromS; c.font = hand(fs);
+    while (fs > 28 && c.measureText(ft).width > colW - 80) { fs -= 2; c.font = hand(fs); }
+    press(c, P, ft, x0, y + fromS * 0.8, P.acc);
+  }
+}
+
 // ---------- the board ----------
 const ART_CX = 222, ART_BASE = 62; // the art's bottom middle: (VW - 222, VH - 62)
 // The words' column: x0 .. x1 in the virtual space.
@@ -597,47 +592,10 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   const hw = c.measureText(P.head).width; spacing(c, 0);
   c.save(); c.strokeStyle = P.rule; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x0 + hw + 14, 85); c.lineTo(Math.max(x0 + hw + 14, Math.min(x0 + hw + 90, x1)), 85); c.stroke(); c.restore();
 
-  // To. name (by name on one's own board): one line as big as it fits (to 118), two balanced lines when one would go under 76
-  const name = String(g.to || '').trim() || (me ? '나' : '당신'), colW = x1 - x0;
-  const toTag = me ? 'by' : 'To.';
-  const fitName = (lines) => {
-    for (let s = 118; s >= 48; s -= 2) {
-      c.font = `700 ${s}px ${SERIF}`; const w0 = c.measureText(lines[0]).width, wN = Math.max(...lines.map((l) => c.measureText(l).width));
-      c.font = `400 ${s * 0.56}px ${HAND}`; const tw = c.measureText(toTag).width + s * 0.16;
-      if (w0 + tw <= colW && wN <= colW) return { s, tw };
-    }
-    c.font = `400 ${48 * 0.56}px ${HAND}`; return { s: 48, tw: c.measureText(toTag).width + 48 * 0.16 };
-  };
-  let nameLines = [name], nf = fitName(nameLines);
-  if (nf.s < 76 && arr(name).length > 3) { const two = splitName(name), f2 = fitName(two); if (f2.s > nf.s) { nameLines = two; nf = f2; } }
-  // a name that still does not fit at the smallest size ends with an ellipsis
-  c.font = `700 ${nf.s}px ${SERIF}`;
-  nameLines = nameLines.map((l, i) => { const room = colW - (i === 0 ? nf.tw : 0); if (c.measureText(l).width <= room) return l; const a = arr(l); while (a.length && c.measureText(a.join('') + '…').width > room) a.pop(); return a.join('') + '…'; });
-  // the message: as big as it fits in two lines (42 down to 27)
-  const msg = String(g.msg || '').trim() || P.hint;
-  let ms = 42, ml;
-  for (; ms >= 27; ms -= 1) { c.font = `400 ${ms}px ${SERIF}`; ml = wrap(msg, colW, (t) => c.measureText(t).width, 2); if (!ml.cut) break; }
-  if (ms < 27) { ms = 27; c.font = `400 ${ms}px ${SERIF}`; ml = wrap(msg, colW, (t) => c.measureText(t).width, 2); }
-  ml = balance(msg, colW, (t) => c.measureText(t).width, ml);
-  const from = me ? '' : String(g.from || '').trim();
-  // vertical flow, centred between the head (y 116) and the foot (y VH-84)
-  const nameLH = nf.s * 1.06, msgLH = ms * 1.5, fromS = 46;
-  const blockH = nameLH * nameLines.length + 22 + msgLH * ml.lines.length + (from ? 18 + fromS : 0);
-  let y = 116 + Math.max(0, (VH - 84 - 116 - blockH) / 2) + nf.s * 0.86;
-  c.font = `400 ${nf.s * 0.56}px ${HAND}`; press(c, P, toTag, x0, y, P.acc);
-  c.font = `700 ${nf.s}px ${SERIF}`;
-  nameLines.forEach((l, i) => press(c, P, l, x0 + (i === 0 ? nf.tw : 0), y + i * nameLH, P.ink));
-  y += nameLH * (nameLines.length - 1) + 22 + ms * 1.18;
-  c.font = `400 ${ms}px ${SERIF}`;
-  ml.lines.forEach((l, i) => press(c, P, l, x0, y + i * msgLH, P.ink, 0.92));
-  y += msgLH * (ml.lines.length - 1);
-  if (from) {
-    y += 18 + fromS * 0.9;
-    const ft = 'from. ' + from;
-    let fs = fromS; c.font = `400 ${fs}px ${HAND}`;
-    while (fs > 28 && c.measureText(ft).width > colW - 80) { fs -= 2; c.font = `400 ${fs}px ${HAND}`; }
-    press(c, P, ft, x0, y, P.acc);
-  }
+  // the big line, the sender's line (g.lone: none; empty: the day's own) and from.
+  const name = arr(String(g.to || '').trim()).slice(0, 12).join('') || (me ? '나' : '당신');
+  words(c, P, opts.lay || LAY0, String(g.head || '') || name, ...(Array.isArray(g.ha) ? g.ha : [0, 0]), g.lone ? '' : String(g.msg || '').trim() || P.hint,
+    me ? '' : String(g.from || '').trim(), x0, x1, VH);
   // the foot: WISH BOARD (and the plaza's name on the link card), then the count of friends' messages as a small paper tag
   const n = Math.max(0, Math.floor(Number(g.n) || 0));
   const foot = (opts.share || opts.brand) ? 'WISH BOARD   ·   뉴욕 타임스퀘어 가상 광장' : 'WISH BOARD';

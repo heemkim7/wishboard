@@ -1,7 +1,7 @@
 // 카드 스타일: how a gift board (선물 전광판, 내 전광판) is drawn. The keys, names and default are giftrules.js CARD_STYLES (the Worker checks a
 // board's cs against them); the painters are here. Browser and node alike, no DOM needed to draw (the tests' recording canvas works).
 //
-// Each style is the artists' mockup module copied in as it is (Canvas 2D only: paths and fillText), so an updated one is copied over again:
+// Each style began as the artists' mockup module copied in (Canvas 2D only: paths and fillText):
 //   boards/friends.js  <- out/board-2026-11-28/B-friends/board.js   광장 친구들 (the default)
 //   boards/paper.js    <- out/board-2026-11-28/A-paper/board.js     종이 카드
 //   boards/poster.js   <- out/board-2026-11-28/C-poster/board.js    광고 포스터
@@ -9,8 +9,12 @@
 //                         '응원 메시지 N개' like the others, where the mockup said '응원 N'; do it again on a re-copy)
 //   boards/cake.js     <- out/board-2026-11-28/E-cake/board.js      레터링 케이크
 //   boards/pixel.js    <- out/board-2026-11-28/F-pixel/board.js     레벨업 픽셀 (its titles are a bitmap font in the code; Do Hyeon for Korean)
-// and BOARDS below is the thin adapter: which file, which font faces, and how a board's fields ({ occ, to, msg, from, n, day }) and the
-// painter's options ({ brand: the link card }) become that module's drawBoard call. A new style: its key and name in giftrules.js
+// Since 2026-11-29 (the owner picked B of out/hierarchy-2026-11-29/) the six copies differ from those originals on purpose: their words
+// are the big line "지민아, 생일 축하해!" built in boards/headline.js and the sender's line under it, in place of the name as the hero
+// (each module's words function: friends words, cake planWords/drawWords, ticket bodyWords, paper words, poster bigWords, pixel words;
+// the art is untouched). An artist's updated original is therefore merged, not copied over: take its art and keep these functions.
+// BOARDS below is the thin adapter: which file, which font faces, and how a board's fields ({ occ, to, msg, from, n, day }) and the
+// painter's options ({ brand: the link card }) become that module's drawBoard call (with head, ha, lone and opts.lay: adapt). A new style: its key and name in giftrules.js
 // CARD_STYLES, its module in this folder, its entry here, its fonts in tools/fetch-fonts.mjs (then node tools/fetch-fonts.mjs).
 //
 // Loading: nothing here is fetched until a board is first drawn. A style's module comes by import() under this module's own ?v= query (the
@@ -21,21 +25,26 @@
 // A drawn card is kept (CACHE_N of them, by style, size, words and what had loaded): a plaza screen turning between boards, the street
 // preview and the film draw the same card again by copying it, never path by path.
 import { CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, OCCASIONS } from '../giftrules.js';
+import { headline, secondLine, SOFT, HEAD_TEXT, LAY } from './headline.js';
 
 const V = (() => { try { return new URL(import.meta.url).search; } catch { return ''; } })();
 const hasOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 // Every word a board can draw apart from the sender's: the days' labels and hints, the marks, digits and Latin (font slices to ask for).
-const COMMON = Object.values(OCCASIONS).map((o) => o.head + o.hint).join('') + 'To.by From.from WISH BOARD·뉴욕 타임스퀘어 가상 광장 친구 응원 메시지 개 나 당신 합격 파이팅!…'
+const COMMON = Object.values(OCCASIONS).map((o) => o.head + o.hint).join('') + HEAD_TEXT + 'To.by From.from WISH BOARD·뉴욕 타임스퀘어 가상 광장 친구 응원 메시지 개 나 당신 합격 파이팅!…'
   + ' ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,!?+-&\'"';
 // The modules share one call (2026-11-28): drawBoard(canvas, { occ, to, msg, from, n, av, day }, { brand, share }), every day of
 // giftrules.js OCCASIONS (내 전광판 'me' by the name), a table of their days (table), FIXED_TEXT (their own words) and boardFontsReady
 // (loads their faces and redraws what they keep: paper.js and poster.js keep their ground and art per day and size). share is never
 // passed: it would set the canvas to 1200 x 630 by itself; brand puts the plaza's name on any size.
-// A day a module has no entry for (a style added before its artist drew every day): its own fallback scene, and an empty line becomes the
-// day's own hint (giftrules.js OCCASIONS), so the words under it are never another day's.
-const adapt = (table) => (m, g, o) => {
-  const t = table(m), own = !t || hasOwn(t, g.occ), O = OCCASIONS[g.occ] || OCCASIONS.bday;
-  return [{ occ: g.occ, to: g.to, msg: g.msg || (own ? '' : O.hint), from: g.from, n: g.n, ...(g.day ? { day: g.day } : {}) }, { brand: !!o.brand }];
+// 큰 줄 (2026-11-29, boards/headline.js): every style draws the big line head ("지민아, 생일 축하해!", the characters ha[0] .. ha[1] are the
+// call, in the style's accent) with the sender's line msg under it, minus the day's words it starts with; lone: the line was only the
+// day's words, so there is no second line (not a soft line either); none typed: the day's soft line (SOFT, the same in every style, never
+// the big line's words again). A day a module has no scene for still gets its fallback scene. opts.lay is the line breaker the modules
+// lay the words out with (they import nothing; their own copy of it is one line only).
+const adapt = (m, g, o) => {
+  const h = headline(g.to, g.occ), sec = secondLine(g.msg, g.occ, g.to);
+  return [{ occ: g.occ, to: g.to, head: h.text, ha: [h.a, h.b], msg: sec.lone ? '' : sec.text || SOFT[g.occ] || SOFT.bday, ...(sec.lone ? { lone: true } : {}), from: g.from, n: g.n,
+    ...(g.day ? { day: g.day } : {}) }, { brand: !!o.brand, lay: LAY }];
 };
 const own = (m) => String(m.FIXED_TEXT || '');
 
@@ -44,34 +53,34 @@ export const BOARDS = Object.freeze({
   friends: Object.freeze({
     file: './friends.js',
     faces: [['Jua', 400, 'normal', 'jua'], ['Gowun Dodum', 400, 'normal', 'gowun-dodum']],
-    words: own, input: adapt((m) => m.PALETTES),
+    words: own, input: adapt,
   }),
   paper: Object.freeze({
     file: './paper.js',
     faces: [['Gowun Batang', 400, 'normal', 'gowun-batang'], ['Gowun Batang', 700, 'normal', 'gowun-batang'], ['Nanum Pen Script', 400, 'normal', 'nanum-pen-script']],
-    words: own, input: adapt((m) => m.PAPER),
+    words: own, input: adapt,
   }),
   poster: Object.freeze({
     file: './poster.js',
     faces: [['Noto Serif KR', 900, 'normal', 'noto-serif-kr'], ['Gothic A1', 500, 'normal', 'gothic-a1'], ['Gothic A1', 700, 'normal', 'gothic-a1'], ['Gothic A1', 800, 'normal', 'gothic-a1'],
       ['Playfair Display', 700, 'italic', 'playfair-display'], ['Playfair Display', 900, 'italic', 'playfair-display']],
-    words: own, input: adapt((m) => m.PALETTES),
+    words: own, input: adapt,
   }),
   ticket: Object.freeze({
     file: './ticket.js',
     faces: [['Black Han Sans', 400, 'normal', 'black-han-sans'], ['IBM Plex Sans KR', 500, 'normal', 'ibm-plex-sans-kr'], ['IBM Plex Sans KR', 700, 'normal', 'ibm-plex-sans-kr'],
       ['Nanum Gothic Coding', 400, 'normal', 'nanum-gothic-coding'], ['Nanum Gothic Coding', 700, 'normal', 'nanum-gothic-coding']], // the coding face: digits and Latin only (its Latin slices)
-    words: own, input: adapt((m) => m.OCCASIONS),
+    words: own, input: adapt,
   }),
   cake: Object.freeze({
     file: './cake.js',
     faces: [['Jua', 400, 'normal', 'jua'], ['Gaegu', 700, 'normal', 'gaegu'], ['Nanum Pen Script', 400, 'normal', 'nanum-pen-script']],
-    words: own, input: adapt((m) => m.DAYS),
+    words: own, input: adapt,
   }),
   pixel: Object.freeze({
     file: './pixel.js',
     faces: [['Do Hyeon', 400, 'normal', 'do-hyeon']],
-    words: own, input: adapt((m) => m.DAYS),
+    words: own, input: adapt,
   }),
 });
 for (const k of STYLE_KEYS) if (!BOARDS[k]) throw new Error('boards: no painter for card style ' + k);

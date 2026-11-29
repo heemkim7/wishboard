@@ -1,11 +1,11 @@
 // 선물 전광판, direction D (티켓 · 탑승권): the board as a printed boarding pass / admission ticket lying on a night-sky table. The body
-// (left) carries the name big, the message and the info cells (FROM, DATE, GATE, SEAT); the stub (right, past a perforated line with
+// (left) carries the big line ("지민아, 생일 축하해!", 2026-11-29), the message and the info cells (FROM, DATE, GATE, SEAT); the stub (right, past a perforated line with
 // two half-round notches) carries the name small, a rubber stamp and a barcode drawn from the name. Canvas 2D only: paths and fillText,
 // no images, no DOM, deterministic (every "random" thing is seeded from the day and the name), so the same call can paint the plaza
 // texture (1024 x 576), the film's frames and the 1200 x 630 link card. Layout is done in a design space 576 high and as wide as the
 // canvas's aspect asks (1024 for the board, ~1097 for the link card); the stub keeps its width and the body takes the rest.
 //   drawBoard(canvas, { occ, to, msg, from, n }, { share, brand })
-// Fonts (all SIL OFL, Google Fonts): Black Han Sans (the name, the destination, the stamp), IBM Plex Sans KR (labels, message, cells),
+// Fonts (all SIL OFL, Google Fonts): Black Han Sans (the big line, the destination, the stamp), IBM Plex Sans KR (labels, message, cells),
 // Nanum Gothic Coding (ticket numbers, the seat). Load them before painting (boardFontsReady); without them the stacks fall back.
 
 export const NAME_FONT = '"Black Han Sans", "Do Hyeon", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -112,83 +112,36 @@ function ellipsize(c, text, maxW) {
   const a = arr(text); while (a.length && c.measureText(a.join('') + '…').width > maxW) a.pop();
   return a.join('').trimEnd() + '…';
 }
-function wrap(text, maxW, measure, lines) {
-  const out = []; let cur = '';
-  for (const ch of arr(text)) {
-    const t = cur + ch;
-    if (cur && measure(t) > maxW) {
-      const sp = cur.lastIndexOf(' ');
-      if (sp > 0 && ch !== ' ') { out.push(cur.slice(0, sp)); cur = cur.slice(sp + 1) + ch; } else { out.push(cur); cur = ch === ' ' ? '' : ch; }
-    } else cur = t;
-  }
-  if (cur) out.push(cur);
-  if (out.length <= lines) return out;
-  const keep = out.slice(0, lines); let last = arr(keep[lines - 1]);
-  while (last.length && measure(last.join('') + '…') > maxW) last.pop();
-  keep[lines - 1] = last.join('').trimEnd() + '…';
-  return keep;
-}
-// Two lines broken at the space that makes the longer line shortest (a break after , ! ? . counts a little shorter). null if none fits.
-function balanced(text, maxW, measure) {
-  const a = arr(text); let best = null, bw = Infinity;
-  a.forEach((ch, i) => {
-    if (ch !== ' ') return;
-    const l = a.slice(0, i).join('').trim(), r = a.slice(i + 1).join('').trim();
-    if (!l || !r) return;
-    const wl = measure(l), wr = measure(r); if (wl > maxW || wr > maxW) return;
-    const w = Math.max(wl, wr) * (/[,!?.~]$/.test(l) ? 0.88 : 1);
-    if (w < bw) { bw = w; best = [l, r]; }
-  });
-  return best;
-}
-// The name split in two where the longer half is shortest (a space is preferred; never inside a Latin word if it can be helped).
-function splitName(c, name, preW) {
-  const a = arr(name); let best = [name, ''], bw = Infinity;
-  for (let i = 1; i < a.length; i++) {
-    const l = a.slice(0, i).join('').trim(), r = a.slice(i).join('').trim();
-    if (!l || !r) continue;
-    let w = Math.max(preW + c.measureText(l).width, c.measureText(r).width);
-    if (a[i - 1] === ' ' || a[i] === ' ') w *= 0.75;
-    else if (/[A-Za-z0-9]/.test(a[i - 1]) && /[A-Za-z0-9]/.test(a[i])) w *= 1.6;
-    if (w < bw) { bw = w; best = [l, r]; }
-  }
-  return best;
-}
 const nameFont = (s) => `${s}px ${NAME_FONT}`;
 const msgFont = (s) => `500 ${s}px ${BODY_FONT}`;
 
-// The name and the message, laid out together in [top, bottom]: the name as big as it can be while the message still fits.
-function layoutWords(c, name, msg, maxW, avail, me) {
-  const preFont = (s) => `700 ${Math.round(s * 0.24)}px ${BODY_FONT}`;
-  const preW = (s) => { if (!me) return 0; c.font = preFont(s); return c.measureText('by').width + s * 0.12; };
-  const gap = (ns) => Math.max(10, ns * 0.12);
-  const msgOptions = (room) => { // the biggest message that fits `room` high: one line 36..30, two lines 34..26, else two lines cut
-    for (let ms = 36; ms >= 30; ms -= 2) { c.font = msgFont(ms); if (c.measureText(msg).width <= maxW && ms * 1.34 <= room) return { ms, lines: [msg] }; }
-    for (let ms = 34; ms >= 26; ms -= 2) {
-      if (2 * ms * 1.34 > room) continue;
-      c.font = msgFont(ms); const m = (t) => c.measureText(t).width;
-      if (m(msg) <= maxW) return { ms, lines: [msg] };
-      const b = balanced(msg, maxW, m); if (b) return { ms, lines: b };
-      const w = wrap(msg, maxW, m, 99); if (w.length <= 2) return { ms, lines: w };
-    }
-    const ms = 26; c.font = msgFont(ms); return { ms, lines: wrap(msg, maxW, (t) => c.measureText(t).width, 2 * 26 * 1.34 <= room ? 2 : 1) };
-  };
-  // one line, 148 .. 88
-  for (let ns = 148; ns >= 88; ns -= 4) {
-    c.font = nameFont(ns); const w = preW(ns) + (c.font = nameFont(ns), c.measureText(name).width);
-    if (w > maxW) continue;
-    const nh = ns * 1.02, room = avail - nh - gap(ns), m = msgOptions(room);
-    if (m.lines.length * m.ms * 1.34 <= room + 0.5 && (m.ms >= 28 || ns <= 104)) return { ns, nameLines: [name], ...m, gap: gap(ns), preW: preW(ns), preFont };
+// The body's words (2026-11-29, boards/headline.js), in [146, 424]: the big line in Black Han Sans (the call in the day's deep accent),
+// the sender's line under it in IBM Plex Sans KR. lay: the line breaker boards/index.js hands over (LAY0: one line, on its own).
+const LAY0 = { fitText: (t, w100, maxW, maxH, lh, smax, smin) => ({ lines: [{ t, i: 0, j: arr(t).length }], size: Math.max(smin, Math.min(smax, (maxW * 100) / Math.max(1, w100(t)), maxH / lh)) }), runs: (l) => [[l.t, false]] };
+function bodyWords(c, lay, head, ha, hb, second, X0, X1, Tn, O) {
+  const top = 146, bottom = 424, maxW = X1 - X0, gap = 14;
+  const w100 = (font) => (t) => { c.font = font(100); return c.measureText(t).width; };
+  let avail = bottom - top, sec = null;
+  if (second) { sec = lay.fitText(second, w100(msgFont), maxW, Math.min(avail * 0.36, 2 * 36 * 1.34), 1.34, 36, 24, 2); avail -= sec.lines.length * Math.floor(sec.size) * 1.34 + gap; }
+  const big = lay.fitText(head, w100(nameFont), maxW, avail, 1.08, 124, 30, 3);
+  const hs = Math.floor(big.size), hLH = hs * 1.08, ss = sec ? Math.floor(sec.size) : 0;
+  const total = big.lines.length * hLH + (sec ? gap + sec.lines.length * ss * 1.34 : 0);
+  let y = top + Math.max(0, (bottom - top - total) * 0.42);
+  c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = nameFont(hs);
+  let endX = X0, endY = y;
+  for (const line of big.lines) {
+    let x = X0; const cy = y + hLH / 2 + hs * 0.03;
+    for (const [t, acc] of lay.runs(line, ha, hb)) { c.fillStyle = acc ? Tn.deep : INK; c.fillText(t, x, cy); x += c.measureText(t).width; }
+    endX = x; endY = cy; y += hLH;
   }
-  // two lines, 116 .. 52
-  c.font = nameFont(100); const [l, r] = splitName(c, name, preW(100));
-  for (let ns = 116; ns >= 52; ns -= 4) {
-    c.font = nameFont(ns); const pw = preW(ns); c.font = nameFont(ns);
-    if (Math.max(pw + c.measureText(l).width, c.measureText(r).width) > maxW) continue;
-    const nh = 2 * ns * 0.98, room = avail - nh - gap(ns), m = msgOptions(room);
-    if ((m.lines.length * m.ms * 1.34 <= room + 0.5 && (m.ms >= 30 || ns <= 72)) || ns <= 56) return { ns, nameLines: [l, r], ...m, gap: gap(ns), preW: pw, preFont, two: true };
+  // twinkles (hearts on love days) after the big line, where there is room
+  if (X1 - endX > 70) {
+    const sx = endX + 26, sy = endY - hs * 0.28;
+    c.fillStyle = Tn.deco;
+    if (O.heart) { heartPath(c, sx + 4, sy - 14, 30); c.fill(); heartPath(c, sx + 30, sy + 20, 17); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1; }
+    else { sparkle(c, sx + 6, sy, 17); c.fill(); sparkle(c, sx + 32, sy + 26, 9); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1; }
   }
-  c.font = nameFont(52); return { ns: 52, nameLines: [l, r], ...msgOptions(avail - 110), gap: 10, preW: preW(52), preFont, two: true };
+  if (sec) { y += gap; c.font = msgFont(ss); c.fillStyle = MSG; for (const l of sec.lines) { c.fillText(l.t, X0, y + (ss * 1.34) / 2); y += ss * 1.34; } }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -262,7 +215,7 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   const n = Math.max(0, Math.floor(Number(g.n) || 0));
   const name = arr(g.to).slice(0, 12).join('').trim() || (me ? '나' : '당신');
   const from = me ? '' : arr(g.from).slice(0, 12).join('').trim();
-  const msg = arr(String(g.msg ?? '').replace(/\s+/g, ' ').trim()).slice(0, 60).join('') || O.hint;
+  const msg = arr(String(g.msg ?? '').replace(/\s+/g, ' ').trim()).slice(0, 60).join('') || O.hint; // the second line (g.lone: none)
   const brand = opts.brand !== false || opts.share;
   const seed = seeded(occ + '|' + name), hash = Math.floor(seeded('no|' + name + '|' + from)() * 1e9);
   c.save(); c.setTransform(k, 0, 0, k, 0, 0);
@@ -357,27 +310,8 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   c.fillStyle = me ? Tn.deco : O.acc; planePath(c, (l0 + l1) / 2, rowY + 1, 13); c.fill();
   c.fillStyle = INK; c.font = `700 22px ${NUM_FONT}`; c.fillText('ICN', l0 - 10 - oW, rowY + 2);
 
-  // ---- the name and the message
-  const top = 146, bottom = 424, L = layoutWords(c, name, msg, maxW, bottom - top, me);
-  const nameLH = L.two ? L.ns * 0.98 : L.ns * 1.02, msgLH = L.ms * 1.34;
-  const total = L.nameLines.length * nameLH + L.gap + L.lines.length * msgLH;
-  let y = top + Math.max(0, (bottom - top - total) * 0.42);
-  let lastNameEnd = X0, lastNameY = y;
-  L.nameLines.forEach((line, i) => {
-    let x = X0; const cy = y + nameLH / 2 + L.ns * 0.03;
-    if (i === 0 && me) { c.font = L.preFont(L.ns); c.fillStyle = Tn.deep; c.textBaseline = 'alphabetic'; c.fillText('by', x, cy + L.ns * 0.31); c.textBaseline = 'middle'; x += L.preW; }
-    c.font = nameFont(L.ns); c.fillStyle = INK; c.fillText(line, x, cy);
-    lastNameEnd = x + c.measureText(line).width; lastNameY = cy; y += nameLH;
-  });
-  // twinkles (hearts on love days) after the name, where there is room
-  if (X1 - lastNameEnd > 70) {
-    const sx = lastNameEnd + 26, sy = lastNameY - L.ns * 0.28;
-    c.fillStyle = Tn.deco;
-    if (O.heart) { heartPath(c, sx + 4, sy - 14, 30); c.fill(); heartPath(c, sx + 30, sy + 20, 17); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1; }
-    else { sparkle(c, sx + 6, sy, 17); c.fill(); sparkle(c, sx + 32, sy + 26, 9); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1; }
-  }
-  y += L.gap; c.font = msgFont(L.ms); c.fillStyle = MSG;
-  for (const line of L.lines) { c.fillText(line, X0, y + msgLH / 2); y += msgLH; }
+  // ---- the big line and the sender's line
+  bodyWords(c, opts.lay || LAY0, String(g.head || '') || name, ...(Array.isArray(g.ha) ? g.ha : [0, 0]), g.lone ? '' : msg, X0, X1, Tn, O);
 
   // ---- the info cells
   const cy0 = 440;

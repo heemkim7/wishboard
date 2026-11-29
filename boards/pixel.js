@@ -2,7 +2,7 @@
 // 1024 x 576 board, 300 x 158 for the 1200 x 630 link card: the canvas size over a whole number, 4 here) and then blown up with
 // imageSmoothingEnabled = false, so every dot is a square and what reads at 256 x 144 reads the same from across the plaza.
 //   drawBoard(canvas, { occ, to, msg, from, n, av }, { share, brand })
-// The titles are a 5 x 7 bitmap font defined below (no font file). The Korean words (name, message, From) are Do Hyeon (SIL OFL 1.1),
+// The titles are a 5 x 7 bitmap font defined below (no font file). The Korean words (the big line, message, From) are Do Hyeon (SIL OFL 1.1),
 // painted at the internal size and cut at an alpha threshold so they come out as hard dots too. Load it first (boardFontsReady).
 // The plaza's three friends (mouse, cat, bear in hoodies, presence av 1/2/3) are 24 x 24 sprites built in code from a few shapes.
 // Our own characters and art only. Canvas 2D, no images, no DOM beyond scratch canvases, deterministic (no Math.random, no clock).
@@ -446,93 +446,38 @@ function fixedLayer(occ, IW, IH, av) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Line breaks: at the space that balances two lines best; else character by character with … past the last line.
-function balanced(text, maxW, measure) {
-  const a = arr(text); let best = null, bw = Infinity;
-  a.forEach((ch, i) => {
-    if (ch !== ' ') return;
-    const l = a.slice(0, i).join('').trim(), r = a.slice(i + 1).join('').trim();
-    if (!l || !r) return;
-    const wl = measure(l), wr = measure(r); if (wl > maxW || wr > maxW) return;
-    const w = Math.max(wl, wr) * (/[,!?.~]$/.test(l) ? 0.88 : 1);
-    if (w < bw) { bw = w; best = [l, r]; }
-  });
-  return best;
-}
-function wrap(text, maxW, measure, lines) {
-  const out = []; let cur = '';
-  for (const ch of arr(text)) {
-    const t = cur + ch;
-    if (cur && measure(t) > maxW) {
-      const sp = cur.lastIndexOf(' ');
-      if (sp > 0 && ch !== ' ' && measure(cur.slice(sp + 1) + ch) <= maxW) { out.push(cur.slice(0, sp)); cur = cur.slice(sp + 1) + ch; } else { out.push(cur.trimEnd()); cur = ch === ' ' ? '' : ch; }
-    } else cur = t;
-  }
-  if (cur) out.push(cur);
-  if (out.length <= lines) return out;
-  const keep = out.slice(0, lines); let last = arr(keep[lines - 1]);
-  while (last.length && measure(last.join('') + '…') > maxW) last.pop();
-  keep[lines - 1] = last.join('').trimEnd() + '…';
-  return keep;
-}
-function splitName(name, measure, preW) {
-  const a = arr(name); let best = [name, ''], bw = Infinity;
-  for (let i = 1; i < a.length; i++) {
-    const l = a.slice(0, i).join('').trim(), r = a.slice(i).join('').trim();
-    if (!l || !r) continue;
-    let w = Math.max(preW + measure(l), measure(r));
-    if (a[i - 1] === ' ' || a[i] === ' ') w *= 0.75;
-    else if (/[A-Za-z0-9]/.test(a[i - 1]) && /[A-Za-z0-9]/.test(a[i])) w *= 1.6;
-    if (w < bw) { bw = w; best = [l, r]; }
-  }
-  return best;
-}
-
-// Inside the box: TO. (or BY) and the name, big; the message under it with a ▶ after its last line.
-function words(c, f, L, D, g, me) {
-  const b = L.box, ix0 = b.x0 + 9, ix1 = b.x1 - 8, maxW = ix1 - ix0, top = b.y0 + 9, bottom = b.y1 - 5, room = bottom - top;
+// Inside the box (2026-11-29, boards/headline.js): the big line in Do Hyeon (the call in the day's colour), the sender's line small under
+// it on the fine grid, a ▶ after the last line. lay: the line breaker boards/index.js hands over (LAY0: one line, on its own).
+const LAY0 = { fitText: (t, w100, maxW, maxH, lh, smax, smin) => ({ lines: [{ t, i: 0, j: arr(t).length }], size: Math.max(smin, Math.min(smax, (maxW * 100) / Math.max(1, w100(t)), maxH / lh)) }), runs: (l) => [[l.t, false]] };
+function words(c, f, L, D, g, me, lay) {
+  const b = L.box, ix0 = b.x0 + 9, ix1 = b.x1 - 8, maxW = ix1 - ix0, top = b.y0 + 8, bottom = b.y1 - 5;
   const name = arr(g.to).slice(0, 12).join('').trim() || (me ? '나' : '당신');
-  const msg = String(g.msg ?? '').replace(/\s+/g, ' ').trim() || D.hint;
-  const pre = bitMask(me ? 'BY' : 'TO.', 2), preW = pre.width + 5;
-  const mw = (px) => (t) => koWidth(t, px);
-  // the name: one line 32 .. 20 dots, then two lines 22 .. 12
-  const names = [];
-  for (let s = 32; s >= 20; s--) if (preW + koWidth(name, s) <= maxW) names.push({ lines: [name], s });
-  for (let s = 22; s >= 12; s--) { const [l, r] = splitName(name, mw(s), preW); if (r && preW + koWidth(l, s) <= maxW && koWidth(r, s) <= maxW) names.push({ lines: [l, r], s }); }
-  if (!names.length) names.push({ lines: wrap(name, maxW - preW, mw(12), 2), s: 12 });
-  names.forEach((nn) => { nn.lh = Math.round(nn.s * (nn.s >= FINE_AT ? 1.02 : 1.08)); nn.h = nn.lines.length * nn.lh; });
-  // the message (fine grid, half-dot steps): one line 16 .. 11, two lines 15 .. 10, three lines 13 .. 9
-  const msgs = [], room2 = maxW - 7;
-  for (let s = 16; s >= 11; s -= 0.5) if (koWidth(msg, s) <= room2) msgs.push({ lines: [msg], s });
-  for (let s = 15; s >= 10; s -= 0.5) { const two = balanced(msg, room2, mw(s)) || (() => { const w = wrap(msg, room2, mw(s), 99); return w.length === 2 ? w : null; })(); if (two) msgs.push({ lines: two, s }); }
-  for (let s = 13; s >= 9; s -= 0.5) { const w = wrap(msg, room2, mw(s), 99); if (w.length <= 3) msgs.push({ lines: w, s }); }
-  msgs.push({ lines: wrap(msg, room2, mw(9), 3), s: 9 });
-  msgs.forEach((m) => { m.lh = Math.round(m.s * 1.25 * 2) / 2; m.h = m.lines.length * m.lh; });
-  // the first pair that fits, the message kept at 12 if it can be, then 11, 10, 9
-  const gap = 5;
-  let pick = null;
-  for (const minM of [12, 11, 10, 9]) {
-    for (const nm of names) { const m = msgs.find((mm) => mm.s >= minM && nm.h + gap + mm.h <= room); if (m) { pick = [nm, m]; break; } }
-    if (pick) break;
-  }
-  if (!pick) pick = [names[names.length - 1], msgs[msgs.length - 1]];
-  const [nm, ms] = pick;
-  let y = top + Math.max(0, Math.floor((room - nm.h - gap - ms.h) / 2));
-  nm.lines.forEach((line, i) => {
-    const cy = y + nm.lh / 2;
-    if (i === 0) stamp(c, pre, ix0, Math.max(top - 1, Math.round(cy + Math.min(nm.s, 26) * 0.34 - pre.height)), D.acc, { shadow: [1, 1, 'o'] });
-    koPut(c, f, line, nm.s, ix0 + preW, cy, 'w', { shadow: nm.s >= FINE_AT ? [1, 1, 'o'] : [2, 2, 'o'] });
-    y += nm.lh;
-  });
-  y += gap;
-  ms.lines.forEach((line, i) => {
-    const cy = y + ms.lh / 2, w = koPut(c, f, line, ms.s, ix0, cy, 's');
-    if (i === ms.lines.length - 1) {
-      const cx = Math.min(ix1 - 3, Math.ceil(ix0 + w + 3)), ty = Math.round(cy - 3);
-      for (let kk = 0; kk < 4; kk++) rect(c, cx + kk, ty + kk, 1, 7 - 2 * kk, D.acc);
+  const head = String(g.head || '') || name, [ha, hb] = Array.isArray(g.ha) ? g.ha : [0, 0];
+  const second = g.lone ? '' : String(g.msg ?? '').replace(/\s+/g, ' ').trim() || D.hint;
+  const w100 = (t) => koW(t, 100), q = (s) => (s >= FINE_AT ? Math.floor(s) : Math.floor(s * 2) / 2); // whole dots, or half dots on the fine grid
+  let avail = bottom - top, sec = null;
+  if (second) { sec = lay.fitText(second, w100, maxW - 7, Math.min(avail * 0.4, 3 * 12 * 1.25), 1.25, 12, 9, 3); sec.s = q(sec.size); sec.lh = Math.round(sec.s * 1.25 * 2) / 2; avail -= sec.lines.length * sec.lh + 3; }
+  const big = lay.fitText(head, w100, maxW - (sec ? 0 : 7), avail, 1.1, 32, 9, 3);
+  const hs = q(big.size), hLH = Math.round(hs * (hs >= FINE_AT ? 1.04 : 1.12));
+  const total = big.lines.length * hLH + (sec ? 3 + sec.lines.length * sec.lh : 0);
+  let y = top + Math.max(0, Math.floor((bottom - top - total) / 2));
+  const tri = (x, cy) => { const cx = Math.min(ix1 - 3, Math.ceil(x + 3)), ty = Math.round(cy - 3); for (let kk = 0; kk < 4; kk++) rect(c, cx + kk, ty + kk, 1, 7 - 2 * kk, D.acc); };
+  const sp = Math.max(2, Math.round(hs * 0.3)); // a space at a run's edge (a stamped mask has none)
+  big.lines.forEach((line, i) => {
+    const cy = y + hLH / 2; let x = ix0;
+    for (const [t0, acc] of lay.runs(line, ha, hb)) {
+      let t = t0; if (t.startsWith(' ')) { x += sp; t = t.trimStart(); }
+      const tail = t.endsWith(' '); t = t.trimEnd();
+      if (t) x += koPut(c, f, t, hs, x, cy, acc ? D.acc : 'w', { shadow: hs >= FINE_AT ? [1, 1, 'o'] : [2, 2, 'o'] });
+      if (tail) x += sp;
     }
-    y += ms.lh;
+    if (!sec && i === big.lines.length - 1) tri(x, cy);
+    y += hLH;
   });
+  if (sec) {
+    y += 3;
+    sec.lines.forEach((l, i) => { const cy = y + sec.lh / 2, w = koPut(c, f, l.t, sec.s, ix0, cy, 's'); if (i === sec.lines.length - 1) tri(ix0 + w, cy); y += sec.lh; });
+  }
 }
 
 // A pill: the friends' message count. Returns its width.
@@ -599,13 +544,13 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   const occ = Object.hasOwn(DAYS, String(g.occ)) ? String(g.occ) : 'bday', D = DAYS[occ], me = occ === 'me';
   const n = Math.max(0, Math.floor(Number(g.n) || 0));
   const av = !me ? 0 : [1, 2, 3].includes(Number(g.av)) ? Number(g.av) : 1 + Math.floor(seeded('av|' + String(g.to || ''))() * 3);
-  const key = [occ, IW, IH, av, n, g.to ?? '', g.msg ?? '', me ? '' : g.from ?? '', opts.brand !== false ? 1 : 0, opts.share ? 1 : 0, fontEpoch].join('\u0001');
+  const key = [occ, IW, IH, av, n, g.to ?? '', g.msg ?? '', me ? '' : g.from ?? '', g.head ?? '', String(g.ha ?? ''), g.lone ? 1 : 0, opts.lay ? 1 : 0, opts.brand !== false ? 1 : 0, opts.share ? 1 : 0, fontEpoch].join('\u0001');
   const B = cacheBoard(key, () => {
     const work = canvasOf(IW, IH), fine = canvasOf(IW * 2, IH * 2), c = work.getContext('2d'), f = fine.getContext('2d'), L = layout(IW, IH);
     c.imageSmoothingEnabled = false; f.imageSmoothingEnabled = false;
     const fx = fixedLayer(occ, IW, IH, av);
     c.drawImage(fx.coarse, 0, 0); f.drawImage(fx.fine, 0, 0);
-    words(c, f, L, D, g, me);
+    words(c, f, L, D, g, me, opts.lay || LAY0);
     bottomStrip(c, f, L, D, g, me, n, opts);
     return { work, fine };
   });
