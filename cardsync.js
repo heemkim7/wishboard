@@ -7,7 +7,7 @@
 // names the picture with that tier (?c=), so KakaoTalk fetches the new one. No server-side drawing.
 // This browser also keeps the tier it last tried per board (kts_gcard), so a failed or slow upload is not tried on every visit, and an
 // older Worker (no mine.card) gets nothing more than the one upload after making.
-import { giftCardJpeg } from './giftart.js?v=202611300006';
+import { giftCardJpeg } from './giftart.js?v=202611300040';
 import { teaserCard, revealAt, crowdOf } from './giftrules.js';
 
 export const CARD_KEY = 'kts_gcard';
