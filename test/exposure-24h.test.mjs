@@ -63,8 +63,13 @@ describe('one constant drives the free window', () => {
     assert.equal(html.includes('6시간'), false);
     // the link-preview source fills its words from giftrules.js when og.jpg is built
     const og = read('tools/og/og.html');
-    assert.match(og, /import \{ GIFT, spanText \} from '\/giftrules\.js'/);
+    assert.match(og, /import \{ GIFT, GIFT_SCREENS, OCCASIONS, CARD_STYLES, spanText \} from '\/giftrules\.js'/);
     assert.equal(og.split('class="free-h"').length - 1, 2); assert.equal(og.includes('6시간'), false);
+    // 2026-11-29: the landing's headline and first board, in its card style (the build fails rather than bake the LED board)
+    assert.match(og, /<h1><em>타임스퀘어 전광판<\/em>에<br \/>소중한 사람의 이름을<br \/>띄워 주세요<\/h1>/);
+    assert.match(read('index.html'), /타임스퀘어 전광판에 소중한 사람의 이름을 띄워 주세요/, 'the landing says the same');
+    assert.match(og, /const G = HERO\[0\];/); assert.match(og, /if \(!drawCard\(document\.getElementById\('c1'\), G\)\) throw/);
+    assert.match(og, /textContent = String\(GIFT_SCREENS\.length\)/); assert.equal(/68곳|24시간 한정/.test(og.replace(/>68</, '><')), false);
   });
   it('/rt/world can carry every board the screens hold at once', () => {
     assert.ok(GIFT.liveMax >= GIFT_SCREENS.length * GIFT.perScreen, 'a board taken is a board shown');
