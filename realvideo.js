@@ -25,9 +25,9 @@
 // sits about -34 LUFS and swells around the flash, plus the occasion's music started at the video's own current time) go to one
 // MediaRecorder, MP4 first. The video plays in real time from frame 0 to its last frame; the 241 frames set the length.
 import { REAL, homography, invert3, quadAt, frameOf, timeOf, screenStats, texSize, ledCols, ledMean, ambBaseDb, ambCurve, keepsUp, popAt, pickRealType, realReason, finishReason,
-  cornerRoom, projectRoom, popVariant, beatOf, beatAt, heroLines, HERO_MAX, giftScene, lettersScene, roomLights, roomFlash, sortFarToNear, roomPalette } from './realrules.js?v=202611300040';
-import { createRealCard } from './realcard.js?v=202611300040';
-import { GIFT_SANS, cardReady } from './giftart.js?v=202611300040';
+  cornerRoom, projectRoom, popVariant, beatOf, beatAt, heroLines, HERO_MAX, giftScene, lettersScene, roomLights, roomFlash, sortFarToNear, roomPalette } from './realrules.js?v=202611300108';
+import { createRealCard } from './realcard.js?v=202611300108';
+import { GIFT_SANS, cardReady } from './giftart.js?v=202611300108';
 import { filmMark, paintWash } from './giftrules.js';
 
 const MAX = 10; // screen entries the shader takes at most (a corner screen is two)

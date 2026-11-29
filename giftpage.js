@@ -3,20 +3,20 @@
 // #gift-data (the Worker renders /g/<id>), the rest is a few small JSON calls. Text people wrote is only set with textContent.
 import { GIFT, GIFT_ID, GIFT_SCREENS, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard, spanText, dayStart } from './giftrules.js';
 import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText, towerBands, towerBandOf } from './towerrules.js';
-import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './giftart.js?v=202611300040';
-import { cardSync } from './cardsync.js?v=202611300040'; // the link card follows the board's tier (2026-11-29, growth plan module 3)
-import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611300040';
-import { filmWords } from './filmrules.js?v=202611300040'; // the share sheet's words for a film file (2026-11-29)
-import { icon } from './uiicons.js?v=202611300040';
-import { SCENES, REAL_DIR, plateUrls, musicUrls, plateFault, realFileName, realReason, inAppBrowser, lowFor, scenesToDrop } from './realrules.js?v=202611300040';
+import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './giftart.js?v=202611300108';
+import { cardSync } from './cardsync.js?v=202611300108'; // the link card follows the board's tier (2026-11-29, growth plan module 3)
+import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611300108';
+import { filmWords } from './filmrules.js?v=202611300108'; // the share sheet's words for a film file (2026-11-29)
+import { icon } from './uiicons.js?v=202611300108';
+import { SCENES, REAL_DIR, plateUrls, musicUrls, plateFault, realFileName, realReason, inAppBrowser, lowFor, scenesToDrop } from './realrules.js?v=202611300108';
 import { isInAppWebView } from './plaza-account.js'; // the Worker bundles it: no query
-import { SOFT } from './boards/headline.js?v=202611300040';
-import { soonBlock } from './soon.js?v=202611300040'; // 출시 예정: the four coming features and their interest button (owner pages only)
+import { SOFT } from './boards/headline.js?v=202611300108';
+import { soonBlock } from './soon.js?v=202611300108'; // 출시 예정: the four coming features and their interest button (owner pages only)
 import { ENABLE_COMING_SOON } from './soonrules.js'; // 2026-11-29: the one switch of the landing and /discover; the owner page follows it too
-import { makerTouch, madeBoard, paperSent, makeAfterSign, linkShared, videoMade, videoKept } from './funnel.js?v=202611300040'; // the funnel's /rt/event steps (plaza-account.js FUNNEL)
+import { makerTouch, madeBoard, paperSent, makeAfterSign, linkShared, videoMade, videoKept } from './funnel.js?v=202611300108'; // the funnel's /rt/event steps (plaza-account.js FUNNEL)
 import { CROWD, crowdProgress, crowdLine } from './crowdrules.js'; // 협동 승격 (2026-11-29): the Worker bundles it, so no query
 import { DOOR, doorShows } from './doorrules.js'; // 업그레이드 카드 (2026-11-29, a fake door): the Worker bundles it, so no query
-import { doorSeen, doorClick, doorWaited } from './funnel.js?v=202611300040'; // its three funnel steps
+import { doorSeen, doorClick, doorWaited } from './funnel.js?v=202611300108'; // its three funnel steps
 
 const $app = document.getElementById('app');
 // Opened over the plaza (gift.js, ?in=1 in a frame): links into the plaza tell the plaza instead of loading a second one in the frame.
@@ -100,7 +100,7 @@ function sessionToken() {
 // ms: human.js HUMAN_MS overrides (the 💖 check is quiet: HEART_TS).
 async function human(site, action, { ms = null } = {}) {
   if (!site) return '';
-  try { const m = await import('./human.js?v=202611300040'); return await m.humanToken(site, ms ? { action, ms } : { action }); } catch { return ''; }
+  try { const m = await import('./human.js?v=202611300108'); return await m.humanToken(site, ms ? { action, ms } : { action }); } catch { return ''; }
 }
 let MINT = null;
 async function token(mint = false) {
@@ -806,7 +806,7 @@ function paidCard(g, arm = null) {
 // 결제 (payclient.js, only while the Worker has PAY_ON=1 and this account may pay): loaded on the owner page only, when its card is built.
 // The mobile return from PortOne (?kts_pay=1&paymentId=<order>) is confirmed once on load (resumeCheckout) and the address cleaned.
 let PAYMOD = null;
-const payMod = () => (PAYMOD ||= import('./payclient.js?v=202611300040').catch(() => null));
+const payMod = () => (PAYMOD ||= import('./payclient.js?v=202611300108').catch(() => null));
 const payApiOf = (m) => m.payApi(undefined, sessionToken); // orders are an account's: the signed-in session only
 const PAY_BACK = ['kts_pay', 'paymentId', 'code', 'message', 'pgCode', 'pgMessage', 'transactionType', 'txId'];
 const RESUMED = /[?&]kts_pay=1(?:&|$)/.test(location.search) ? payMod().then(async (m) => {
@@ -882,7 +882,7 @@ function discoverBtn(g, on0, note, me) {
 // button is pressed, with this page's token. 2026-11-29: the flow ends every tap within its budget with a line and shows a test notification.
 async function pushOn(tok) {
   let m = null;
-  try { m = await import('./push.js?v=202611300040'); } catch { return { ok: false, hint: '알림을 켜지 못했어요. 페이지를 새로 고친 뒤 다시 눌러 주세요.' }; }
+  try { m = await import('./push.js?v=202611300108'); } catch { return { ok: false, hint: '알림을 켜지 못했어요. 페이지를 새로 고친 뒤 다시 눌러 주세요.' }; }
   const r = await m.subscribePush({ token: () => tok, test: true, url: location.pathname });
   return r.ok ? { ok: true, tested: r.tested } : { ok: false, hint: r.hint };
 }
@@ -1151,7 +1151,7 @@ function realBody(g) {
     showBar(null); makeBtn.disabled = false; makeBtn.replaceChildren(icon('film'), '‘' + name + '’ 장면으로 10초 영상 만들기');
   }
   function loadTool(s) {
-    if (!REAL_RVP) REAL_RVP = import('./realvideo.js?v=202611300040').then((m) => { REAL_RV = m; return m; }, (e) => { REAL_RVP = null; throw e; });
+    if (!REAL_RVP) REAL_RVP = import('./realvideo.js?v=202611300108').then((m) => { REAL_RV = m; return m; }, (e) => { REAL_RVP = null; throw e; });
     REAL_RVP.catch(() => { if (pick === s && makeBtn.isConnected) { say(note, '영상 도구를 불러오지 못했어요. 장면을 다시 눌러 주세요.'); makeBtn.disabled = true; makeBtn.textContent = '장면을 다시 눌러 주세요'; } });
   }
   function choose(s) {

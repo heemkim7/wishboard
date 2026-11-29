@@ -5,9 +5,9 @@
 //   - Then every HERO_MS the next one fades in over it (two canvases). Each next board's style is asked for one turn ahead.
 //   - Reduced motion: the first board only, no turning. A hidden tab, or the landing gone (the plaza entered): no turning.
 // Loaded with `async` before main.js, so it draws while main.js's larger module graph is still on its way.
-import { paintGift, cardReady, onBoards } from './giftart.js?v=202611300040';
+import { paintGift, cardReady, onBoards } from './giftart.js?v=202611300108';
 import { OCCASIONS, CARD_STYLES } from './giftrules.js';
-import { HERO, HERO_MS, HERO_FADE_MS, HERO_WAIT_MS, heroNext, ENABLE_COMING_SOON } from './landingrules.js?v=202611300040';
+import { HERO, HERO_MS, HERO_FADE_MS, HERO_WAIT_MS, heroNext, ENABLE_COMING_SOON } from './landingrules.js?v=202611300108';
 
 const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } })();
 const boot = document.getElementById('boot');
