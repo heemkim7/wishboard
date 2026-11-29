@@ -4,7 +4,7 @@
 // To move to a dedicated WebSocket server, reimplement these methods here; nothing else needs to change.
 // Fully optional: if the CDN or Supabase is unreachable, the game keeps running single-player.
 // v6: Seoul project (ap-northeast-2). Rooms = 행정동 code + scene; a shared lobby presence channel gives per-dong head counts.
-import { GT_LS, SESSION_LS, isInAppWebView, returnUrl } from './plaza-account.js';
+import { GT_LS, SESSION_LS, isInAppWebView, returnUrl, markText } from './plaza-account.js';
 import { setStarterSlots } from './balance.js';
 import { snapQuery, kakaoOf } from './share.js?v=202611291248';
 import { confirmState, mailReturn, otpDigits, signUpOutcome, unconfirmed } from './mailcode.js?v=202611291248';
@@ -13,6 +13,12 @@ export const SUPA_KEY = 'sb_publishable_Vd-7c6e2f2s3G1d5Jbx9vw_0UCuHm-B'; // pub
 // v13: QA/test clients (?qa=1) live in a separate namespace and never appear in real players' rooms, lobby counts or chat history
 export const NS = /[?&]qa=1/.test(location.search) || window.__QA || navigator.webdriver ? 'chapelqa:' : 'chapel:';
 export const CDN = '@supabase/supabase-js';
+// The free films' watermark words (2026-11-29): /rt/config carries `mark` only when the Worker's BRAND_WATERMARK_TEXT is not the default;
+// it becomes the page's <meta name="wb-mark"> (what giftrules.js brandWord reads, as on the gift pages, which get the meta from the Worker).
+export function markMeta(v) {
+  const m = markText(v); if (!m) return false;
+  try { let el = document.querySelector('meta[name="wb-mark"]'); if (!el) { el = document.createElement('meta'); el.setAttribute('name', 'wb-mark'); document.head.append(el); } el.setAttribute('content', m); return true; } catch { return false; }
+}
 // Interest management: the room channel (≤100 users/shard, see v6.cap) carries presence diffs + chat/events only.
 // Positions go to a spatial-grid cell channel; each client subscribes to the 3x3 cells around it (≈ one screen each way),
 // so it only receives nearby users. Rate: 2Hz if someone is within NEAR, else 1Hz (edge/far); idle or seated → nothing.
@@ -304,7 +310,7 @@ export class Net {
   async leaveLobby() { if (this.lb) { const c = this.lb; this.lb = null; this.lbKey = null; try { await c.untrack(); await this.sb.removeChannel(c); } catch { } } this.counts = {}; }
   // ---- prayer wall (RLS: public rows readable; writes only via rate-limited security-definer RPCs)
   secret() { let s = localStorage.getItem('maeul_secret'); if (!s) { s = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('maeul_secret', s); } return s; }
-  async loadConfig() { try { const r = await fetch('/rt/config', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); setStarterSlots(j?.starter, j?.starter_fallback === true); /* a cold isolate's fallback never replaces a list the database gave */ this.forget = j?.forget === true; /* a withdrawal also deletes the login */ this.inviteOn = j?.invite === true; /* 친구 초대 master switch */ this.payOn = j?.pay?.on === true; /* PAY_ON: paid options are shown only then */ this.maint = j?.maint && typeof j.maint === 'object' ? j.maint : null; /* 점검 notice */ this.operator = j?.operator && typeof j.operator === 'object' ? j.operator : null; /* OPERATOR_INFO */this.kakao = kakaoOf(j); HUMAN.site = typeof j?.turnstile === 'string' && /^[\w-]{10,100}$/.test(j.turnstile) ? j.turnstile : ''; /* bot protection: Turnstile is on */ if (typeof j?.url === 'string' && j.url.startsWith('https://') && typeof j?.key === 'string' && j.key && !/service_role/i.test(j.key)) return { url: j.url, key: j.key }; } } catch { } finally { this.kakaoKey(); this.kakaoSet(this.kakao || ''); } return { url: SUPA_URL, key: SUPA_KEY }; }
+  async loadConfig() { try { const r = await fetch('/rt/config', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); setStarterSlots(j?.starter, j?.starter_fallback === true); /* a cold isolate's fallback never replaces a list the database gave */ this.forget = j?.forget === true; /* a withdrawal also deletes the login */ this.inviteOn = j?.invite === true; /* 친구 초대 master switch */ this.payOn = j?.pay?.on === true; /* PAY_ON: paid options are shown only then */ this.maint = j?.maint && typeof j.maint === 'object' ? j.maint : null; /* 점검 notice */ this.operator = j?.operator && typeof j.operator === 'object' ? j.operator : null; /* OPERATOR_INFO */this.kakao = kakaoOf(j); markMeta(j?.mark); /* BRAND_WATERMARK_TEXT: the plaza's 15 s video */ HUMAN.site = typeof j?.turnstile === 'string' && /^[\w-]{10,100}$/.test(j.turnstile) ? j.turnstile : ''; /* bot protection: Turnstile is on */ if (typeof j?.url === 'string' && j.url.startsWith('https://') && typeof j?.key === 'string' && j.key && !/service_role/i.test(j.key)) return { url: j.url, key: j.key }; } } catch { } finally { this.kakaoKey(); this.kakaoSet(this.kakao || ''); } return { url: SUPA_URL, key: SUPA_KEY }; }
   // The Kakao key loadConfig kept from that one /rt/config answer ('' without one). Waits for it; never a request of its own.
   kakaoKey() { if (!this.kakaoP) this.kakaoP = new Promise((r) => { this.kakaoSet = r; }); return this.kakaoP; }
   async currentSession() { try { const s = await this.sb?.auth?.getSession(); return s?.data?.session || null; } catch { return null; } }

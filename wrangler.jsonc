@@ -10,9 +10,12 @@
   // later: change PUBLIC_SITE_URL, and add plaza-account.js SITE_PAGES to run_worker_first below so the static pages (index, gift, discover,
   // ads and the two crawler files) carry it too (test/site-url.test.mjs fails until both are done). While it is the default those pages never
   // reach the Worker, so this costs nothing.
+  // BRAND_WATERMARK_TEXT (2026-11-29) is the name in the free films' broadcast bar (plaza-account.js brandMark: plain English type, else
+  // "WISH BOARD"); the host beside it stays BRAND_DISPLAY_DOMAIN's. The gift pages get it in <meta name="wb-mark">, the plaza from /rt/config.
   "vars": {
     "PUBLIC_SITE_URL": "https://studio.wishboard.workers.dev",
-    "BRAND_DISPLAY_DOMAIN": ""
+    "BRAND_DISPLAY_DOMAIN": "",
+    "BRAND_WATERMARK_TEXT": "WISH BOARD"
   },
   // Hourly game push. Later plans append crons; do not replace this array.
   "triggers": { "crons": ["5 * * * *", "50 11 * * *", "0 12 * * *"] },

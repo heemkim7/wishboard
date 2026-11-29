@@ -25,6 +25,18 @@ export function brandDomain(env, reqUrl = '') {
   if (/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?$/.test(b)) return b;
   return new URL(publicSite(env, reqUrl)).host;
 }
+// The words of the free films' watermark (2026-11-29, growth plan module 2): the Worker var BRAND_WATERMARK_TEXT (wrangler.jsonc vars), else
+// BRAND_MARK_DEFAULT. A name we can stand behind, never a domain we do not own: the host beside it stays brandDomain / BRAND_DISPLAY_DOMAIN.
+// Plain English type only (letters, digits, a space, . & ' + -; 2-24 characters), since it is drawn in a broadcast bar at a fixed width;
+// anything else (or no var at all) reads the default, so the Worker works with or without it.
+export const BRAND_MARK_DEFAULT = 'WISH BOARD';
+/** A watermark text when v is a clean one, else ''. */
+export function markText(v) {
+  const s = String(v ?? '').trim().replace(/\s+/g, ' ');
+  return /^[A-Za-z0-9][A-Za-z0-9 .&'+-]{0,22}[A-Za-z0-9.!]$/.test(s) ? s : '';
+}
+/** The watermark text the Worker hands the pages (<meta name="wb-mark">, /rt/config mark). */
+export const brandMark = (env) => markText(env && env.BRAND_WATERMARK_TEXT) || BRAND_MARK_DEFAULT;
 export const LINK_BONUS = 300;
 export const LINKED_PROTECT_MIN = 5;
 export const EVENT_NAMES = Object.freeze([

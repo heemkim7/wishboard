@@ -11,6 +11,7 @@
 // (placeGifts), so a gift is never hidden by a claim and never covers one.
 import { wishFault, wishNickFault } from './wish.js';
 import { crowdTier } from './crowdrules.js'; // 협동 승격 (2026-11-29): the view's participants and tier
+import { markText, BRAND_MARK_DEFAULT } from './plaza-account.js'; // the films' watermark words (BRAND_WATERMARK_TEXT, 2026-11-29)
 
 // How long a free board hangs on its plaza screen (2026-11-29, the owner: 6 -> 24 hours, so a board sent at midnight is still up the
 // next day while the friends come by and fill the 롤링페이퍼). Every number and word about the free window reads this. A board keeps
@@ -531,13 +532,23 @@ export function giftShareText(g, now = Date.now()) {
 // 15-20 % and the top 10 %, and their side buttons along the right edge, so the middle just above that fifth stays in sight. Not on a
 // clean board (filmMark): a published 축하 영상 세트 or 메인 타워 주인공 order takes the mark away, as before. The real video's 'AI 합성'
 // and the drawn film's virtual-plaza line keep their own places.
+// 2026-11-29 (growth plan module 2): the drawn 15 s film and the plaza's 15 s video no longer use this pill: their mark is the channel plate
+// at the left end of the bar of friends' lines (giftfilm.js paintTicker, filmrules.js plateOf: 75.8-81 % of the height, 60 % white type).
+// The real video keeps the pill. The words are brandWord() (BRAND_WATERMARK_TEXT), the host brandHost(), on all three.
 export const BRAND_SAFE = Object.freeze({ bottom: 0.2, top: 0.1 });
 /** The host the mark names: <meta name="wb-brand"> (the Worker's BRAND_DISPLAY_DOMAIN, on the pages it builds or rewrites), else this page's own host. */
 export function brandHost() {
   try { const m = globalThis.document?.querySelector?.('meta[name="wb-brand"]'), v = String(m?.getAttribute?.('content') || '').trim().toLowerCase(); if (/^[a-z0-9.-]+(:\d{1,5})?$/.test(v)) return v; } catch { /* no DOM */ }
   try { return String(globalThis.location?.host || ''); } catch { return ''; }
 }
-export const brandText = (host = '') => { const s = String(host || '').trim().toLowerCase().replace(/^www\./, ''); return s ? 'WISH BOARD · ' + s : 'WISH BOARD'; };
+/** The mark's words (2026-11-29): <meta name="wb-mark"> (the Worker's BRAND_WATERMARK_TEXT, plaza-account.js brandMark), else 'WISH BOARD'. */
+export function brandWord() {
+  try { const m = globalThis.document?.querySelector?.('meta[name="wb-mark"]'), v = markText(m?.getAttribute?.('content')); if (v) return v; } catch { /* no DOM */ }
+  return BRAND_MARK_DEFAULT;
+}
+/** The host as the mark writes it: lower case, no www. ('' for none). */
+export const brandHostText = (host = '') => String(host || '').trim().toLowerCase().replace(/^www\./, '');
+export const brandText = (host = '', word = brandWord()) => { const s = brandHostText(host); return s ? word + ' · ' + s : word; };
 /** Where the mark goes in a W x H frame: { size (font px), padX, top, bottom (the pill's edges), cx, cy }. */
 export function brandBox(W, H) {
   const size = Math.max(12, Math.round(W * 0.028)), padX = Math.round(size * 0.8), h = Math.round(size * 1.9);

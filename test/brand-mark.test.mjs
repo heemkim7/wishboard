@@ -57,8 +57,11 @@ describe('the brand mark on the films', () => {
   });
   it('only on a free film; the drawn film, the plaza video and the real video all draw it from brandHost()', () => {
     assert.equal(filmMark({}), true); assert.equal(filmMark({ clean: 1 }), false);
-    assert.match(read('giftfilm.js'), /if \(filmMark\(gift\)\) paintBrand\(g, W, H, brandHost\(\)/);
-    assert.match(read('gift.js'), /if \(filmMark\(g\)\) paintBrand\(c, W, H, brandHost\(\)/);
+    // 2026-11-29 (growth plan module 2): the drawn film and the plaza video carry the mark as the channel plate of their bar of lines
+    // (giftfilm.js paintTicker, test/film-ticker.test.mjs); the real video keeps the pill
+    assert.match(read('giftfilm.js'), /tickerFor\(gift, \{ now: nowOf\(\), look: crowdLook\(gift, \{ motion: true \}\), mark: opts\.watermark !== false && filmMark\(gift\) \}\)/);
+    assert.match(read('giftfilm.js'), /export function tickerFor\(g, \{ now = Date\.now\(\), look = crowdLook\(g, \{ motion: true \}\), mark = filmMark\(g\), host = brandHost\(\), word = brandWord\(\) \} = \{\}\)/);
+    assert.match(read('gift.js'), /tickerFor\(g, \{ now: nowMs\(\), mark: filmMark\(g\), host: brandHost\(\) \}\)/);
     const real = read('realvideo.js');
     assert.match(real, /paintBrand\(g, W, H, brandHost\(\), GIFT_SANS\)/);
     assert.match(real, /captionCanvas\(W \/ plate\.w, filmMark\(gift\), W, H\)/);

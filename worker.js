@@ -7,7 +7,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { BALANCE, slotName, josa, SLOT_IDS, PAY, PLAY, BONUS_KINDS, ballOpen, floorOf, stickerNext, chainBoost, buildingOf, cheerCount, STARTER_DEFAULT, starterList, EQUIP_MAX, OWNED_MAX, shopItem } from './balance.js';
 import { nextBallUntil } from './live.js';
-import { CHEER_PHRASES, EVENT_NAMES, splitAdd, allowedLink, blockedText, parseGuestHandover, statsFromCounts, publicSite, brandDomain, SITE_DEFAULT, SITE_PAGES, OG_IMAGE } from './plaza-account.js';
+import { CHEER_PHRASES, EVENT_NAMES, splitAdd, allowedLink, blockedText, parseGuestHandover, statsFromCounts, publicSite, brandDomain, brandMark, BRAND_MARK_DEFAULT, SITE_DEFAULT, SITE_PAGES, OG_IMAGE } from './plaza-account.js';
 import { renderCardPng } from './cardpng.js';
 import { WISH, WISH_ERR, cleanWish, cleanNick, wishFault, wishNickFault, staffNick, ipNet, rankWishes, winsDay, boardMix, wishShareText, wishDay as kstDay } from './wish.js';
 import { ghostPacket } from './ts3d/walkers.js';
@@ -1778,7 +1778,7 @@ export async function sitePage(env, req, res) {
   if (res.status !== 200 || (req.method !== 'GET' && req.method !== 'HEAD') || !/text\/html|text\/plain|xml/i.test(type)) return res;
   const S = publicSite(env, req.url), html = /text\/html/i.test(type);
   let t = req.method === 'HEAD' ? '' : (await res.text()).split(SITE_DEFAULT).join(S);
-  if (html && t) t = t.replace(/<\/head>/i, '<meta name="wb-brand" content="' + esc(brandDomain(env, req.url)) + '" />\n</head>');
+  if (html && t) t = t.replace(/<\/head>/i, '<meta name="wb-brand" content="' + esc(brandDomain(env, req.url)) + '" />\n<meta name="wb-mark" content="' + esc(brandMark(env)) + '" />\n</head>');
   const out = new Response(req.method === 'HEAD' ? null : t, res);
   out.headers.delete('content-length'); out.headers.delete('etag');
   return out;
@@ -3503,7 +3503,7 @@ async function accountApi(req, env, ctx, u) {
     const maint = await ops.maintFor(env, ctx, () => LVL.l), operator = ops.operatorFor(env); // maint: the isolate's copy (one DO call a minute at most); operator: OPERATOR_INFO
     // starter_fallback: this isolate has no list from the database (not asked yet, a failure, or no starter_slot_list): the page keeps
     // a list it already got from the database instead (balance.js setStarterSlots). A good list adds nothing.
-    return J({ ...(/^[\w-]{16,80}$/.test(kakao) ? { url: SUPA, key: ANON, kakao, starter: STARTER_C.list } : { url: SUPA, key: ANON, starter: STARTER_C.list }), ...(STARTER_C.good ? {} : { starter_fallback: true }), ...(inviteOn(env) ? { invite: true } : {}), ...(FORGET_C.yes ? { forget: true } : {}), ...(maint ? { maint } : {}), ...(operator ? { operator } : {}), ...(humanSite(env) ? { turnstile: humanSite(env) } : {}), ...(payPublic(env, u.hostname) ? { pay: payPublic(env, u.hostname) } : {}) }); // invite: the master switch INVITE_ON; turnstile: the public site key, only with both Turnstile switches set
+    return J({ ...(/^[\w-]{16,80}$/.test(kakao) ? { url: SUPA, key: ANON, kakao, starter: STARTER_C.list } : { url: SUPA, key: ANON, starter: STARTER_C.list }), ...(STARTER_C.good ? {} : { starter_fallback: true }), ...(inviteOn(env) ? { invite: true } : {}), ...(FORGET_C.yes ? { forget: true } : {}), ...(maint ? { maint } : {}), ...(operator ? { operator } : {}), ...(humanSite(env) ? { turnstile: humanSite(env) } : {}), ...(payPublic(env, u.hostname) ? { pay: payPublic(env, u.hostname) } : {}), ...(brandMark(env) !== BRAND_MARK_DEFAULT ? { mark: brandMark(env) } : {}) }); // mark: BRAND_WATERMARK_TEXT when it is not the default (the plaza's 15 s video: net.js loadConfig); invite: the master switch INVITE_ON; turnstile: the public site key, only with both Turnstile switches set
   }
   if (u.pathname === '/rt/event') {
     if (req.method !== 'POST') return J({ err: 'post' }, 405);
