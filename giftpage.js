@@ -2,7 +2,7 @@
 // recipient page, the 롤링페이퍼). No three.js, no realtime room, no Supabase client: what the page needs from the Worker comes inline in
 // #gift-data (the Worker renders /g/<id>), the rest is a few small JSON calls. Text people wrote is only set with textContent.
 import { GIFT, GIFT_ID, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard, spanText } from './giftrules.js';
-import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText } from './towerrules.js';
+import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText, towerBands, towerBandOf } from './towerrules.js';
 import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './giftart.js?v=202611291014';
 import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611291014';
 import { icon } from './uiicons.js?v=202611291014';
@@ -1172,11 +1172,27 @@ function towerCard(g) {
   };
   // soon: only minutes inside the 5-minute lead are left in the list (the ones gone by, and the one going on, are not shown).
   const WHY = { hour: '정각은 기념일 팀', gold: '9시 팀', taken: '찬 자리', soon: '곧 시작', sold: '매진', day: '그날 이미 고름' };
-  const pick = (s, how, msg = '') => {
+  // The picker (2026-11-29: a 24-hour window is 1,440 minutes, 오래 걸기 4,320): a day (only when the window touches two or more), an
+  // hour (chips, greyed when none of its minutes can be picked), then the minutes of that hour in one select. want: the minute to show
+  // again (a refusal redraws the same hour), else the first free one.
+  const pick = (s, how, msg = '', want = 0) => {
     if (busy) return;
     const note = h('p', { class: 'okmsg', role: 'status' }), sel = h('select', { 'aria-label': '메인 타워에 올릴 1분' }), t0 = now();
-    for (const x of s.minutes.filter((x) => x.m > t0)) { const o = h('option', { value: String(x.m), text: towerWhen(g, x.m) + (x.why ? ' · ' + (WHY[x.why] || '고를 수 없음') : '') }); if (x.why) o.setAttribute('disabled', ''); sel.append(o); }
-    const first = s.minutes.find((x) => !x.why && x.m > t0); if (first) sel.value = String(first.m);
+    const bands = towerBands(s.minutes.filter((x) => x.m > t0)), firstFree = (d) => Math.max(0, bands[d].hours.findIndex((y) => y.free > 0));
+    let at = towerBandOf(bands, want);
+    const dayRow = bands.length > 1 ? h('div', { class: 'chips', role: 'group', 'aria-label': '날짜' }) : null;
+    const hourRow = h('div', { class: 'chips hours', role: 'group', 'aria-label': '시간대' }), count = h('p', { class: 'fine', 'aria-live': 'polite' });
+    const paint = (keep = 0) => {
+      const d = bands[at.d], b = d?.hours[at.i];
+      dayRow?.replaceChildren(...bands.map((x, j) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(j === at.d), disabled: !x.hours.some((y) => y.free > 0),
+        onclick: () => { at = { d: j, i: firstFree(j) }; paint(); } }, dayText(x.day))));
+      hourRow.replaceChildren(...(d?.hours || []).map((y, i) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(i === at.i), disabled: !y.free,
+        'aria-label': `${y.h}시대 · ${y.free ? '고를 수 있는 1분 ' + y.free + '개' : '고를 수 없음'}`, onclick: () => { at = { d: at.d, i }; paint(); } }, String(y.h).padStart(2, '0') + '시')));
+      sel.replaceChildren(...(b?.list || []).map((x) => { const o = h('option', { value: String(x.m), text: towerClock(x.m) + (x.why ? ' · ' + (WHY[x.why] || '고를 수 없음') : '') }); if (x.why) o.setAttribute('disabled', ''); return o; }));
+      const first = b?.list.find((x) => x.m === keep && !x.why) || b?.list.find((x) => !x.why); if (first) sel.value = String(first.m);
+      count.textContent = b ? `${bands.length > 1 ? dayText(d.day) + ' ' : ''}${String(b.h).padStart(2, '0')}시대 · 고를 수 있는 1분 ${b.free}개` : '';
+    };
+    paint(want);
     const back = h('button', { class: 'linkbtn', type: 'button', onclick: () => { if (!busy) draw(last); } }, icon('chevronLeft'), '돌아가기');
     const go = h('button', { class: 'btn gold', type: 'button' }, how === 'points' ? `이 1분으로 올리기 · ${TOWER.price.toLocaleString('en-US')}포인트` : '이 1분으로 올리기');
     go.addEventListener('click', async () => {
@@ -1189,7 +1205,7 @@ function towerCard(g) {
       if (r.taken || r.days) { // the fresh list: the taken minute greyed, or the card when nothing is left to pick
         last = { ...last, taken: r.taken || last.taken, days: r.days || last.days };
         const fresh = stateOf(last);
-        if (fresh.state === 'open') pick(fresh, how, r.error); else draw(last, r.error);
+        if (fresh.state === 'open') pick(fresh, how, r.error, Number(sel.value)); else draw(last, r.error);
         return;
       }
       say(note, r.error || '처리하지 못했어요. 잠시 뒤 다시 해 주세요.');
@@ -1197,7 +1213,7 @@ function towerCard(g) {
     box.replaceChildren(...[h('h2', {}, icon('building'), '메인 타워에 올릴 1분'), h('p', { class: 'fine', text: '이 전광판이 걸리는 시간 안에서 골라요. 정각과 밤 9시대는 응원 팀의 자리예요.' }),
       how === 'points' ? h('p', { class: 'sub', text: `누르면 응원 포인트 ${TOWER.price.toLocaleString('en-US')}이 바로 빠져요. 그 1분 전에 전광판이 가려지거나 지워지면 돌려드려요.` }) : null,
       how === 'paid' ? h('p', { class: 'sub', text: '결제한 메인 타워 주인공으로 올려요. 그 1분 전에 전광판이 가려지거나 지워지면 1분은 풀리고 포인트로 돌려드리지 않아요. 환불은 결제의 취소와 환불 규정을 따라요.' }) : null,
-      sel, h('div', { style: 'height:8px' }), go, note, h('div', { style: 'text-align:center;margin-top:8px' }, back)].filter(Boolean)); // a null would print as "null"
+      dayRow, dayRow ? h('div', { style: 'height:8px' }) : null, hourRow, count, sel, h('div', { style: 'height:8px' }), go, note, h('div', { style: 'text-align:center;margin-top:8px' }, back)].filter(Boolean)); // a null would print as "null"
     if (msg) say(note, msg);
   };
   (async () => {

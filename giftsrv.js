@@ -53,7 +53,7 @@
 //   gsi(f, w, at, lg, src)                     who registered interest in a coming feature, once per person and feature: w a keyed hash of
 //                                              the account, the guest id or the browser's random id (soonWho), lg 1 a signed-in account, src
 //                                              where the card was; kept SOON_KEEP.keepDays from the registration
-import { GIFT, GIFT_ID, PAPER_ID, VISITOR_ID, GIFT_ERR, giftFault, paperFault, pickScreen, screenLoad, nextFree, PERK, perksOf, longEnd, giftPhase, paperTakes, lockArm, giftView, giftShareText, refOf, kstDay, addDays, pruneDay, quietNow, AD_LABEL, videoKind, VIDEO_TYPE, rangeOf, windowText, OCCASIONS, TIERS, CER_BEACONS, REAL_BEACONS, MORE_BEACONS, ladderArm, heartsOpen, heartTakes, dayStart, botAgent, revealAt, publicView, styleOf, spanText } from './giftrules.js';
+import { GIFT, GIFT_ID, PAPER_ID, VISITOR_ID, GIFT_ERR, giftFault, paperFault, pickScreen, screenLoad, nextFree, PERK, perksOf, longEnd, giftPhase, paperTakes, lockArm, giftView, giftShareText, refOf, kstDay, addDays, pruneDay, quietNow, AD_LABEL, videoKind, VIDEO_TYPE, rangeOf, OCCASIONS, TIERS, CER_BEACONS, REAL_BEACONS, MORE_BEACONS, ladderArm, heartsOpen, heartTakes, dayStart, botAgent, revealAt, publicView, styleOf, spanText } from './giftrules.js';
 import { TOWER, SHARE, shareAmount, linkFault, TOWER_HOW, SPEND_OLD, TOWER_ERR, reactCounts, towerFault, towerDays, towerEntry, towerMinutes } from './towerrules.js'; // 메인 타워 축하 1분 and the share reward
 import { orderPerks } from './ordersrv.js'; // 메인 타워 주인공: the order ledger says whether a board's paid booking stands
 import { payOn } from './payrules.js';
@@ -1532,8 +1532,8 @@ export async function giftPage(req, env, ctx, u, k) {
   if (req.method === 'GET' && !h && !down && live) hitAdd(botAgent(req.headers.get('user-agent')), now);
   if (!down) hitsFlush(env, ctx, k, h); // in waitUntil
   const view = live ? publicView(giftView(g, now), now) : null; // before the reveal: no line, no sender (the page is public and cached)
-  const words = live ? giftShareText(view) : { title: down ? '잠시 뒤에 다시 열어 주세요 · WISH BOARD' : '선물 전광판 · WISH BOARD', text: down ? '지금은 광장이 붐벼요.' : '뉴욕 타임스퀘어를 본뜬 가상 광장에 친구를 위한 전광판을 ' + spanText(GIFT.hours) + ' 무료로 걸어 보세요.' };
-  const desc = live ? words.text + ' (' + windowText(view.a, view.b) + ')' : words.text;
+  const words = live ? giftShareText(view, now) : { title: down ? '잠시 뒤에 다시 열어 주세요 · WISH BOARD' : '선물 전광판 · WISH BOARD', text: down ? '지금은 광장이 붐벼요.' : '뉴욕 타임스퀘어를 본뜬 가상 광장에 친구를 위한 전광판을 ' + spanText(GIFT.hours) + ' 무료로 걸어 보세요.' };
+  const desc = words.text; // giftShareText says the window and how long the page stays
   const img = live ? origin + '/rt/gift/' + id + '/card.jpg' + (view.hide ? '?t=1' : '') : origin + '/og.jpg?v=4'; // ?t=1: the teaser card (a preview fetched now keeps no line)
   const meta = '<title>' + esc(words.title) + '</title><meta name="robots" content="noindex, nofollow"><meta name="description" content="' + esc(desc) + '">'
     + '<meta property="og:type" content="website"><meta property="og:site_name" content="WISH BOARD"><meta property="og:title" content="' + esc(words.title) + '"><meta property="og:description" content="' + esc(desc) + '">'

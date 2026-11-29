@@ -42,8 +42,8 @@ describe('PERSONAL: a board of one\'s own (occ me)', () => {
     assert.equal(boardTitle({ occ: 'me', to: '민지' }), '민지님의 전광판'); assert.equal(boardTitle({ occ: 'bday', to: '민지' }), '민지님을 위한 선물 전광판');
     const me = { occ: 'me', to: '민지', takes: true };
     for (const t of [giftShareText(me), visitorShareText(me), { title: plazaNote(me, 'live'), text: '' }]) assert.equal(/선물|위한/.test(t.title + t.text), false, JSON.stringify(t));
-    assert.match(giftShareText(me).text, /가상 광장/);
-    assert.match(giftShareText({ occ: 'bday', to: '민지' }).title, /민지님을 위한 선물 전광판/, 'gifts as before');
+    assert.match(giftShareText(me).title, /^민지님의 전광판이 타임스퀘어에 걸/); assert.match(giftShareText(me).text, /응원 메시지/);
+    assert.match(giftShareText({ occ: 'bday', to: '민지' }).title, /^민지님, 타임스퀘어 전광판에 축하 메시지가 도착했어요/, 'a gift speaks to its person');
     assert.equal(cerBand({ occ: 'me', to: '민지', a: Date.parse('2026-11-25T09:00:00Z'), day: '2026-11-25' }).startsWith('by 민지'), true);
     const t = cerTeaser({ occ: 'me', to: '민지', th: '' }, 0);
     assert.equal(t.by, 1); assert.equal(t.th, 'night');

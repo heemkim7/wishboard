@@ -499,13 +499,24 @@ export function visitorShareText(g, look = 'live') {
 const BOT_UA = /kakaotalk-scrap|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|googlebot|bingbot|yeti|daumoa|linkedinbot|bot|crawler|spider|preview/i;
 export function botAgent(ua) { const s = String(ua ?? '').trim(); return !s || BOT_UA.test(s); }
 // The link preview words.
-export function giftShareText(g) {
-  const o = OCCASIONS[g?.occ] || OCCASIONS.bday, to = String(g?.to || '') || '당신';
-  if (isMe(g)) return { title: `${o.emoji} ${to}님의 전광판`, text: `뉴욕 타임스퀘어 가상 광장에 ${to}님의 전광판이 걸려요. ${o.head}!` };
-  return {
-    title: `${o.emoji} ${to}님을 위한 선물 전광판`,
-    text: `뉴욕 타임스퀘어 가상 광장에 ${to}님을 위한 전광판이 걸려요. ${o.head}!`,
-  };
+// /g/<id>'s og:title and og:description (2026-11-29, the owner's review): the title speaks to the person the link is for, the description
+// says what is on the page and, truthfully, how long: the plaza screen for the board's own window (GIFT.hours for a new board), the page
+// and its 롤링페이퍼 until keepUntil (7 days after the day). g: the public view (publicView: before the reveal it has no line and no
+// sender, and these words never use either). now: the moment the preview is fetched.
+export function giftShareText(g, now = Date.now()) {
+  const to = String(g?.to || '') || '당신', me = isMe(g), a = Number(g?.a), b = Number(g?.b), t = Number(now);
+  const title = me ? `${to}님의 전광판이 타임스퀘어에 ${t >= a ? '걸렸어요' : '걸려요'} ✨` : `${to}님, 타임스퀘어 전광판에 축하 메시지가 도착했어요 ✨`;
+  const shown = me ? '친구들이 남긴 응원 메시지와 15초 영상을 지금 확인해 보세요.' : '친구들이 남긴 롤링페이퍼와 15초 축하 영상을 지금 확인해 보세요.';
+  if (!validDay(g?.day) || !(a > 0) || !(b > a)) return { title, text: shown }; // no window to speak of (never a stored board)
+  const keep = dayText(addDays(g.day, GIFT.keepDays)); // keepUntil is 00:00 the day after this one
+  const rv = revealAt(g); // 00:00 of the day, or a 점등식 board's lighting
+  const what = t < rv
+    ? `${dayText(kstDay(rv))}${rv !== dayStart(g?.day) ? ' ' + clockText(rv) : ''}에 ${me ? '응원 메시지와 15초 영상이' : '친구들의 롤링페이퍼와 15초 축하 영상이'} 함께 열려요.`
+    : shown;
+  const span = spanText((b - a) / 36e5);
+  const when = t >= b ? `광장 전광판에서는 내려왔고, 페이지와 ${me ? '응원 메시지' : '롤링페이퍼'}는 ${keep}까지 남아요.`
+    : `${t >= a ? '지금 광장 전광판에 걸려 있어요' : `광장 전광판에 ${span} 걸려요`}(${windowText(a, b)}). 페이지와 ${me ? '응원 메시지' : '롤링페이퍼'}는 ${keep}까지 볼 수 있어요.`;
+  return { title, text: what + ' ' + when };
 }
 // Calendar days from today (KST) to the day: 3 for 'D-3'.
 export const dDay = (day, now = Date.now()) => Math.round((dayStart(day) - dayStart(kstDay(now))) / 864e5);

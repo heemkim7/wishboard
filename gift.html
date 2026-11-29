@@ -72,6 +72,8 @@
   .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 0; background: var(--fill); color: var(--text); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
   .chip[aria-pressed=true] { background: rgba(255,176,32,.20); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); } /* chosen: a 2px amber ring inside the pill, so nothing moves */
   .chip:disabled { opacity: .4; cursor: default; }
+  .chips.hours { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } /* the main tower picker's hours (giftpage.js towerCard pick): six to a row, 44px or more on a 375px phone */
+  .chips.hours .chip { padding: 0; font-variant-numeric: tabular-nums; }
   /* 카드 스타일 (2026-11-28, the first thing on the maker's second step, right under the held preview): one card a style (giftrules.js
      CARD_STYLES, in its order): a small picture of the board in that style (giftart.js paintGift on a 240 x 135 canvas) and the style's name
      under it; the chosen one has the chip's amber ring and fill. On a phone one row that scrolls sideways (snapping, the next card peeking

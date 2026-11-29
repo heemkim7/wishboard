@@ -246,7 +246,8 @@ describe('phases, keeping and the 롤링페이퍼 lock (E3)', () => {
     for (const v of [before, after]) { const s = JSON.stringify(v); assert.equal(s.includes('guest:'), false); assert.equal('ip' in v, false); assert.equal('uid' in v, false); }
     assert.equal(before.paper, null); assert.equal(before.n, 2);
     assert.deepEqual(after.paper, [{ id: 'p00001', nick: '친구', txt: '축하' }]);
-    assert.match(giftShareText(stored).title, /민지님을 위한 선물 전광판/);
+    assert.equal(giftShareText(stored).title, '민지님, 타임스퀘어 전광판에 축하 메시지가 도착했어요 ✨');
+    assert.equal(giftShareText(stored).text.includes('hi'), false, 'the preview never carries the line');
   });
 });
 
@@ -256,7 +257,7 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
     assert.equal(OCCASIONS.thanks.name, '고마움'); assert.equal(OCCASIONS.thanks.hint, REPLY_MSG);
     const r = giftFault({ to: '지수', occ: 'thanks', day: '2026-11-23', at: 'now' }, NOW);
     assert.equal(r.ok, true); assert.equal(r.v.occ, 'thanks'); assert.equal(r.v.th, 'night'); // 2026-11-28: the black board with amber words
-    assert.match(giftShareText({ to: '지수', occ: 'thanks' }).text, /정말 고마워요!$/);
+    assert.match(giftShareText({ to: '지수', occ: 'thanks' }).title, /^지수님, 타임스퀘어 전광판에 축하 메시지가 도착했어요/);
   });
   it('a reply is filled in from the board it answers: the names swapped, 고마움, the thanks line; every value passes the form', () => {
     assert.deepEqual(replyDraft({ to: '민지', from: '지수' }), { to: '지수', from: '민지', occ: 'thanks', msg: REPLY_MSG, th: '' });
@@ -1585,6 +1586,31 @@ describe('메인 타워 축하 1분 on the gift pages', () => {
       : url === '/rt/gift/' + ID + '/tower' && (opt.method || 'GET') === 'GET' ? { ok: true, tw: null, days: DAYS, taken: [], friends: 3, need: 10, gap: false, guest: true, prep: false, ...tower }
       : url === '/rt/gift/' + ID + '/tower' ? (o.book || (() => ({ ok: true, tw: { m: JSON.parse(opt.body).m, how: JSON.parse(opt.body).how } })))(JSON.parse(opt.body)) : null, ...o });
   const picker = (P) => P.all('select').find((n) => n.attrs['aria-label'] === '메인 타워에 올릴 1분');
+  const hourChips = (P) => P.all('div').find((n) => n.attrs?.['aria-label'] === '시간대').kids.filter((n) => n.tag === 'button');
+  it('a 24-hour window: a day, then an hour, then at most 60 minutes (never 1,440 rows); the booked line names the day', async () => {
+    const g24 = view({ phase: 'day', b: WIN.a + 24 * 36e5 }), NEXT = '2026-11-26', M2 = KST('2026-11-26T09:15:00');
+    const P = fakeDom({ path: '/g/' + ID, data: { id: ID, gift: g24, now: AT, media: false, site: '' }, at: AT, store: { masil_gt: GUEST(), kts_gmine: JSON.stringify([ID]) },
+      respond: (url, opt) => url === '/rt/gift/' + ID && !opt.method ? { ok: true, own: true, gift: g24, mine: { kids: 0, vd: 0, at: AT - 1, lk: 1 } }
+        : url === '/rt/gift/' + ID + '/tower' && (opt.method || 'GET') === 'GET' ? { ok: true, tw: null, days: { [DAY]: { left: 30, mine: false }, [NEXT]: { left: 30, mine: false } }, taken: [], friends: 10, need: 10, gap: false, guest: true, prep: false }
+        : url === '/rt/gift/' + ID + '/tower' ? { ok: true, tw: { m: JSON.parse(opt.body).m, how: JSON.parse(opt.body).how } } : null });
+    try {
+      await P.load('giftpage.js'); await P.press(P.btn(/시간 고르기/));
+      const days = P.all('div').find((n) => n.attrs?.['aria-label'] === '날짜').kids.filter((n) => n.tag === 'button');
+      assert.deepEqual(days.map((n) => n.textContent), ['11월 25일 (수)', '11월 26일 (목)']); assert.equal(days[0].attrs['aria-pressed'], 'true');
+      assert.equal(hourChips(P).length, 6, 'today: 18..23');
+      await P.press(days[1]);
+      const hours = hourChips(P);
+      assert.equal(hours.length, 18, 'tomorrow: 00..17 (the window ends at 18:00)'); assert.equal(hours[0].textContent, '00시');
+      assert.equal(hours[0].attrs['aria-pressed'], 'true'); assert.match(hours[0].attrs['aria-label'], /^0시대 · 고를 수 있는 1분 59개$/);
+      await P.press(hours.find((n) => n.textContent === '09시'));
+      const sel = picker(P); assert.equal(sel.kids.filter((n) => n.tag === 'option').length, 60);
+      assert.equal(P.says(/11월 26일 \(목\) 09시대 · 고를 수 있는 1분 59개/), true);
+      sel.value = String(M2);
+      await P.press(P.btn(/이 1분으로 올리기/));
+      assert.deepEqual(P.sent.filter((s) => s.url.endsWith('/tower') && s.method === 'POST').map((s) => s.body), [{ m: M2, how: 'friends' }]);
+      assert.equal(P.says(/11월 26일 \(목\) 09:15에 메인 타워에 올라가요/), true, 'a minute of the next day says its day');
+    } finally { P.done(); }
+  });
   it('the owner\'s card: places left, friends k/10, the points button (or the account line for a guest)', async () => {
     const P = ownerPage({});
     try {
@@ -1640,13 +1666,21 @@ describe('메인 타워 축하 1분 on the gift pages', () => {
       await P.load('giftpage.js');
       assert.equal(P.says(/3\/10|10\/10/), false, 'the opened button says it is open');
       await P.press(P.btn(/시간 고르기/));
-      const sel = picker(P);
-      const opts = sel.kids.filter((n) => n.tag === 'option');
-      assert.equal(opts.length, 360);
-      assert.equal(opts.find((n) => n.textContent.startsWith('20:00')).disabled, true);
-      assert.equal(opts.find((n) => n.textContent.startsWith('21:15')).disabled, true);
-      assert.equal(opts.find((n) => n.textContent.startsWith('20:30')).disabled, false);
+      // an hour first (2026-11-29): one chip an hour of the window, the 21 o'clock hour greyed (all the 9 pm team's), no day chips for one day
+      const hours = hourChips(P);
+      assert.deepEqual(hours.map((n) => n.textContent), ['18시', '19시', '20시', '21시', '22시', '23시']);
+      assert.equal(hours.find((n) => n.textContent === '21시').disabled, true); assert.equal(hours[0].attrs['aria-pressed'], 'true');
+      assert.equal(P.all('div').some((n) => n.attrs?.['aria-label'] === '날짜'), false);
+      let sel = picker(P), opts = sel.kids.filter((n) => n.tag === 'option');
+      assert.equal(opts.length, 60, 'the minutes of one hour, not the whole window');
+      assert.equal(opts[0].textContent, '18:00 · 정각은 기념일 팀'); assert.equal(opts[0].disabled, true);
       assert.equal(sel.value, String(KST('2026-11-25T18:01:00')), 'the first free minute is chosen');
+      assert.equal(P.says(/18시대 · 고를 수 있는 1분 59개/), true);
+      await P.press(hours.find((n) => n.textContent === '20시'));
+      sel = picker(P); opts = sel.kids.filter((n) => n.tag === 'option');
+      assert.equal(opts.length, 60); assert.equal(opts.find((n) => n.textContent.startsWith('20:00')).disabled, true);
+      assert.equal(opts.find((n) => n.textContent.startsWith('20:30')).disabled, false);
+      assert.equal(sel.value, String(KST('2026-11-25T20:01:00')));
       sel.value = String(M);
       await P.press(P.btn(/이 1분으로 올리기/));
       assert.deepEqual(P.sent.filter((s) => s.url.endsWith('/tower') && s.method === 'POST').map((s) => s.body), [{ m: M, how: 'friends' }]);
