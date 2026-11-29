@@ -21,7 +21,7 @@ import { authErrorText, cleanAddress, externalRoutes, oauthErrorText, oauthMessa
 import { invCode, inviteFrom, inviteView } from './invite.js';
 import { saveClip, dropParams } from './share.js?v=202611291248';
 import { mountGift } from './gift.js?v=202611291248';
-import { GIFT_ID, giftBack } from './giftrules.js';
+import { GIFT_ID, giftBack, revealAt } from './giftrules.js';
 import { TOWER, towerAt, towerKey, towerWire } from './towerrules.js';
 import { welcomeDue, WELCOME, crowdFacts, kstDay, lockCelebration, wishAutoOpen, wishBootLine, awayRows, inboxUnread, seenAdd, liveKey, liveSeenAdd } from './ftue.js?v=202611291248';
 import { photoVerdicts } from './ftue.js?v=202611291248';
@@ -567,15 +567,31 @@ function hasWebGL() {
 // 2026-11-29 (growth plan module 3): a ?focus= screen that holds a gift board up now (the world read's gifts) names that board too, so the
 // 2D way is its own page (15초 축하 영상 바로 보기); the box is drawn again when the read comes after the failure (ui.boot.failInfo).
 const focusGift = () => { if (!FOCUS || !Array.isArray(lastGifts)) return ''; const t = Date.now(); const g = lastGifts.find((x) => x && x.scr === FOCUS && GIFT_ID.test(String(x.id || '')) && !(Number(x.b) <= t)); return g ? g.id : ''; };
-const failInfo = () => ({ inApp: isInAppWebView(DEVICE.ua), android: isAndroid(DEVICE.ua), gb: DEEP_GB || focusGift(), wish: deepWish, focus: FOCUS ? slotName(FOCUS) : '', deep: PLAZA_AUTO });
+// gbOpen (2026-11-29, the phone pass): whether that board is revealed, so the 2D way never promises the film before it. true: on the plaza now
+// (the world read lists only boards whose window has begun: revealed), or its view read once says so (readGb); false: its view hides it
+// (the countdown); undefined: not known yet (the box then names the page without promising the film).
+let gbOpen, gbRead = null;
+const listedGift = (id) => Array.isArray(lastGifts) && lastGifts.some((x) => x && x.id === id && !(Number(x.b) <= Date.now()));
+const failInfo = () => { const gb = DEEP_GB || focusGift(); return { inApp: isInAppWebView(DEVICE.ua), android: isAndroid(DEVICE.ua), gb, gbOpen: gb ? (listedGift(gb) || gbOpen) : undefined, wish: deepWish, focus: FOCUS ? slotName(FOCUS) : '', deep: PLAZA_AUTO }; };
+// The ?gb= board's public view, read once and only once the 2D way is up (a WebGL failure or a slow first frame): no read on a
+// normal visit, none under the day's hard budget.
+function readGb() {
+  if (!DEEP_GB || gbRead || listedGift(DEEP_GB) || net.budgetHard) return;
+  gbRead = fetch('/rt/gift/' + DEEP_GB, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    const g = d?.gift; if (!g) return;
+    gbOpen = !g.hide && Date.now() >= revealAt(g);
+    ui.boot.failInfo?.(failInfo());
+  }).catch(() => { });
+}
+function bootFail(kind) { ui.boot.fail(kind, failInfo()); readGb(); }
 function loadPlaza(why) {
   if (plazaJob) return plazaJob;
   ui.boot.want(why);
-  if (!hasWebGL()) { ui.boot.fail('webgl', failInfo()); return (plazaJob = Promise.resolve(null)); }
+  if (!hasWebGL()) { bootFail('webgl'); return (plazaJob = Promise.resolve(null)); }
   plazaJob = import('./timesSquare3d.js?v=202611291248').then((T) => makeWorld(T), (err) => {
     console.error('[plaza]', err);
     plazaJob = null; // 다시 시도 asks again
-    ui.boot.fail('load', failInfo());
+    bootFail('load');
     return null;
   });
   return plazaJob;
@@ -600,7 +616,7 @@ function makeWorld(T) {
   try { world = createWorld(T); } catch (err) {
     console.error('[plaza]', err); // WebGL refused at the last moment (a lost or blocked context)
     world = null;
-    ui.boot.fail('webgl', failInfo());
+    bootFail('webgl');
     return null;
   }
   window.G.world = world;
@@ -610,7 +626,7 @@ function makeWorld(T) {
   document.documentElement.classList.toggle('lowfx', world?.quality === 'low');
   giftUi = mountGift({ world, ui, whenBuilt, introDone: () => introDone(), budgetDown: () => !!net.budgetHard, netDown: () => !!net.gateDown, towerAdd: (e) => towerPush(e) }); // 선물 전광판: the 🎁 button, ?gb= links (and the 점등식), the 15-second video (gift.js)
   syncWorld();
-  plazaWatch = setTimeout(() => { if (!plazaFrame) ui.boot.fail('slow', failInfo()); }, PHONE ? FIRST_FRAME_MS : FIRST_FRAME_DESK_MS);
+  plazaWatch = setTimeout(() => { if (!plazaFrame) bootFail('slow'); }, PHONE ? FIRST_FRAME_MS : FIRST_FRAME_DESK_MS);
   ui.boot.made();
   if (PLAZA_AUTO) ui.boot.auto(); // a board, wish or gift board in the address: in at once, the arrival (hooks.arrive) lands on it
   return world;

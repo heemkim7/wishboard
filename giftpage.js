@@ -1628,6 +1628,7 @@ function doorCard(g, { fresh = false, perks = [] } = {}) {
 // remembers a sign-up (kts_gint door) and says so the next time. Closed by its ✕, a tap outside it, Escape (never the plaza frame's) or
 // 괜찮아요; the focus goes to its title on open, Tab goes round inside it and the focus comes back to the card's button (as paperDone does).
 let DSHEET = null;
+const DOOR_MS = 10000; // the longest the sign-up waits for the Worker's answer
 function doorSheet(g, where, from = null) {
   DSHEET?.close(); CSHEET?.close();
   const flags = json('kts_gint', {}), had = !!(flags && flags.door);
@@ -1651,7 +1652,9 @@ function doorSheet(g, where, from = null) {
     const tok = await token(false);
     const r = tok ? await pushOn(tok) : { ok: false, hint: '잠시 뒤에 다시 해 주세요.' };
     if (!r.ok) return again(r.hint);
-    const s = await post('/rt/gift/' + g.id + '/interest', { act: 'door', consent: true });
+    // no answer within DOOR_MS: the button comes back with DOOR.fail (a phone that lost its signal mid-request kept "알림 켜는 중…" for good,
+    // seen 2026-11-29); a late yes is harmless, a second press only refreshes the row (giftsrv.js interest)
+    const s = await Promise.race([post('/rt/gift/' + g.id + '/interest', { act: 'door', consent: true }), new Promise((r) => setTimeout(() => r({ ok: false }), DOOR_MS))]);
     if (!s.ok) return again(s.error || DOOR.fail);
     const f = json('kts_gint', {}), keep = f && typeof f === 'object' && !Array.isArray(f) ? f : {};
     keep.door = 1; ls.set('kts_gint', JSON.stringify(keep));

@@ -4724,13 +4724,16 @@ export function createUI(root, hooks) {
       slow: ['3D 광장이 열리는 데 오래 걸리고 있어요', '기다리면 이어서 열려요. 그동안 3D 없이도 선물 전광판을 만들고 둘러볼 수 있어요.'],
     }[kind] || ['3D 광장을 열 수 없어요', ''];
     const a = (cls, href, text) => h('a', { class: 'bootbtn ' + cls, href, text });
-    const what = info.gb ? h('p', { class: 'failtext', text: '선물 페이지에서는 3D 없이 전광판과 15초 축하 영상을 바로 볼 수 있어요.' })
+    // 2026-11-29 (the phone pass): the film is promised only for a board known to be revealed (info.gbOpen, main.js); before its reveal the
+    // page is a countdown, and while it is not known yet the box names the page alone (drawn again when the board's view comes).
+    const gbOpen = !!info.gb && info.gbOpen === true;
+    const what = info.gb ? h('p', { class: 'failtext', text: gbOpen ? '선물 페이지에서는 3D 없이 전광판과 15초 축하 영상을 바로 볼 수 있어요.' : info.gbOpen === false ? '이 선물 전광판은 아직 공개 전이에요. 선물 페이지에서 공개까지 남은 시간을 볼 수 있어요.' : '선물 페이지는 3D 없이 바로 열려요.' })
       : info.wish?.txt ? h('div', { class: 'failwish' }, h('b', { text: '“' + info.wish.txt + '”' }), h('span', { text: info.wish.nick ? ' · ' + info.wish.nick : '' }))
         : info.focus ? h('p', { class: 'note', text: `${info.focus} 전광판은 3D 광장에서 보여요.` }) : null;
     const box = h('div', { class: 'plazafail', role: 'alert' },
       h('b', { class: 'failhead', text: T[0] }), T[1] ? h('p', { class: 'failtext', text: T[1] }) : null, what,
       h('div', { class: 'failrow' },
-        info.gb ? a('gift', '/g/' + info.gb, '15초 축하 영상 바로 보기') : a('gift', '/gift', '무료로 전광판 선물하기'),
+        info.gb ? a('gift', '/g/' + info.gb, gbOpen ? '15초 축하 영상 바로 보기' : '선물 페이지에서 보기') : a('gift', '/gift', '무료로 전광판 선물하기'),
         a('me', '/discover', info.deep ? '둘러보기로 돌아가기' : '다른 사람들 전광판 둘러보기')),
       kind === 'load' ? h('button', { class: 'linkbtn', type: 'button', text: '다시 시도', onclick: () => { plazaUnfail('load'); bootWanted = false; hooks.plaza?.('retry'); } }) : null,
       kind === 'slow' && entered ? h('button', { class: 'linkbtn', type: 'button', text: '계속 기다리기', onclick: () => plazaUnfail('slow') }) : null);

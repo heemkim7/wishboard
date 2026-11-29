@@ -10,7 +10,7 @@ export const SITE_DEFAULT = 'https://studio.wishboard.workers.dev';
 // The static pages that carry SITE_DEFAULT; worker.js sitePage rewrites them when PUBLIC_SITE_URL says another address, and they reach
 // the Worker only once wrangler.jsonc run_worker_first lists them (test/site-url.test.mjs).
 export const SITE_PAGES = Object.freeze(['/', '/index.html', '/gift', '/gift.html', '/discover', '/discover.html', '/ads', '/ads.html', '/robots.txt', '/sitemap.xml']);
-export const OG_IMAGE = '/og.jpg?v=5'; // the link-preview picture (tools/build-og.mjs); the static pages carry the same ?v= (test/site-url.test.mjs)
+export const OG_IMAGE = '/og.jpg?v=6'; // the link-preview picture (tools/build-og.mjs); the static pages carry the same ?v= (test/site-url.test.mjs)
 /** An http(s) origin from a URL-ish string ('' when it is none). */
 export function siteOrigin(v) {
   try { const u = new URL(String(v || '').trim()); return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.origin : ''; } catch { return ''; }

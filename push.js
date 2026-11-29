@@ -78,7 +78,9 @@ function envOf(env = {}) {
   let standalone = false;
   try { standalone = !!(win?.matchMedia?.('(display-mode: standalone)')?.matches) || nav?.standalone === true; } catch { standalone = false; }
   const supported = !!N && !!nav?.serviceWorker && !!win && 'PushManager' in win;
-  return { nav, N, win, ios: /iPhone|iPad/.test(ua), standalone, supported, send: env.fetch || g.fetch, later: env.setTimeout || g.setTimeout, now: env.now || Date.now };
+  // The browser's fetch and setTimeout are called through the window (E.send(...) with E as `this` is "Illegal invocation" in a real
+  // browser: seen 2026-11-29 on the gift page's 열리면 알림, every first subscription ended at 'key').
+  return { nav, N, win, ios: /iPhone|iPad/.test(ua), standalone, supported, send: env.fetch || ((...a) => g.fetch(...a)), later: env.setTimeout || ((f, ms) => g.setTimeout(f, ms)), now: env.now || (() => Date.now()) };
 }
 // p, or a rejection with { code, late: true } once ms have gone (a promise that never settles, such as serviceWorker.ready with no
 // worker, ends too). A failure of p is { code } (one of ours passes through; the browser's own, a DOMException with a number code, does not).

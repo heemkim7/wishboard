@@ -109,8 +109,8 @@ describe('main.js: no 3D until asked', () => {
   it('hands the world what came before it, decides the tier and the pixel ratio before it, and watches for its first frame', () => {
     const make = main.slice(main.indexOf('function makeWorld(T) {'), main.indexOf('const createWorld = (T) =>'));
     assert.match(make, /try \{ world = createWorld\(T\); \} catch \(err\) \{/);
-    assert.match(make, /ui\.boot\.fail\('webgl', failInfo\(\)\);/);
-    assert.match(make, /syncWorld\(\);\n  plazaWatch = setTimeout\(\(\) => \{ if \(!plazaFrame\) ui\.boot\.fail\('slow', failInfo\(\)\); \}, PHONE \? FIRST_FRAME_MS : FIRST_FRAME_DESK_MS\);\n  ui\.boot\.made\(\);\n  if \(PLAZA_AUTO\) ui\.boot\.auto\(\);/);
+    assert.match(make, /bootFail\('webgl'\);/);
+    assert.match(make, /syncWorld\(\);\n  plazaWatch = setTimeout\(\(\) => \{ if \(!plazaFrame\) bootFail\('slow'\); \}, PHONE \? FIRST_FRAME_MS : FIRST_FRAME_DESK_MS\);\n  ui\.boot\.made\(\);\n  if \(PLAZA_AUTO\) ui\.boot\.auto\(\);/);
     assert.match(make, /giftUi = mountGift\(\{ world, ui, whenBuilt,/);
     const opts = main.slice(main.indexOf('const createWorld = (T) =>'), main.indexOf('  onProgress: (p) => ui.boot.progress(p),'));
     assert.match(opts, /quality: TIER,\n  phone: PHONE,\n  onFirstFrame: \(\) => plazaDrawn\(\),/);
@@ -119,7 +119,8 @@ describe('main.js: no 3D until asked', () => {
     const sync = main.slice(main.indexOf('function syncWorld() {'), main.indexOf('function makeWorld(T) {'));
     for (const k of ['updateWorld', 'setAds', 'setPrime', 'setTower', 'paintWish()', 'markMine()', 'paintCrown()']) assert.ok(sync.includes(k), k);
     assert.match(main, /function hasWebGL\(\) \{/);
-    assert.match(main, /if \(!hasWebGL\(\)\) \{ ui\.boot\.fail\('webgl', failInfo\(\)\);/);
+    assert.match(main, /if \(!hasWebGL\(\)\) \{ bootFail\('webgl'\);/);
+    assert.match(main, /function bootFail\(kind\) \{ ui\.boot\.fail\(kind, failInfo\(\)\); readGb\(\); \}/);
   });
   it('touches the world before entering only through world?. (it is null on the landing)', () => {
     const before = ['function applyPlaza(remote) {', 'function relight(', 'function markMine(', 'function towerMerge('];
@@ -165,7 +166,7 @@ describe('ui.js: the boot card asks for the plaza, enters a deep link by itself,
   it('the 2D way forward: /gift and /discover, the deep link\'s own board page, 다시 시도 after a failed download; slow goes when the frame comes', () => {
     const fail = ui.slice(ui.indexOf('function plazaFail(kind, info = {}) {'), ui.indexOf('function plazaUnfail(only) {'));
     // 2026-11-29 (growth plan module 3): a gift board's visit gets its page as the gold way (test/module3.test.mjs runs the box)
-    for (const s of ["'/gift', '무료로 전광판 선물하기'", "'/discover', info.deep ? '둘러보기로 돌아가기' : '다른 사람들 전광판 둘러보기'", "'/g/' + info.gb, '15초 축하 영상 바로 보기'","text: '다시 시도'", "text: '계속 기다리기'", '이 브라우저에서는 3D 광장을 열 수 없어요', '3D 광장을 불러오지 못했어요', '3D 광장이 열리는 데 오래 걸리고 있어요'])
+    for (const s of ["'/gift', '무료로 전광판 선물하기'", "'/discover', info.deep ? '둘러보기로 돌아가기' : '다른 사람들 전광판 둘러보기'", "'/g/' + info.gb, gbOpen ? '15초 축하 영상 바로 보기' : '선물 페이지에서 보기'","text: '다시 시도'", "text: '계속 기다리기'", '이 브라우저에서는 3D 광장을 열 수 없어요', '3D 광장을 불러오지 못했어요', '3D 광장이 열리는 데 오래 걸리고 있어요'])
       assert.ok(fail.includes(s), s);
     assert.match(fail, /document\.documentElement\.classList\.remove\('deeplink'\);/);
     assert.match(ui, /if \(failKind === 'webgl' \|\| failKind === 'load'\) return; \/\/ nothing to enter/);

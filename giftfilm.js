@@ -173,6 +173,9 @@ export function createFilm(canvas, gift, opts = {}) {
     // The headline (filmrules.js filmHeadline: the friends counted, 내 전광판 without "위해"), below the story apps' top 15 % since 2026-11-29.
     const title = clamp01((t - 0.3) / 0.6) * (1 - clamp01((t - 3.6) / 0.6));
     if (title > 0) {
+      // a flat black band under the two lines, like the outro's (2026-11-29: at 17-22 % the lit windows of the street sat behind the words,
+      // amber on a tan window was 1.4:1; on the band 5:1 and more). From the story apps' 15 % line down, never above it.
+      g.globalAlpha = title * 0.6; g.fillStyle = '#000000'; g.fillRect(0, H * HEAD_BAND[0], W, H * (HEAD_BAND[1] - HEAD_BAND[0]));
       g.globalAlpha = title; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffb020';
       g.font = `700 ${Math.round(W * 0.042)}px ${GIFT_SANS}`; g.fillText('오늘 밤, 뉴욕 타임스퀘어', W / 2, H * HEAD_Y[0]);
       const line = filmHeadline(gift);
@@ -224,6 +227,8 @@ export function createFilm(canvas, gift, opts = {}) {
 // ---- the bar of lines and the channel plate (2026-11-29, growth plan module 2) ------------------------------------------------------
 // The headline's two lines (the kicker, the headline) as fractions of the frame's height: below the story apps' top 15 % (filmrules.js).
 export const HEAD_Y = Object.freeze([0.17, 0.22]);
+// The band under them (top, bottom as fractions of the height): from the safe line (filmrules.js FILM_SAFE.top) to below the headline.
+export const HEAD_BAND = Object.freeze([0.15, 0.25]);
 /**
  * What paintTicker draws for board g: { tk (filmrules.js tickerOf, or null), hex (the tier's colour), mark (the channel plate: a free film),
  * word, host } plus the layouts it measures once per frame width. look: crowdart.js crowdLook (its tier and neon); now: the page's clock.

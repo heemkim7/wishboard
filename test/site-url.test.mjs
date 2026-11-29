@@ -112,7 +112,7 @@ describe('worker.js sitePage', () => {
       assert.equal(res.status, 200, p); assert.equal(res.headers.get('etag'), null, p); assert.equal(res.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
       assert.equal(t.includes(SITE_DEFAULT), false, p);
       assert.match(t, /<link rel="canonical" href="https:\/\/wishboard\.example\/" \/>/);
-      assert.match(t, /<meta property="og:image" content="https:\/\/wishboard\.example\/og\.jpg\?v=5" \/>/);
+      assert.match(t, /<meta property="og:image" content="https:\/\/wishboard\.example\/og\.jpg\?v=6" \/>/);
       assert.match(t, /"url":"https:\/\/wishboard\.example\/"/);
       assert.match(t, /<meta name="wb-brand" content="wishboard\.example" \/>\r?\n<meta name="wb-mark" content="WISH BOARD" \/>\r?\n<\/head>/); // the films' words too (BRAND_WATERMARK_TEXT, 2026-11-29)
     }

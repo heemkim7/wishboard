@@ -15,8 +15,8 @@
 <meta property="og:url" content="https://studio.wishboard.workers.dev/" />
 <meta property="og:site_name" content="WISH BOARD" />
 <meta property="og:locale" content="ko_KR" />
-<meta property="og:image" content="https://studio.wishboard.workers.dev/og.jpg?v=5" />
-<meta property="og:image:secure_url" content="https://studio.wishboard.workers.dev/og.jpg?v=5" />
+<meta property="og:image" content="https://studio.wishboard.workers.dev/og.jpg?v=6" />
+<meta property="og:image:secure_url" content="https://studio.wishboard.workers.dev/og.jpg?v=6" />
 <meta property="og:image:type" content="image/jpeg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -24,11 +24,11 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="WISH BOARD : 모두의 전광판" />
 <meta name="twitter:description" content="생일 축하·응원·소원을 가상 타임스퀘어 전광판에 걸어 보세요!" />
-<meta name="twitter:image" content="https://studio.wishboard.workers.dev/og.jpg?v=5" />
+<meta name="twitter:image" content="https://studio.wishboard.workers.dev/og.jpg?v=6" />
 <meta name="twitter:image:alt" content="WISH BOARD : 모두의 전광판 — 가상 타임스퀘어에 거는 생일·응원 전광판" />
 <title>WISH BOARD : 모두의 전광판</title>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","name":"WISH BOARD : 모두의 전광판","url":"https://studio.wishboard.workers.dev/","description":"뉴욕 타임스퀘어를 본뜬 3D 가상 광장의 전광판에 생일 축하·응원·소원을 거는 무료 웹 서비스.","applicationCategory":"LifestyleApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebGL","inLanguage":"ko","image":"https://studio.wishboard.workers.dev/og.jpg?v=5","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}
+{"@context":"https://schema.org","@type":"WebApplication","name":"WISH BOARD : 모두의 전광판","url":"https://studio.wishboard.workers.dev/","description":"뉴욕 타임스퀘어를 본뜬 3D 가상 광장의 전광판에 생일 축하·응원·소원을 거는 무료 웹 서비스.","applicationCategory":"LifestyleApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebGL","inLanguage":"ko","image":"https://studio.wishboard.workers.dev/og.jpg?v=6","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}
 </script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" crossorigin />
@@ -850,8 +850,11 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   #boot .hpapers { position: absolute; inset: 0; pointer-events: none; }
   #boot .hpaper { position: absolute; margin: 0; max-width: 46%; padding: 6px 10px; border-radius: 10px; background: #fffaf0; color: #2a2118; font: 600 12px/1.35 var(--font); word-break: keep-all; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); transition: opacity .4s ease; animation: hpaperFloat 4.6s ease-in-out infinite; }
   #boot .hpaper b { display: block; font-weight: 800; font-size: 12px; color: #8a5100; }
-  #boot .hpaper.p1 { left: -6px; bottom: 18px; transform: rotate(-3deg); }
-  #boot .hpaper.p2 { right: -6px; top: -10px; transform: rotate(2.5deg); animation-delay: -2.3s; }
+  /* 2026-11-29 (the phone pass): at 375px the notes sat on the board's From line (bottom left) and the pixel style's STAGE CLEAR (top right);
+     now each hangs off its corner and only brushes the bezel: p1 under the board, left of the centred caption (the figure keeps room for it). */
+  #boot .hero:has(.hpapers) { padding-bottom: 18px; }
+  #boot .hpaper.p1 { left: -6px; bottom: 0; transform: rotate(-3deg); }
+  #boot .hpaper.p2 { right: -6px; top: -28px; transform: rotate(2.5deg); animation-delay: -2.3s; }
   #boot .hpaper.off { opacity: 0; }
   @keyframes hpaperFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
   @media (prefers-reduced-motion: reduce) { #boot .hpaper { animation: none; transition: none; } }

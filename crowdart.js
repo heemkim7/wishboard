@@ -197,12 +197,28 @@ export function paintNeonRect(c, x, y, w, h, hex, lw, alpha = 1) {
 
 // ---- the link card's "친구 N명 참여" (2026-11-29, growth plan module 3) -------------------------------------------------------------
 // Only the link-preview JPEG gets it (giftart.js giftCardJpeg after paintGift), never the board itself, the plaza or the film: a preview in
-// a chat room says friends joined. The top left corner, mirroring the tier-3 badge on the right: a dark pill with a thin rim in the
+// a chat room says friends joined. A corner its style leaves free (JOIN_AT), apart from the tier-3 badge: a dark pill with a thin rim in the
 // board's neon (gold at tier 3) and white words, so it reads on all six styles and the LED board. '' (nothing drawn) while no friend joined.
-/** The pill's rectangle on a W x H card for words textW wide. -> { x, y, w, h }. */
-export function joinRect(W, H, textW) {
-  const k = Math.min(W / 1024, H / 576), h = Math.round(44 * k), pad = 18 * k, dot = 10 * k;
-  return { x: Math.round(22 * k), y: Math.round(5 * k), w: Math.round(pad * 2 + dot + 10 * k + textW), h };
+// Where on each card style (2026-11-29, the phone pass: the top left corner sat on the cake's ribbon banner, the ticket's plane and
+// BOARDING PASS, the pixel title's first letter and against the poster's masthead): the place its own words leave free, in 1024 x 576
+// units. side 'l' from the left (x), 'r' from the right edge; y3: the place at tier 3, when the ★ 메인 타워 badge holds the top right.
+// friends and paper: their top left is bunting or blank. poster: a little higher, off WISH BOARD PRESENTS. cake: top right (confetti),
+// under the badge at tier 3. ticket: under the band, right of "PASSENGER / To." (the band's middle holds its own 친구 메시지 chip).
+// pixel: the top left too, compact (smaller type, less padding), so it ends left of an 11-letter pixel title (STAGE CLEAR, NEW CHAPTER);
+// its right column holds its own 친구 메시지 chip. Any other (the LED board, an unknown style): the top left.
+export const JOIN_AT = Object.freeze({
+  friends: Object.freeze({ side: 'l', x: 22, y: 5 }), paper: Object.freeze({ side: 'l', x: 22, y: 5 }), poster: Object.freeze({ side: 'l', x: 22, y: 2 }),
+  cake: Object.freeze({ side: 'r', y: 5, y3: 48 }), ticket: Object.freeze({ side: 'l', x: 236, y: 92 }), pixel: Object.freeze({ side: 'l', x: 20, y: 5, compact: true }),
+});
+const joinAt = (g) => (g && Object.prototype.hasOwnProperty.call(JOIN_AT, String(g.cs || '')) && JOIN_AT[g.cs]) || JOIN_AT.friends;
+/** The pill's type size in 1024 x 576 units for board g. */
+export const joinFont = (g) => (joinAt(g).compact ? 20 : 24);
+/** The pill's rectangle on a W x H card for words textW wide (in joinFont), for board g (its style g.cs and tier). -> { x, y, w, h, pad }. */
+export function joinRect(W, H, textW, g = null) {
+  const at = joinAt(g), k = Math.min(W / 1024, H / 576), h = Math.round((at.compact ? 38 : 44) * k), pad = (at.compact ? 11 : 18) * k, dot = 10 * k;
+  const w = Math.round(pad * 2 + dot + 10 * k + textW);
+  const y = at.y3 != null && g && crowdTierOf(g) >= 3 ? at.y3 : at.y;
+  return { x: at.side === 'r' ? Math.round(W - w - 22 * k) : Math.round(at.x * k), y: Math.round(y * k), w, h, pad };
 }
 /** Draws the pill for board g on canvas (g.pn: crowdrules.js crowdJoinText). -> the words drawn, or ''. */
 export function paintJoin(canvas, g = {}) {
@@ -210,13 +226,13 @@ export function paintJoin(canvas, g = {}) {
   if (!words) return '';
   const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height, k = Math.min(W / 1024, H / 576), L = crowdLook(g);
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-  c.font = `800 ${Math.round(24 * k)}px ${CROWD_SANS}`;
-  const B = joinRect(W, H, c.measureText(words).width), rim = L.tier >= 2 ? L.hex : neonOf(g);
+  c.font = `800 ${Math.round(joinFont(g) * k)}px ${CROWD_SANS}`;
+  const B = joinRect(W, H, c.measureText(words).width, g), rim = L.tier >= 2 ? L.hex : neonOf(g);
   c.fillStyle = rim; rrect(c, B.x - 2 * k, B.y - 2 * k, B.w + 4 * k, B.h + 4 * k, (B.h + 4 * k) / 2); c.fill();
   c.fillStyle = '#121016'; rrect(c, B.x, B.y, B.w, B.h, B.h / 2); c.fill();
-  c.fillStyle = rim; c.beginPath(); c.arc(B.x + 18 * k + 5 * k, B.y + B.h / 2, 5 * k, 0, Math.PI * 2); c.fill(); // a small lamp in the neon
+  c.fillStyle = rim; c.beginPath(); c.arc(B.x + B.pad + 5 * k, B.y + B.h / 2, 5 * k, 0, Math.PI * 2); c.fill(); // a small lamp in the neon
   c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'middle';
-  c.fillText(words, B.x + 18 * k + 10 * k + 10 * k, B.y + B.h / 2 + 1 * k);
+  c.fillText(words, B.x + B.pad + 10 * k + 10 * k, B.y + B.h / 2 + 1 * k);
   c.restore();
   return words;
 }

@@ -260,13 +260,13 @@ describe('the 2D way forward (ui.js plazaFail, main.js failInfo)', () => {
   const ui = read('ui.js'), main = read('main.js');
   const fail = ui.slice(ui.indexOf('function plazaFail(kind, info = {}) {'), ui.indexOf('function plazaUnfail(only) {'));
   it('a gift board\'s visit: its page as the one gold way (the film and the 2D scene), no second gold button', () => {
-    assert.match(fail, /info\.gb \? a\('gift', '\/g\/' \+ info\.gb, '15초 축하 영상 바로 보기'\) : a\('gift', '\/gift', '무료로 전광판 선물하기'\),/);
+    assert.match(fail, /info\.gb \? a\('gift', '\/g\/' \+ info\.gb, gbOpen \? '15초 축하 영상 바로 보기' : '선물 페이지에서 보기'\) : a\('gift', '\/gift', '무료로 전광판 선물하기'\),/);
     assert.match(fail, /'선물 페이지에서는 3D 없이 전광판과 15초 축하 영상을 바로 볼 수 있어요\.'/);
     assert.equal((fail.match(/a\('gift'/g) || []).length, 2, 'one of the two, never both');
     assert.match(fail, /a\('me', '\/discover', info\.deep \? '둘러보기로 돌아가기' : '다른 사람들 전광판 둘러보기'\)/);
   });
   it('a ?focus= screen holding a gift board names it; the box is drawn again when the world read comes after the failure', () => {
-    assert.match(main, /gb: DEEP_GB \|\| focusGift\(\)/);
+    assert.match(main, /const gb = DEEP_GB \|\| focusGift\(\);/);
     assert.match(main, /lastGifts\.find\(\(x\) => x && x\.scr === FOCUS && GIFT_ID\.test\(String\(x\.id \|\| ''\)\) && !\(Number\(x\.b\) <= t\)\)/);
     assert.match(main, /lastGifts = remote\.gifts;\n  if \(FOCUS && !DEEP_GB\) ui\.boot\.failInfo\?\.\(failInfo\(\)\);/);
     assert.match(ui, /function plazaFailInfo\(info = \{\}\) \{\n    if \(!failEl \|\| !failKind \|\| !info\.gb\) return;/);
