@@ -14,6 +14,15 @@ const boot = document.getElementById('boot');
 const screen = boot?.querySelector('.screen');
 const cvs = [document.getElementById('heroA'), document.getElementById('heroB')].filter(Boolean);
 const cap = document.getElementById('heroCap');
+// The rolling-paper notes beside the board (2026-11-29, growth plan module 3): they turn with it (HERO[n].notes), a quick fade between.
+const papers = [document.getElementById('heroP1'), document.getElementById('heroP2')];
+function notesOf(g) {
+  (g.notes || []).forEach((p, j) => {
+    const el = papers[j]; if (!el || el.lastChild?.textContent === p.txt) return;
+    el.classList.add('off');
+    setTimeout(() => { const b = document.createElement('b'); b.textContent = p.nick; el.replaceChildren(b, p.txt); el.classList.remove('off'); }, reduce ? 0 : 400);
+  });
+}
 
 // 출시 예정's entry on the landing (landingrules.js ENABLE_COMING_SOON; the markup keeps it hidden).
 if (ENABLE_COMING_SOON) { const soon = boot?.querySelector('.bootsoon'); if (soon) soon.hidden = false; }
@@ -28,6 +37,7 @@ function show(n, k) {
   c.classList.add('on');
   cvs[1 - k]?.classList.remove('on');
   if (cap) cap.textContent = caption(g);
+  notesOf(g);
   screen?.classList.add('drawn');
 }
 // A style or its fonts arrived after the board was drawn: the board on screen is drawn again (the same words, the real faces).

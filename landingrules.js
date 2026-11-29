@@ -56,10 +56,13 @@ export const DEEP = Object.freeze(['focus', 'wish', 'gb']);
 // The hero: a few gift boards drawn in their card styles (giftrules.js CARD_STYLES), one after another. The first is the default style
 // (친구들) on a birthday: it is the one drawn before anything else and the only one under reduced motion. The other two are the styles
 // with the lightest fonts (픽셀: one face, 케이크: Jua again plus two), so the turning adds about 70 KB, asked for one turn ahead.
+// notes (2026-11-29, growth plan module 3): two rolling-paper lines shown beside each board (index.html .hpaper, landing.js), so the
+// preview says friends join; the first board's are in the static markup too. Made-up names, like the boards'.
+const notes = (...a) => Object.freeze(a.map(([nick, txt]) => Object.freeze({ nick, txt })));
 export const HERO = Object.freeze([
-  Object.freeze({ occ: 'bday', cs: 'friends', to: '지민', from: '친구들', msg: '태어나 줘서 고마워!', n: 12 }),
-  Object.freeze({ occ: 'pass', cs: 'pixel', to: '서준', from: '스터디 친구들', msg: '고생 많았어, 정말 축하해!', n: 8 }),
-  Object.freeze({ occ: 'thanks', cs: 'cake', to: '엄마', from: '막내', msg: '언제나 고마워요', n: 5 }),
+  Object.freeze({ occ: 'bday', cs: 'friends', to: '지민', from: '친구들', msg: '태어나 줘서 고마워!', n: 12, notes: notes(['민지', '생일 축하해!'], ['도윤', '오늘 주인공은 너야']) }),
+  Object.freeze({ occ: 'pass', cs: 'pixel', to: '서준', from: '스터디 친구들', msg: '고생 많았어, 정말 축하해!', n: 8, notes: notes(['하린', '합격 진짜 축하해!'], ['지호', '이제 같이 놀자']) }),
+  Object.freeze({ occ: 'thanks', cs: 'cake', to: '엄마', from: '막내', msg: '언제나 고마워요', n: 5, notes: notes(['아빠', '우리도 고마워요'], ['누나', '엄마 사랑해요']) }),
 ]);
 export const HERO_MS = 3800; // one board's turn
 export const HERO_FADE_MS = 600;

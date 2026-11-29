@@ -844,6 +844,17 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   #boot .screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .6s ease; }
   #boot .screen canvas.on { opacity: 1; }
   #boot .hero figcaption { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+  /* The rolling-paper notes by the board (2026-11-29): small paper slips over the screen's top right and bottom left corners, off the board's
+     own words, floating a little (none under reduced motion). Solid paper and ink: no blur, no shadow text. */
+  #boot .hero { position: relative; }
+  #boot .hpapers { position: absolute; inset: 0; pointer-events: none; }
+  #boot .hpaper { position: absolute; margin: 0; max-width: 46%; padding: 6px 10px; border-radius: 10px; background: #fffaf0; color: #2a2118; font: 600 12px/1.35 var(--font); word-break: keep-all; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); transition: opacity .4s ease; animation: hpaperFloat 4.6s ease-in-out infinite; }
+  #boot .hpaper b { display: block; font-weight: 800; font-size: 12px; color: #8a5100; }
+  #boot .hpaper.p1 { left: -6px; bottom: 18px; transform: rotate(-3deg); }
+  #boot .hpaper.p2 { right: -6px; top: -10px; transform: rotate(2.5deg); animation-delay: -2.3s; }
+  #boot .hpaper.off { opacity: 0; }
+  @keyframes hpaperFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+  @media (prefers-reduced-motion: reduce) { #boot .hpaper { animation: none; transition: none; } }
   @keyframes heroSheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
   @media (prefers-reduced-motion: reduce) { #boot .screen::after { animation: none; } #boot .screen canvas { transition: none; } }
   #boot h1 { margin: 16px 0 6px; font: 800 24px/1.3 var(--font); letter-spacing: -.025em; color: var(--text); word-break: keep-all; text-wrap: balance; } /* the gift headline */
@@ -2147,18 +2158,23 @@ const CLARITY_ID = '';
     <!-- The landing (2026-11-29, gift first): a gift board on a night street, drawn with the card styles (landing.js), before any 3D. -->
     <figure class="hero" aria-label="선물 전광판 미리보기">
       <div class="screen"><canvas id="heroA" width="1024" height="576" aria-hidden="true"></canvas><canvas id="heroB" width="1024" height="576" aria-hidden="true"></canvas></div>
+      <!-- 2026-11-29 (growth plan module 3): two rolling-paper notes by the board, so the preview says friends join (landing.js turns them with
+           the board, landingrules.js HERO notes). In the markup for the first paint; decoration only. -->
+      <div class="hpapers" aria-hidden="true"><p class="hpaper p1" id="heroP1"><b>민지</b>생일 축하해!</p><p class="hpaper p2" id="heroP2"><b>도윤</b>오늘 주인공은 너야</p></div>
       <figcaption id="heroCap">생일 · 친구들 카드</figcaption>
     </figure>
     <div class="card">
-      <h1>타임스퀘어 전광판에 소중한 사람의 이름을 띄워 주세요</h1>
-      <p class="tag">세 단계로 만들고, 15초 축하 영상과 친구들의 롤링페이퍼까지 함께 선물해요. 24시간 동안 무료로 걸려요.</p>
+      <!-- 2026-11-29 (growth plan module 3, owner-approved): the gift is made together. Only what is true: 3 people light the neon and the
+           fireworks (crowdrules.js CROWD.t2), 10 put it on the main tower (CROWD.t3: a free minute, else the gold badge); no promise of seconds, no price. -->
+      <h1>친구들과 함께 타임스퀘어 전광판을 선물하세요</h1>
+      <p class="tag">축하가 모일수록 전광판이 화려해지고, 10명이 모이면 메인 타워에 올라가요 (24시간 무료)</p>
       <!-- One clear first step: the gift, in the accent. 내 전광판 under it, quieter. The 3D plaza is a quiet link: nothing of it loads until it
            is tapped (main.js loadPlaza; without scripts the link itself asks for it, ?plaza=1). 준비 중인 기능 stays out (landingrules.js
            ENABLE_COMING_SOON). -->
       <nav class="bootcta" aria-label="만들기">
         <a class="bootbtn gift" href="/gift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="4" rx="1"/><path d="M5.5 13V19.5A1 1 0 0 0 6.5 20.5H17.5A1 1 0 0 0 18.5 19.5V13"/><path d="M12 9V20.5"/><path d="M12 9C10.5 6.5 7.5 5 7 7C6.6 8.6 9.5 9 12 9"/><path d="M12 9C13.5 6.5 16.5 5 17 7C17.4 8.6 14.5 9 12 9"/></svg>무료로 전광판 선물하기</a>
         <a class="bootbtn me" href="/gift?me=1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 8L11.2 12.15L15.68 12.49L12.26 15.4L13.32 19.76L9.5 17.4L5.68 19.76L6.74 15.4L3.32 12.49L7.8 12.15Z"/><path d="M13.5 8.5L20 3.5"/><path d="M17 11L21 8"/><path d="M11.5 6L15 3"/></svg>내 전광판 만들기</a>
-        <div class="bootlinks"><a class="bootdisc" href="/discover">타임스퀘어 전광판 둘러보기</a><a class="boot3d" id="boot3d" href="/?plaza=1">3D 광장 들어가기</a><a class="bootsoon" href="/discover#soon" hidden>준비 중인 기능</a></div>
+        <div class="bootlinks"><a class="bootdisc" href="/discover">다른 사람들 전광판 둘러보기</a><a class="boot3d" id="boot3d" href="/?plaza=1">3D 광장 들어가기</a><a class="bootsoon" href="/discover#soon" hidden>준비 중인 기능</a></div>
       </nav>
       <div class="bootlive" id="bootLive" hidden><div id="bootSeason" hidden></div><div id="bootWish" hidden></div><div id="bootKing" hidden></div><div id="bootStat" hidden></div></div>
       <div class="prog" aria-hidden="true" hidden><i id="bootBar"></i></div>

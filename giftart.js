@@ -12,7 +12,7 @@ import { OCCASIONS, GIFT_THEMES, CER_TEXT, toLine, isMe } from './giftrules.js';
 import { ICONS } from './uiicons.js?v=202611291248';
 import { drawCard, cardReady, onBoards, loadBoard } from './boards/index.js?v=202611291248';
 import { paintScene } from './giftscene.js?v=202611291248';
-import { paintCrowd, crowdTierOf } from './crowdart.js?v=202611291248';
+import { paintCrowd, crowdTierOf, paintJoin } from './crowdart.js?v=202611291248';
 export { cardReady, onBoards, loadBoard };
 
 export const GIFT_SANS = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
@@ -207,11 +207,14 @@ export function paintTeaser(canvas, t = {}) {
 
 // The link-preview card (og:image): 1200 x 630 JPEG, under 300 KB, in the board's card style with its fonts (waited for, up to a few
 // seconds: the card is uploaded once and kept). -> Blob | null.
+// 2026-11-29 (growth plan module 3): once a friend joined, the small "친구 N명 참여" pill in the top left (crowdart.js paintJoin), on this
+// card only (the tier frame and badge come from paintGift as everywhere). cardsync.js draws and uploads it again when the board climbs.
 export async function giftCardJpeg(g) {
   if (typeof document === 'undefined') return null;
   await cardReady(g, 5000);
   const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 630;
   paintGift(cv, g, { brand: true });
+  paintJoin(cv, g);
   for (const q of [0.86, 0.76, 0.66]) {
     const b = await new Promise((r) => { try { cv.toBlob(r, 'image/jpeg', q); } catch { r(null); } });
     if (b && b.size <= 290000) return b;

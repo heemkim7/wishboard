@@ -1949,7 +1949,9 @@ describe('B2C: 내 전광판, DISCOVER, the nudge', () => {
     } finally { P.done(); }
   });
   it('the maker sends the teaser card (no line) beside the full one', () => {
-    assert.match(src('giftpage.js'), /'\/card\?t=1'/); assert.match(src('giftpage.js'), /giftCardJpeg\(teaserCard\(/);
+    // 2026-11-29 (growth plan module 3): both uploads are cardsync.js's now (drawn again when the board climbs, test/module3.test.mjs)
+    assert.match(src('cardsync.js'), /'\/card\?' \+ \(t \? 't=1&' : ''\) \+ 'c=' \+ due\.ct/); assert.match(src('cardsync.js'), /put\(teaserCard\(g, now\), true\)/);
+    assert.match(src('giftpage.js'), /cardSync\(r\.gift, null, \{ token, now: now\(\), fresh: true \}\);/);
   });
   it('the header fits a 320-375px phone: the brand\'s small words go under 400px', () => {
     assert.match(src('gift.html'), /@media \(max-width: 400px\) \{ \.brand small \{ display: none; \} \}/);

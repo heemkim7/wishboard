@@ -4,6 +4,7 @@
 import { GIFT, GIFT_ID, GIFT_SCREENS, OCCASIONS, OCC_KEYS, CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, TIERS, TIER_NOTE, TIER_ASK, won, giftFault, paperFault, startChoices, windowText, dayText, hourText, clockText, plazaLook, kstDay, addDays, countdown, dDay, refOf, keptRef, cpLen, norm, windowFor, replyDraft, replyLabel, PLAZA_BTN, videoFirst, CER_TEXT, cerStart, cerButton, cerInvite, cerShareLine, cerBackWhy, cerDebugStart, pageLook, hiddenWords, visitorShareText, GIFT_PICK, ME_KINDS, isMe, toLine, boardTitle, cut, filmMark, teaserCard, spanText, dayStart } from './giftrules.js';
 import { TOWER, TOWER_ERR, towerCard as towerState, towerClock, towerLook, friendsText, towerBands, towerBandOf } from './towerrules.js';
 import { paintGift, paintStreet, giftCardJpeg, onBoards, loadBoard } from './giftart.js?v=202611291248';
+import { cardSync } from './cardsync.js?v=202611291248'; // the link card follows the board's tier (2026-11-29, growth plan module 3)
 import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611291248';
 import { filmWords } from './filmrules.js?v=202611291248'; // the share sheet's words for a film file (2026-11-29)
 import { icon } from './uiicons.js?v=202611291248';
@@ -546,9 +547,9 @@ function maker({ re: answers = '', ...prefill } = {}) {
     if (re) history.replaceState(null, '', '/gift'); // the reply is hung: going back to this maker starts an ordinary board
     history.pushState(null, '', '/g/' + r.id);
     owner(r.gift, { fresh: true, mine: r.mine, media: !!r.media, signNudge: !!re }); // a reply hung by a guest: 계정에 남겨 두기 on its page
-    giftCardJpeg(r.gift).then(async (jpg) => { const tok = await token(false); if (jpg && tok) fetch('/rt/gift/' + r.id + '/card', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'image/jpeg' }, body: jpg }).catch(() => { }); });
-    // The teaser card (the name and when, never the line): what a link preview shows until the reveal (giftsrv.js cardGet).
-    giftCardJpeg(teaserCard(r.gift, now())).then(async (jpg) => { const tok = await token(false); if (jpg && tok) fetch('/rt/gift/' + r.id + '/card?t=1', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'image/jpeg' }, body: jpg }).catch(() => { }); });
+    // The link card and the teaser card (the name and when, never the line: what a link preview shows until the reveal, giftsrv.js
+    // cardGet), drawn at the board's tier; cardsync.js draws them again on a later visit once the board has climbed.
+    cardSync(r.gift, null, { token, now: now(), fresh: true });
   } },
   // 2026-11-29 (하8): the buttons are the card's last row (the refusal line, the free hour and the rules above them), so the held foot is
   // the card's own foot with its rounded corners, never a band in the middle of the card.
@@ -614,7 +615,7 @@ async function board() {
       try {
         const r = await fetch('/rt/gift/' + g.id, { headers: { authorization: 'Bearer ' + tok }, cache: 'no-store' }).then((x) => x.json());
         if (r?.hard) HARD = true;
-        if (r?.own) { if (asked) addMine(g.id); return owner(r.gift, { mine: r.mine, media: !!r.media }); }
+        if (r?.own) { if (asked) addMine(g.id); cardSync(r.gift, r.mine?.card, { token, now: now() }); return owner(r.gift, { mine: r.mine, media: !!r.media }); }
       } catch { /* the public page */ }
     }
   }

@@ -39,20 +39,22 @@
 <div id="card">
   <div class="copy">
     <div class="brand"><i></i>WISH BOARD</div>
-    <h1><em>타임스퀘어 전광판</em>에<br />소중한 사람의 이름을<br />띄워 주세요</h1>
-    <p class="sub">15초 축하 영상과 친구들의 롤링페이퍼까지<br />함께 선물해요. <b><span class="free-h">24시간</span> 무료</b>로 걸려요.</p>
+    <!-- 2026-11-29 (growth plan module 3): the landing's headline and sub copy (index.html #boot). og.jpg is baked from this by
+         tools/build-og.mjs (Chrome): until it is baked again it shows the earlier words, which are still true. -->
+    <h1>친구들과 함께<br /><em>타임스퀘어 전광판</em>을<br />선물하세요</h1>
+    <p class="sub">축하가 모일수록 전광판이 화려해지고,<br />10명이 모이면 메인 타워에 올라가요. <b>(<span class="free-h">24시간</span> 무료)</b></p>
   </div>
   <div class="board"><canvas id="c1" width="1024" height="576"></canvas></div>
   <div class="cap">생일 · 친구들 카드</div>
-  <div class="ticker"><span>타임스퀘어 거리 전광판 <span class="screens">68</span>곳 · <span class="free-h">24시간</span> 무료 · 15초 축하 영상 · 친구들의 롤링페이퍼 · WISH BOARD</span></div>
+  <div class="ticker"><span>가상 타임스퀘어 전광판 · <span class="free-h">24시간</span> 무료 · 친구와 함께 만드는 15초 축하 영상 · WISH BOARD</span></div>
 </div>
 <script type="module">
   import { GIFT, GIFT_SCREENS, OCCASIONS, CARD_STYLES, spanText } from '/giftrules.js';
   import { HERO } from '/landingrules.js';
   import { cardReady, drawCard } from '/boards/index.js';
-  // The free window and the screens in the product's own numbers (giftrules.js), not the words typed above.
+  // The free window in the product's own number (giftrules.js), not the words typed above. 2026-11-29: the ticker says what the gift is
+  // (value words), no longer how many screens there are.
   for (const el of document.querySelectorAll('.free-h')) el.textContent = spanText(GIFT.hours);
-  document.querySelector('.screens').textContent = String(GIFT_SCREENS.length);
   // The landing's first board (made-up names, the day's own soft line).
   const G = HERO[0];
   document.querySelector('.cap').textContent = `${OCCASIONS[G.occ].name} · ${CARD_STYLES[G.cs].name} 카드`;
