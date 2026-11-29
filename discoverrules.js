@@ -1,7 +1,7 @@
 // /discover (둘러보기, 2026-11-27): the pure rules of a read-only page without the 3D plaza. Its items come only from what the plaza already reads
 // and caches: /rt/world (boards, the gifts up now, the wish board) and /rt/wishes (today's wishes). No new DO call per visit.
 //   gift   a gift board hanging now whose owner turned DISCOVER on (dc: 1 in the world entry; giftsrv.js discover). Off by default.
-//   board  a plaza board a person keeps lit now (holder guest: / user:, lit_until or expires_at ahead)
+//   board  a plaza board a person keeps lit now (holder guest: / user:, lit_until or expires_at ahead); th its bg_theme (plazacard.js colours)
 //   wish   a wish of today (the top, the recent, the world's wish board; once each)
 // Popularity only orders a list (never a rank or a count on the page). When a tab has fewer real items than DISCOVER.min (the plaza's own
 // public threshold, ftue.js PUBLIC_MIN.wishes), the page adds seasonal samples in a section of their own, labelled SAMPLE_LABEL, never
@@ -34,7 +34,7 @@ export function discoverItems({ world = null, wishes = null, now = Date.now() } 
   for (const b of arr(world?.billboards)) {
     if (!b || !SLOT.test(String(b.slot_id || '')) || !/^(guest|user):/.test(String(b.holder_id || '')) || !(ms(b.lit_until || b.expires_at) > now)) continue;
     const lines = [b.line1, b.line2, b.line3].map((s) => str(s, 24)).filter(Boolean), name = str(b.holder_name, 16);
-    out.push({ kind: 'board', id: String(b.slot_id), occ: '', th: '', chip: '가상 타임스퀘어 전광판', big: lines[0] || name || '빈 전광판', line: lines.slice(1).join(' · '), by: name ? 'by ' + name : '',
+    out.push({ kind: 'board', id: String(b.slot_id), occ: '', th: str(b.bg_theme, 16), chip: '가상 타임스퀘어 전광판', big: lines[0] || name || '빈 전광판', line: lines.slice(1).join(' · '), by: name ? 'by ' + name : '',
       heat: Math.max(0, (Number(b.views) || 0) + (Number(b.cheers) || 0)), at: ms(b.updated_at), view: '/?focus=' + b.slot_id, page: '/rt/card/' + b.slot_id, heart: '', make: '/gift' });
   }
   const seen = new Set();
