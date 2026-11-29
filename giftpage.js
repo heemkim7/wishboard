@@ -15,6 +15,8 @@ import { soonBlock } from './soon.js?v=202611291248'; // 출시 예정: the four
 import { ENABLE_COMING_SOON } from './soonrules.js'; // 2026-11-29: the one switch of the landing and /discover; the owner page follows it too
 import { makerTouch, madeBoard, paperSent, makeAfterSign, linkShared, videoMade, videoKept } from './funnel.js?v=202611291248'; // the funnel's /rt/event steps (plaza-account.js FUNNEL)
 import { CROWD, crowdProgress, crowdLine } from './crowdrules.js'; // 협동 승격 (2026-11-29): the Worker bundles it, so no query
+import { DOOR, doorShows } from './doorrules.js'; // 업그레이드 카드 (2026-11-29, a fake door): the Worker bundles it, so no query
+import { doorSeen, doorClick, doorWaited } from './funnel.js?v=202611291248'; // its three funnel steps
 
 const $app = document.getElementById('app');
 // Opened over the plaza (gift.js, ?in=1 in a frame): links into the plaza tell the plaza instead of loading a second one in the frame.
@@ -686,7 +688,7 @@ function owner(g, { fresh = false, mine: extra = null, media = false, signNudge 
   // audit: the switch was off and the owner page still showed the four cards).
   const side = h('div', { class: 'sticky' }, head);
   put(top(ME), h('div', { class: 'cols' }, side,
-    h('div', {}, replyCard, shareCard, videoCard(g), paidCard(g, extra?.ladder), more, ENABLE_COMING_SOON && fresh ? soonBlock({ src: ME ? 'me' : 'owner' }) : null)), foot());
+    h('div', {}, replyCard, shareCard, doorCard(g, { fresh, perks: extra?.perks }), videoCard(g), paidCard(g, extra?.ladder), more, ENABLE_COMING_SOON && fresh ? soonBlock({ src: ME ? 'me' : 'owner' }) : null)), foot());
   holdSide(side);
 }
 // 어디에 걸리나, on a board's own pages: the screen by its plaza name and where it stands, the window, the board drawn on the street, and the
@@ -1586,6 +1588,96 @@ function paperDone(g, r, pn0 = 1) {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault?.(); first.focus(); }
   });
   $app.append(bg); CSHEET = api;
+  try { head.focus({ preventScroll: true }); } catch { /* read in order */ }
+  return api;
+}
+
+// ---- 업그레이드 카드 (doorrules.js; 성장 계획 모듈 4-2, a fake door, 2026-11-29, the owner approved it) ------------------------------------
+// One quiet card right under the 링크 보내기 card (its progress and its gold 공유하기 stay the one gold thing of the view): "기다리지 않고 바로
+// 타임스퀘어 메인 타워로 올릴까요?", the three perks a paid order puts on a board, an outline "3,900원으로 업그레이드" and, in sight on the card,
+// that payment is not open. Only while /rt/config carries door (FAKE_DOOR_ON=1) and not pay: with pay on, paidCard's real ladder is the card
+// (doorShows). Right after making and on later visits (where fresh | owner), 내 전광판 too; never on the recipient's page. The press takes
+// no money and buys nothing: it opens doorSheet. Kept apart from the rest of the page (one call in owner()), colours in gift.html's third
+// <style>. The one /rt/config read of this page view (DOOR_CFG; paidCard asks through payclient.js as before).
+let DOOR_CFG = null;
+const doorCfg = () => (DOOR_CFG ||= fetch('/rt/config', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+function doorCard(g, { fresh = false, perks = [] } = {}) {
+  const box = h('section', { class: 'card door', hidden: true, 'aria-labelledby': 'door-t' });
+  doorCfg().then((cfg) => {
+    if (!box.isConnected || !doorShows(cfg, g, now(), perks)) return;
+    const where = fresh ? 'fresh' : 'owner';
+    const go = h('button', { class: 'btn door-go', type: 'button', 'aria-describedby': 'door-n' }, DOOR.button);
+    go.addEventListener('click', () => { doorClick(where, g.ct); doorSheet(g, where, go); }); // every press counts
+    box.replaceChildren(h('h2', { id: 'door-t', text: DOOR.title }),
+      h('ul', { class: 'dlist' }, ...DOOR.items.map((x) => h('li', {}, icon(x.icon), h('span', {}, h('b', { text: x.big }), h('small', { text: x.small }))))),
+      go, h('p', { class: 'fine dnote', id: 'door-n', text: DOOR.disclose }));
+    box.hidden = false;
+    // Seen: half of the card on screen, once per page view (funnel.js doorSeen); where there is no IntersectionObserver, shown is seen.
+    if (typeof IntersectionObserver === 'function') {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); if (box.isConnected) doorSeen(where, g.ct); } }, { threshold: 0.5 });
+      io.observe(box);
+    } else doorSeen(where, g.ct);
+  }).catch(() => { });
+  return box;
+}
+// The sheet the card's button opens: "정식 업그레이드는 준비 중이에요. 열리면 알려 드릴까요?", that no money moves, the advertising consent box
+// (the ladder's, for the upgrade), [열리면 알림 받기] (gold, off until the box is ticked) and [괜찮아요]. 열리면 알림 받기 is the ladder's path:
+// "알림 켜는 중…" at once (aria-busy), push.js through pushOn (its 8-second budget, its test notification, its honest lines when it cannot),
+// then POST /rt/gift/<id>/interest { act: 'door', consent: true } (gi t 9 against this account or guest). Only when both went through:
+// "알림을 신청했어요" and the funnel's waitlist step (funnel.js doorWaited); anything else says why in one line and the button is there again. This browser
+// remembers a sign-up (kts_gint door) and says so the next time. Closed by its ✕, a tap outside it, Escape (never the plaza frame's) or
+// 괜찮아요; the focus goes to its title on open, Tab goes round inside it and the focus comes back to the card's button (as paperDone does).
+let DSHEET = null;
+function doorSheet(g, where, from = null) {
+  DSHEET?.close(); CSHEET?.close();
+  const flags = json('kts_gint', {}), had = !!(flags && flags.door);
+  const msg = h('p', { class: 'okmsg', role: 'status' });
+  const x = h('button', { class: 'btn sm cx', type: 'button', 'aria-label': DOOR.close }, icon('close'));
+  const head = h('p', { class: 'ctitle', id: 'dsheet-t', tabindex: '-1', text: DOOR.ask });
+  const ok = h('input', { type: 'checkbox', id: 'door-ok' });
+  const go = h('button', { class: 'btn gold', type: 'button', disabled: true }, icon('bell'), DOOR.go);
+  const no = h('button', { class: 'btn', type: 'button' }, DOOR.no);
+  const shut = h('button', { class: 'btn', type: 'button' }, DOOR.close);
+  const body = h('div', { class: 'dbody' });
+  const doneView = (line) => { body.replaceChildren(h('p', { class: 'clevel', role: 'status' }, icon('checkCircle'), DOOR.done), h('p', { class: 'sub', text: line }), h('div', { class: 'cacts' }, shut)); };
+  if (had) body.replaceChildren(h('p', { class: 'sub', text: DOOR.already }), h('div', { class: 'cacts' }, shut));
+  else body.replaceChildren(h('p', { class: 'sub', text: DOOR.askSub }), h('label', { class: 'dok', for: 'door-ok' }, ok, h('span', { text: DOOR.consent })), h('div', { class: 'cacts' }, go, no), msg);
+  ok.addEventListener('change', () => { if (go.getAttribute('aria-busy') !== 'true') go.disabled = !ok.checked; });
+  let busy = false;
+  go.addEventListener('click', async () => {
+    if (busy || go.disabled) return; busy = true;
+    go.disabled = true; go.setAttribute('aria-busy', 'true'); go.replaceChildren(icon('bell'), DOOR.busy); say(msg, '');
+    const again = (line) => { busy = false; go.setAttribute('aria-busy', 'false'); go.replaceChildren(icon('bell'), DOOR.go); go.disabled = !ok.checked; say(msg, line); };
+    const tok = await token(false);
+    const r = tok ? await pushOn(tok) : { ok: false, hint: '잠시 뒤에 다시 해 주세요.' };
+    if (!r.ok) return again(r.hint);
+    const s = await post('/rt/gift/' + g.id + '/interest', { act: 'door', consent: true });
+    if (!s.ok) return again(s.error || DOOR.fail);
+    const f = json('kts_gint', {}), keep = f && typeof f === 'object' && !Array.isArray(f) ? f : {};
+    keep.door = 1; ls.set('kts_gint', JSON.stringify(keep));
+    doorWaited(where, g.ct);
+    doneView(DOOR.doneLine + (r.tested ? DOOR.tested : ''));
+    try { shut.focus({ preventScroll: true }); } catch { /* read in order */ }
+  });
+  const sheet = h('div', { class: 'csheet dsheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsheet-t' }, x, head, body);
+  const bg = h('div', { class: 'csheet-bg dsheet-bg' }, sheet);
+  const close = () => {
+    if (!bg.isConnected) return;
+    bg.remove(); if (DSHEET === api) DSHEET = null;
+    try { if (from && from.isConnected) from.focus({ preventScroll: true }); } catch { /* the page keeps the focus */ }
+  };
+  const api = { close, sheet: bg };
+  for (const b of [x, no, shut]) b.addEventListener('click', close);
+  bg.addEventListener('click', (e) => { if (e.target === bg) close(); }); // outside the sheet
+  const focusables = () => [x, ok, go, no, shut].filter((n) => n.isConnected && !n.hidden && !n.disabled);
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault?.(); e.stopPropagation?.(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const list = focusables(), first = list[0], last = list[list.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === head)) { e.preventDefault?.(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault?.(); first.focus(); }
+  });
+  $app.append(bg); DSHEET = api;
   try { head.focus({ preventScroll: true }); } catch { /* read in order */ }
   return api;
 }

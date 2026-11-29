@@ -7,6 +7,7 @@
 // networks, by source), the top 50: how the operator spots abuse (the terms let points gained by abuse be taken back).
 import { TIERS, OCCASIONS, windowText, kstDay, addDays } from './giftrules.js';
 import { SOON_SRC } from './soonrules.js';
+import { DOOR } from './doorrules.js'; // 업그레이드 카드 (2026-11-29): its 알림 신청 row is tier DOOR.t
 
 const $ = (id) => document.getElementById(id);
 function h(tag, props, ...kids) {
@@ -79,7 +80,7 @@ async function load() {
       h('span', { text: `이번 주(${mk.week.from} 월요일부터) ${mk.week.n}명 · 30일 안: 1개 ${mk.d30.one}명, 2개 이상 ${mk.d30.more}명 (남아 있는 보드 기준. 보드는 그날 7일 뒤 지워져요. 손님은 브라우저마다 따로 세요)` })) : null;
     const arms = $('giftArms'); arms.replaceChildren(...(makers ? [makers] : []), ...st.arms.map((a) => h('div', { class: 'hit' }, h('b', { text: a.lk ? '잠금(그날 공개)' : '바로 공개' }),
       h('span', { text: `보드 ${a.boards} · 보드당 방문자 ${a.boards ? (a.visitors / a.boards).toFixed(1) : 0} · 그날 방문자 ${a.dayVisitors} · 보드당 메시지 ${a.boards ? (a.lines / a.boards).toFixed(1) : 0} · 이어 만든 보드 ${a.kids} · 영상 ${a.videos}` }))),
-      h('div', { class: 'hit' }, h('b', { text: '알림 신청' }), h('span', { text: (st.optins || []).map((o) => `${TIERS[o.t]?.name || o.t} ${o.n}명(보냄 ${o.sent})`).join(' · ') || '없음' })));
+      h('div', { class: 'hit' }, h('b', { text: '알림 신청' }), h('span', { text: (st.optins || []).map((o) => `${o.t === DOOR.t ? DOOR.admin : TIERS[o.t]?.name || o.t} ${o.n}명(보냄 ${o.sent})`).join(' · ') || '없음' })));
     soonPaint(st.soon);
     const list = await api('/rt/admin/gift?day=' + (dayIn.value || kstDay()));
     const L = $('giftList');

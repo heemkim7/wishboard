@@ -14,6 +14,7 @@ import { ghostPacket } from './ts3d/walkers.js';
 import { LEAGUE, leagueBoard, leagueCut, weekEnds, botNick, leagueWeek as isoWeek } from './league.js';
 import { DARK, quietShift, darkNext, darkHours, darkText, litOf } from './dark.js';
 import { INVITE, invCode, newCode, inviteFault, inviteWaits, inviteOn, ipWide } from './invite.js';
+import { fakeDoorOn } from './doorrules.js'; // 업그레이드 카드 (2026-11-29): /rt/config door, only while FAKE_DOOR_ON is exactly "1"
 import { adTables, adIngest, adTenure, adRename, adForget, adReport } from './adreport.js';
 import { OPS_THEME_KEYS } from './seasons.js';
 import * as ops from './ops.js'; // 운영 장치: error reports, 문의하기, operator details, maintenance, /rt/health extras
@@ -3503,7 +3504,7 @@ async function accountApi(req, env, ctx, u) {
     const maint = await ops.maintFor(env, ctx, () => LVL.l), operator = ops.operatorFor(env); // maint: the isolate's copy (one DO call a minute at most); operator: OPERATOR_INFO
     // starter_fallback: this isolate has no list from the database (not asked yet, a failure, or no starter_slot_list): the page keeps
     // a list it already got from the database instead (balance.js setStarterSlots). A good list adds nothing.
-    return J({ ...(/^[\w-]{16,80}$/.test(kakao) ? { url: SUPA, key: ANON, kakao, starter: STARTER_C.list } : { url: SUPA, key: ANON, starter: STARTER_C.list }), ...(STARTER_C.good ? {} : { starter_fallback: true }), ...(inviteOn(env) ? { invite: true } : {}), ...(FORGET_C.yes ? { forget: true } : {}), ...(maint ? { maint } : {}), ...(operator ? { operator } : {}), ...(humanSite(env) ? { turnstile: humanSite(env) } : {}), ...(payPublic(env, u.hostname) ? { pay: payPublic(env, u.hostname) } : {}), ...(brandMark(env) !== BRAND_MARK_DEFAULT ? { mark: brandMark(env) } : {}) }); // mark: BRAND_WATERMARK_TEXT when it is not the default (the plaza's 15 s video: net.js loadConfig); invite: the master switch INVITE_ON; turnstile: the public site key, only with both Turnstile switches set
+    return J({ ...(/^[\w-]{16,80}$/.test(kakao) ? { url: SUPA, key: ANON, kakao, starter: STARTER_C.list } : { url: SUPA, key: ANON, starter: STARTER_C.list }), ...(STARTER_C.good ? {} : { starter_fallback: true }), ...(inviteOn(env) ? { invite: true } : {}), ...(fakeDoorOn(env) ? { door: true } : {}), ...(FORGET_C.yes ? { forget: true } : {}), ...(maint ? { maint } : {}), ...(operator ? { operator } : {}), ...(humanSite(env) ? { turnstile: humanSite(env) } : {}), ...(payPublic(env, u.hostname) ? { pay: payPublic(env, u.hostname) } : {}), ...(brandMark(env) !== BRAND_MARK_DEFAULT ? { mark: brandMark(env) } : {}) }); // mark: BRAND_WATERMARK_TEXT when it is not the default (the plaza's 15 s video: net.js loadConfig); invite: the master switch INVITE_ON; door: the 업그레이드 카드 (FAKE_DOOR_ON, doorrules.js; the owner page shows it only while pay is off); turnstile: the public site key, only with both Turnstile switches set
   }
   if (u.pathname === '/rt/event') {
     if (req.method !== 'POST') return J({ err: 'post' }, 405);
