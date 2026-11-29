@@ -97,12 +97,12 @@ describe('what the bar may show (filmrules.js filmLines, tickerOf)', () => {
     assert.equal(/\.fillText\(|getContext/.test(read('filmrules.js')), false, 'the rules draw nothing');
     assert.equal(/innerHTML|insertAdjacentHTML/.test(read('giftfilm.js') + read('filmrules.js')), false);
   });
-  it('at most 12, one line per name first (more friends in the bar), in the page\'s order', () => {
+  it('at most FILM_TICKER.max (6), one line per name first (more friends in the bar), in the page\'s order', () => {
     const many = [];
     for (let i = 0; i < 20; i++) many.push({ nick: i < 10 ? '같은이름' : '친구' + i, txt: '한 줄 ' + i });
     const got = R.filmLines(board({ paper: many }), AFTER);
     assert.equal(got.length, FILM_TICKER.max);
-    assert.equal(got.filter((x) => x.nick === '같은이름').length, 2, 'the first of the repeated name, then the rest fill up');
+    assert.equal(got.filter((x) => x.nick === '같은이름').length, 1, 'the repeated name once: other names first');
     assert.ok(got.every((x, i) => i === 0 || many.findIndex((m) => m.txt === x.txt) > many.findIndex((m) => m.txt === got[i - 1].txt)), 'in order');
   });
   it('tier 2+ with lines: the 합본 에디션; tier 1: the board\'s own message first, the lines after it plainly; nothing to say: no bar', () => {
@@ -357,5 +357,24 @@ describe('saving and sharing the film (giftpage.js saveVideo)', () => {
       assert.equal(vid.hidden, false, 'the stored video back in its place');
       assert.equal(P.all('canvas').some((n) => /^stage/.test(n.parent?.className)), false);
     } finally { P.done(); }
+  });
+});
+
+describe('2026-11-29 follow-up (owner "추천대로"): 6 lines a play, the pixel badge low', () => {
+  it('at most 6 lines; each later play shows the next 6, so every friend comes round', () => {
+    assert.equal(FILM_TICKER.max, 6);
+    const many = Array.from({ length: 14 }, (_, i) => ({ nick: '친구' + i, txt: '한 줄 ' + i }));
+    const g = board({ paper: many, pn: 15, ct: 3 });
+    const seen = new Set();
+    for (let r = 0; r < 3; r++) { const got = R.filmLines(g, AFTER, FILM_TICKER.max, r); assert.equal(got.length, 6); got.forEach((x) => seen.add(x.nick)); }
+    assert.equal(seen.size, 14, 'three plays cover all 14');
+    assert.deepEqual(R.filmLines(g, AFTER).map((x) => x.nick), R.filmLines(g, AFTER, 6, 0).map((x) => x.nick), 'the first play as before');
+    assert.deepEqual(R.filmLines(board(), AFTER, 6, 5).map((x) => x.nick), ['지수', '하늘', '준호'], 'few lines never rotate');
+    assert.equal(R.tickerOf(g, { now: AFTER, round: 1 }).items[0].nick, '친구6');
+  });
+  it('the ★ 메인 타워 badge sits bottom right on the pixel style only', () => {
+    const top = CA.badgeRect(1024, 576, 100), px = CA.badgeRect(1024, 576, 100, 'pixel'), cake = CA.badgeRect(1024, 576, 100, 'cake');
+    assert.equal(top.y, cake.y); assert.ok(top.y < 10);
+    assert.equal(px.x, top.x); assert.ok(px.y > 576 / 2 && px.y + px.h <= 576 - 10, 'inside the frame at the foot');
   });
 });

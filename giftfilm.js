@@ -89,7 +89,8 @@ export function createFilm(canvas, gift, opts = {}) {
   // page's clock (giftpage.js, the server's skew), so a line never shows before the reveal by this device's clock either.
   const nowOf = typeof opts.now === 'function' ? opts.now : Date.now;
   // (the tier too: a line that took the board to tier 2 while the page was open makes the next play the 합본 에디션)
-  const fresh = () => tickerFor(gift, { now: nowOf(), look: crowdLook(gift, { motion: true }), mark: opts.watermark !== false && filmMark(gift) });
+  let plays = -1; // each play shows the next window of friends' lines (filmrules.js filmLines round)
+  const fresh = () => tickerFor(gift, { now: nowOf(), look: crowdLook(gift, { motion: true }), mark: opts.watermark !== false && filmMark(gift), round: plays });
   let tick = fresh();
   let raf = 0, t0 = 0, playing = false, ended = false;
   const ends = new Set(); if (opts.onEnd) ends.add(opts.onEnd);
@@ -211,7 +212,7 @@ export function createFilm(canvas, gift, opts = {}) {
   }
   return {
     canvas, draw,
-    play() { cancelAnimationFrame(raf); tick = fresh(); ended = false; playing = true; t0 = performance.now(); raf = requestAnimationFrame(frame); },
+    play() { cancelAnimationFrame(raf); plays++; tick = fresh(); ended = false; playing = true; t0 = performance.now(); raf = requestAnimationFrame(frame); },
     /** The bar as it stands (tickerOf's, or null), read again now; edition: the 합본 에디션 (tier 2+ with friends' lines). */
     ticker() { tick = fresh(); return tick.tk; },
     get edition() { return !!tickerFor(gift, { now: nowOf(), look: crowdLook(gift, { motion: true }), mark: false }).tk?.edition; },
@@ -233,8 +234,8 @@ export const HEAD_BAND = Object.freeze([0.15, 0.25]);
  * What paintTicker draws for board g: { tk (filmrules.js tickerOf, or null), hex (the tier's colour), mark (the channel plate: a free film),
  * word, host } plus the layouts it measures once per frame width. look: crowdart.js crowdLook (its tier and neon); now: the page's clock.
  */
-export function tickerFor(g, { now = Date.now(), look = crowdLook(g, { motion: true }), mark = filmMark(g), host = brandHost(), word = brandWord() } = {}) {
-  return { tk: tickerOf(g, { now, tier: look.tier }), hex: look.hex, mark: !!mark, word, host: brandHostText(host), fit: null, fitW: 0, plate: null, plateW: 0, tabW: 0 };
+export function tickerFor(g, { now = Date.now(), look = crowdLook(g, { motion: true }), mark = filmMark(g), host = brandHost(), word = brandWord(), round = 0 } = {}) {
+  return { tk: tickerOf(g, { now, tier: look.tier, round }), hex: look.hex, mark: !!mark, word, host: brandHostText(host), fit: null, fitW: 0, plate: null, plateW: 0, tabW: 0 };
 }
 /**
  * Paints the bar at film time t on a 2D context c (W x H, 9:16) for a tickerFor state s: the bar comes up at FILM_TICKER.t0 and its lines

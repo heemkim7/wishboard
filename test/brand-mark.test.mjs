@@ -59,8 +59,8 @@ describe('the brand mark on the films', () => {
     assert.equal(filmMark({}), true); assert.equal(filmMark({ clean: 1 }), false);
     // 2026-11-29 (growth plan module 2): the drawn film and the plaza video carry the mark as the channel plate of their bar of lines
     // (giftfilm.js paintTicker, test/film-ticker.test.mjs); the real video keeps the pill
-    assert.match(read('giftfilm.js'), /tickerFor\(gift, \{ now: nowOf\(\), look: crowdLook\(gift, \{ motion: true \}\), mark: opts\.watermark !== false && filmMark\(gift\) \}\)/);
-    assert.match(read('giftfilm.js'), /export function tickerFor\(g, \{ now = Date\.now\(\), look = crowdLook\(g, \{ motion: true \}\), mark = filmMark\(g\), host = brandHost\(\), word = brandWord\(\) \} = \{\}\)/);
+    assert.match(read('giftfilm.js'), /tickerFor\(gift, \{ now: nowOf\(\), look: crowdLook\(gift, \{ motion: true \}\), mark: opts\.watermark !== false && filmMark\(gift\)(, round: plays)? \}\)/);
+    assert.match(read('giftfilm.js'), /export function tickerFor\(g, \{ now = Date\.now\(\), look = crowdLook\(g, \{ motion: true \}\), mark = filmMark\(g\), host = brandHost\(\), word = brandWord\(\)(, round = 0)? \} = \{\}\)/);
     assert.match(read('gift.js'), /tickerFor\(g, \{ now: nowMs\(\), mark: filmMark\(g\), host: brandHost\(\) \}\)/);
     const real = read('realvideo.js');
     assert.match(real, /paintBrand\(g, W, H, brandHost\(\), GIFT_SANS\)/);

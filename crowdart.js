@@ -83,10 +83,12 @@ function star(c, x, y, r) {
 // 2026-11-29 (phone check): 38 tall at 3 down (was 44 at 5), so it clears the ticket style's number and the LED board's day label
 // under it; it sits on the frame's tube like a sticker on the corner.
 export const BADGE = Object.freeze({ h: 38, y: 3, pad: 14, font: 21, right: 22 });
-export function badgeRect(W, H, textW) {
+// cs 'pixel' (2026-11-29, owner "추천대로"): the bottom right instead, since its big title (STAGE CLEAR) runs into the top right corner.
+export const BADGE_LOW = Object.freeze(['pixel']);
+export function badgeRect(W, H, textW, cs = '') {
   const k = Math.min(W / 1024, H / 576), h = Math.round(BADGE.h * k), pad = BADGE.pad * k, s = h * 0.5;
-  const w = Math.round(pad * 2 + s + 7 * k + textW);
-  return { x: Math.round(W - w - BADGE.right * k), y: Math.round(BADGE.y * k), w, h };
+  const w = Math.round(pad * 2 + s + 7 * k + textW), low = BADGE_LOW.includes(String(cs || ''));
+  return { x: Math.round(W - w - BADGE.right * k), y: low ? Math.round(H - h - (BADGE.y + 14) * k) : Math.round(BADGE.y * k), w, h };
 }
 export const BADGE_TEXT = '메인 타워';
 
@@ -110,7 +112,7 @@ export function paintCrowd(canvas, g = {}) {
   for (const [x, y] of [[e, e], [W - e, e], [e, H - e], [W - e, H - e]]) twinkle(c, x, y, t * 1.5);
   if (L.badge) {
     c.font = `900 ${Math.max(9, Math.round(BADGE.font * k))}px ${CROWD_SANS}`;
-    const B = badgeRect(W, H, c.measureText(BADGE_TEXT).width), s = B.h * 0.5, P = BADGE.pad * k;
+    const B = badgeRect(W, H, c.measureText(BADGE_TEXT).width, g.cs), s = B.h * 0.5, P = BADGE.pad * k;
     c.fillStyle = '#5a3700'; rrect(c, B.x - 2 * k, B.y - 2 * k, B.w + 4 * k, B.h + 4 * k, (B.h + 4 * k) / 2); c.fill(); // a dark rim so it reads on any style
     c.fillStyle = CROWD_GOLD; rrect(c, B.x, B.y, B.w, B.h, B.h / 2); c.fill();
     c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(B.x + B.h * 0.4, B.y + 3 * k, B.w - B.h * 0.8, Math.max(1, 2 * k)); // a flat highlight line

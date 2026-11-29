@@ -18,8 +18,10 @@ export const FILM_SAFE = Object.freeze({ top: 0.15, bottom: 0.18 });
 // t0..t1: the bar comes up at t0 (over `rise` s) and the last line has gone by the bar's reading start at t1 (the film fades out from 14.5).
 // speed: the scroll in frame widths per second, the slowest and the fastest that still reads; `hard` the most it ever goes (then the lines
 // are as short as minTxt allows and a few may not pass). bottom, h, size: the bar's foot, its height and its type ([tier 1, 합본 에디션]).
+// max 6 (2026-11-29, owner "추천대로"): 12 lines of 60 letters had to be cut to 10 letters at full speed; 6 read whole. With more lines
+// than that, each play shows the next 6 (round: the play's number, filmLines rotates by round * max), so every friend comes round.
 export const FILM_TICKER = Object.freeze({
-  max: 12, t0: 1.0, rise: 0.5, t1: 14.3, minTxt: 10,
+  max: 6, t0: 1.0, rise: 0.5, t1: 14.3, minTxt: 10,
   speed: Object.freeze([0.24, 0.5]), hard: 0.9,
   bottom: 0.81, h: Object.freeze([0.052, 0.064]), tab: 0.03, size: Object.freeze([0.033, 0.04]),
 });
@@ -47,7 +49,7 @@ export function filmWords(g, edition = false) {
 }
 
 /** The friends' lines the film may show, in the page's order: [{ nick, txt }] (at most max; one line per name first, then the rest). */
-export function filmLines(g, now = Date.now(), max = FILM_TICKER.max) {
+export function filmLines(g, now = Date.now(), max = FILM_TICKER.max, round = 0) {
   if (!g || g.hide || !g.open || !Array.isArray(g.paper)) return [];
   if (Number(now) < revealAt(g)) return []; // never before the reveal, whatever the copy says
   const all = [];
@@ -55,6 +57,8 @@ export function filmLines(g, now = Date.now(), max = FILM_TICKER.max) {
     const txt = cut(p?.txt, GIFT.paper.txtMax); if (!txt) continue;
     all.push({ nick: cut(p?.nick, GIFT.paper.nickMax) || DEF_NICK, txt });
   }
+  const r = Math.max(0, Math.floor(Number(round) || 0));
+  if (r && all.length > max) { const o = (r * max) % all.length; all.push(...all.splice(0, o)); } // this play's window of lines
   const seen = new Set(), pick = new Set();
   all.forEach((x, i) => { const k = x.nick.toLowerCase(); if (pick.size < max && (x.nick === DEF_NICK || !seen.has(k))) { seen.add(k); pick.add(i); } });
   for (let i = 0; i < all.length && pick.size < max; i++) pick.add(i);
@@ -65,8 +69,8 @@ export function filmLines(g, now = Date.now(), max = FILM_TICKER.max) {
  * What the bar says, or null for no bar. tier: the board's tier as the painter draws it (giftfilm.js passes crowdart.js's, which a
  * localhost ?ct= may raise). -> { edition, label, items: [{ nick, txt, basic? }] } (basic: the board's own message).
  */
-export function tickerOf(g, { now = Date.now(), tier = crowdOf(g).ct } = {}) {
-  const lines = filmLines(g, now), edition = Number(tier) >= 2 && lines.length > 0;
+export function tickerOf(g, { now = Date.now(), tier = crowdOf(g).ct, round = 0 } = {}) {
+  const lines = filmLines(g, now, FILM_TICKER.max, round), edition = Number(tier) >= 2 && lines.length > 0;
   let items = lines;
   if (!edition) {
     const msg = g?.hide ? '' : cut(g?.msg, GIFT.msgMax);
