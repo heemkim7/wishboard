@@ -225,6 +225,11 @@ export const giftDb = {
     q.exec('create table if not exists grp(g text not null, m text not null, ip text not null, primary key(g, m, ip))');
     q.exec('create table if not exists gc(g text primary key, jpg blob not null, at integer not null)');
     q.exec('create table if not exists gct(g text primary key, jpg blob not null, at integer not null)'); // the teaser card before the reveal (2026-11-28)
+    // ct: the 협동 승격 tier the uploaded card was drawn at (2026-11-29, growth plan module 3): the owner's page draws it again when the
+    // board has climbed past it (ownerExtras card), and /g/<id>'s og:image carries it (?c=) so a link preview asks for the new picture.
+    // Cards uploaded before this column were drawn at tier 1 (the default).
+    try { q.exec('alter table gc add column ct integer not null default 1'); } catch { /* column already exists */ }
+    try { q.exec('alter table gct add column ct integer not null default 1'); } catch { /* column already exists */ }
     q.exec('create table if not exists gn(g text not null, net text not null, at integer not null, paid integer not null default 0, primary key(g, net))');
     q.exec('create table if not exists gt(m integer primary key, day text not null, g text not null unique, how text not null, uid text not null, at integer not null, hold integer not null default 0)');
     q.exec('create index if not exists gt_day on gt(day)');
@@ -359,6 +364,9 @@ export const giftDb = {
     row.pn = pnOf(q, row); // 협동 승격's participants: giftView carries pn and ct at once
     const t = q.exec('select m, how from gt where g = ? and hold = 0', row.id).toArray()[0]; // its main tower minute: giftView shows only m, the owner's read how too
     if (t) row.tw = { m: Number(t.m), how: String(t.how) };
+    // cd: the tiers of the uploaded link cards (0: none yet), the full one (c) and the teaser (t). Read in this same call (no call more).
+    const cd = q.exec('select (select ct from gc where g = ?) c, (select ct from gct where g = ?) t', row.id, row.id).toArray()[0] || {};
+    row.cd = { c: Number(cd.c) || 0, t: Number(cd.t) || 0 };
     if (withPaper) row.paper = q.exec("select id, nick, txt from gm where g = ? and st = 'live' order by at asc, rowid asc limit ?", row.id, GIFT.paper.max).toArray().map((r) => ({ id: String(r.id), nick: String(r.nick), txt: String(r.txt) }));
     return row;
   },
@@ -523,11 +531,13 @@ export const giftDb = {
     return { ok: true };
   },
   // teaser: the card without the line (giftrules.js teaserCard), served before the reveal (gct); else the full card (gc).
-  cardPut(q, id, uid, bytes, now = Date.now(), teaser = false) {
+  // ct: the tier the page says it drew (POST …/card?c=), never above the board's own (crowdOf of its participants now); 1 when not said.
+  cardPut(q, id, uid, bytes, now = Date.now(), teaser = false, ct = 1) {
     const g = this.get(q, id, now, false);
     if (!g || g.uid !== uid) return { ok: false, code: 'owner' };
-    q.exec('insert into ' + (teaser ? 'gct' : 'gc') + '(g, jpg, at) values(?, ?, ?) on conflict(g) do update set jpg = excluded.jpg, at = excluded.at', g.id, bytes, now);
-    return { ok: true };
+    const tier = Math.max(1, Math.min(crowdTier(g.pn), Math.floor(Number(ct)) || 1));
+    q.exec('insert into ' + (teaser ? 'gct' : 'gc') + '(g, jpg, at, ct) values(?, ?, ?, ?) on conflict(g) do update set jpg = excluded.jpg, at = excluded.at, ct = excluded.ct', g.id, bytes, now, tier);
+    return { ok: true, ct: tier };
   },
   cardGet(q, id, teaser = false) { const r = q.exec('select c.jpg from ' + (teaser ? 'gct' : 'gc') + " c join gb b on b.id = c.g where c.g = ? and b.st = 'live'", String(id || '')).toArray()[0]; return r?.jpg || null; },
   // A report from one network on the board (m '') or one of its lines. GIFT.report networks hide it. -> { ok, hidden, off? } (off: its main
@@ -1023,7 +1033,7 @@ const actorOf = async (req, k, env) => { try { return await k.resolveActor(env, 
 const isOwner = (g, actor) => !!(g && actor && g.uid === String(actor.id));
 // What only the owner's read carries. re: the first reply board's id while it can be opened (giftDb.get decides); never in the public view.
 // dc: the DISCOVER switch; ladder: the board's price arm ({ a, p }, giftrules.js ladderArm over GIFT_ARMS).
-const ownerExtras = (g, env) => ({ kids: g.kids, vd: g.vd, at: g.at, lk: g.lk, friends: Number(g.fr) || 0, dc: Number(g.dc) ? 1 : 0, ladder: ladderArm(g.id, env?.GIFT_ARMS), perks: perksOf(g.pk), ...(g.re ? { re: g.re } : {}), ...(g.tw ? { tw: g.tw } : {}) }); // tw: { m, how }, the main tower minute; friends: before the reveal too; perks: the paid perks on the board (giftrules.js PERK)
+const ownerExtras = (g, env) => ({ kids: g.kids, vd: g.vd, at: g.at, lk: g.lk, friends: Number(g.fr) || 0, dc: Number(g.dc) ? 1 : 0, ladder: ladderArm(g.id, env?.GIFT_ARMS), perks: perksOf(g.pk), ...(g.re ? { re: g.re } : {}), ...(g.tw ? { tw: g.tw } : {}), ...(g.cd ? { card: { c: g.cd.c, t: g.cd.t } } : {}) }); // card: the tiers its link cards were drawn at (0: none; cardsync.js draws them again); tw: { m, how }, the main tower minute; friends: before the reveal too; perks: the paid perks on the board (giftrules.js PERK)
 const actNo = async (k, env, id) => !!(k.actOk && !(await k.actOk(env, 'misc', id)));
 
 // ---- routes --------------------------------------------------------------------------------------------------------------
@@ -1463,12 +1473,14 @@ async function cardUp(req, env, id, k) {
   if (await hard(k, env)) return no('busy', 503);
   const got = await readBytes(req, CARD_MAX);
   if (got.big || !got.u8 || got.u8.length < CARD_MIN || got.u8[0] !== 0xff || got.u8[1] !== 0xd8) return no('vtype', 400);
-  const teaser = new URL(req.url).searchParams.get('t') === '1'; // ?t=1: the teaser card (no line), served before the reveal
-  let r = null; try { r = await giftM(env).giftCardPut(id, String(actor.id), got.u8, Date.now(), teaser); } catch { r = null; }
+  const sp = new URL(req.url).searchParams, teaser = sp.get('t') === '1'; // ?t=1: the teaser card (no line), served before the reveal
+  const ct = Math.max(1, Math.min(3, Math.floor(Number(sp.get('c'))) || 1)); // ?c=: the 협동 승격 tier the page drew it at (2026-11-29)
+  let r = null; try { r = await giftM(env).giftCardPut(id, String(actor.id), got.u8, Date.now(), teaser, ct); } catch { r = null; }
   if (!r) return no('down', 503);
   if (!r.ok) return no(r.code, 403);
   CARD.delete(id); CARD.delete(id + ':t');
-  return J({ ok: true });
+  ONE.delete(id); // this isolate's copy of the board carries the card's tier (cd): the next /g/<id> here names the new picture
+  return J({ ok: true, ...(r.ct ? { ct: r.ct } : {}) });
 }
 const CARD = new Map(); // id (or id:t, the teaser) -> { at, v: bytes | null }, 10 minutes per isolate, at most 60
 // GET card.jpg: the full card only from the board's reveal (giftrules.js revealAt); before it a redirect to card.jpg?t=1, the teaser card (or
@@ -1575,7 +1587,12 @@ export async function giftPage(req, env, ctx, u, k) {
   const view = live ? publicView(giftView(g, now), now) : null; // before the reveal: no line, no sender (the page is public and cached)
   const words = live ? giftShareText(view, now) : { title: down ? '잠시 뒤에 다시 열어 주세요 · WISH BOARD' : '선물 전광판 · WISH BOARD', text: down ? '지금은 광장이 붐벼요.' : '뉴욕 타임스퀘어를 본뜬 가상 광장에 친구를 위한 전광판을 ' + spanText(GIFT.hours) + ' 무료로 걸어 보세요.' };
   const desc = words.text; // giftShareText says the window and how long the page stays
-  const img = live ? origin + '/rt/gift/' + id + '/card.jpg' + (view.hide ? '?t=1' : '') : origin + OG_IMAGE; // ?t=1: the teaser card (a preview fetched now keeps no line)
+  // ?t=1: the teaser card (a preview fetched now keeps no line). ?c=: the tier that card was drawn at, from 2 (2026-11-29, growth plan
+  // module 3): a new picture is a new address, so KakaoTalk and the others fetch it again instead of keeping the tier-1 card. The card's own
+  // tier (cd, stored with the upload), not the board's: a board that climbed before its owner's page drew the card again keeps the old
+  // address until it is drawn (cardGet ignores c).
+  const cc = Number((view?.hide ? g?.cd?.t : g?.cd?.c) || 0), bust = cc >= 2 ? (view?.hide ? '&' : '?') + 'c=' + cc : '';
+  const img = live ? origin + '/rt/gift/' + id + '/card.jpg' + (view.hide ? '?t=1' : '') + bust : origin + OG_IMAGE;
   const meta = '<title>' + esc(words.title) + '</title><meta name="robots" content="noindex, nofollow"><meta name="description" content="' + esc(desc) + '">'
     + '<meta property="og:type" content="website"><meta property="og:site_name" content="WISH BOARD"><meta property="og:title" content="' + esc(words.title) + '"><meta property="og:description" content="' + esc(desc) + '">'
     + '<meta property="og:url" content="' + esc(origin + '/g/' + id) + '"><meta property="og:image" content="' + esc(img) + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'

@@ -564,7 +564,10 @@ function hasWebGL() {
   } catch { return false; }
 }
 // What the 2D way forward can name: the gift board, wish or board the address was opening (shown on the card, with its own page).
-const failInfo = () => ({ inApp: isInAppWebView(DEVICE.ua), android: isAndroid(DEVICE.ua), gb: DEEP_GB, wish: deepWish, focus: FOCUS ? slotName(FOCUS) : '', deep: PLAZA_AUTO });
+// 2026-11-29 (growth plan module 3): a ?focus= screen that holds a gift board up now (the world read's gifts) names that board too, so the
+// 2D way is its own page (15초 축하 영상 바로 보기); the box is drawn again when the read comes after the failure (ui.boot.failInfo).
+const focusGift = () => { if (!FOCUS || !Array.isArray(lastGifts)) return ''; const t = Date.now(); const g = lastGifts.find((x) => x && x.scr === FOCUS && GIFT_ID.test(String(x.id || '')) && !(Number(x.b) <= t)); return g ? g.id : ''; };
+const failInfo = () => ({ inApp: isInAppWebView(DEVICE.ua), android: isAndroid(DEVICE.ua), gb: DEEP_GB || focusGift(), wish: deepWish, focus: FOCUS ? slotName(FOCUS) : '', deep: PLAZA_AUTO });
 function loadPlaza(why) {
   if (plazaJob) return plazaJob;
   ui.boot.want(why);
@@ -1288,6 +1291,7 @@ function applyPlaza(remote) {
   world?.updateWorld(state);
   lastAds = remote.ads;
   lastGifts = remote.gifts;
+  if (FOCUS && !DEEP_GB) ui.boot.failInfo?.(failInfo()); // a 2D way already up for a ?focus= screen: its gift board's page, now known
   world?.setAds?.(paidAds(remote.ads, net.payOn)); // 광고 화면 (adsale.js adWorld checks it; a missing key is off and empty). No house ad unless PAY_ON (overlay.js paidAds)
   if (giftUi) giftUi.apply(remote.gifts); else world?.setGifts?.(remote.gifts); // 선물 전광판 up now (a missing key is none)
   ui.giftsIn?.(); // 오늘 할 일's cheer row: a gift board on a screen is something to cheer too

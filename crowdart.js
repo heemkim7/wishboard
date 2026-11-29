@@ -13,6 +13,8 @@
 // allocation, and the plaza's sparkles (crowdSparks) are a fixed table by graphics tier. prefers-reduced-motion: frame and badge only.
 // Pure apart from the canvas it is handed: no DOM, no network. A debug switch for a capture pass: ?ct=2 or ?ct=3 on localhost / 127.0.0.1
 // only raises every board's tier on this device (crowdTierOf); it does nothing on the public site.
+import { crowdJoinText } from './crowdrules.js'; // the link card's 친구 N명 참여 (2026-11-29): Worker-bundled, so no query
+
 export const CROWD_SANS = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
 // The neon by day (giftrules.js OCCASIONS keys): bright, saturated, and never the badge's gold, so tier 2 and tier 3 read apart.
 export const CROWD_NEON = Object.freeze({
@@ -191,4 +193,30 @@ export function paintNeonRect(c, x, y, w, h, hex, lw, alpha = 1) {
     c.globalAlpha = a * alpha; c.strokeStyle = col; c.lineWidth = Math.max(1, lw * m); c.strokeRect(x, y, w, h);
   }
   c.restore();
+}
+
+// ---- the link card's "친구 N명 참여" (2026-11-29, growth plan module 3) -------------------------------------------------------------
+// Only the link-preview JPEG gets it (giftart.js giftCardJpeg after paintGift), never the board itself, the plaza or the film: a preview in
+// a chat room says friends joined. The top left corner, mirroring the tier-3 badge on the right: a dark pill with a thin rim in the
+// board's neon (gold at tier 3) and white words, so it reads on all six styles and the LED board. '' (nothing drawn) while no friend joined.
+/** The pill's rectangle on a W x H card for words textW wide. -> { x, y, w, h }. */
+export function joinRect(W, H, textW) {
+  const k = Math.min(W / 1024, H / 576), h = Math.round(44 * k), pad = 18 * k, dot = 10 * k;
+  return { x: Math.round(22 * k), y: Math.round(5 * k), w: Math.round(pad * 2 + dot + 10 * k + textW), h };
+}
+/** Draws the pill for board g on canvas (g.pn: crowdrules.js crowdJoinText). -> the words drawn, or ''. */
+export function paintJoin(canvas, g = {}) {
+  const words = crowdJoinText(g?.pn);
+  if (!words) return '';
+  const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height, k = Math.min(W / 1024, H / 576), L = crowdLook(g);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  c.font = `800 ${Math.round(24 * k)}px ${CROWD_SANS}`;
+  const B = joinRect(W, H, c.measureText(words).width), rim = L.tier >= 2 ? L.hex : neonOf(g);
+  c.fillStyle = rim; rrect(c, B.x - 2 * k, B.y - 2 * k, B.w + 4 * k, B.h + 4 * k, (B.h + 4 * k) / 2); c.fill();
+  c.fillStyle = '#121016'; rrect(c, B.x, B.y, B.w, B.h, B.h / 2); c.fill();
+  c.fillStyle = rim; c.beginPath(); c.arc(B.x + 18 * k + 5 * k, B.y + B.h / 2, 5 * k, 0, Math.PI * 2); c.fill(); // a small lamp in the neon
+  c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillText(words, B.x + 18 * k + 10 * k + 10 * k, B.y + B.h / 2 + 1 * k);
+  c.restore();
+  return words;
 }

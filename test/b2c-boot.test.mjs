@@ -15,7 +15,7 @@ describe('the boot card (the landing)', () => {
     assert.match(cta, /<a class="bootbtn gift" href="\/gift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg>무료로 전광판 선물하기<\/a>/);
     assert.match(cta, /<a class="bootbtn me" href="\/gift\?me=1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg>내 전광판 만들기<\/a>/);
     assert.equal(/\p{Extended_Pictographic}/u.test(cta), false, 'no emoji');
-    assert.match(cta, /<a class="bootdisc" href="\/discover">타임스퀘어 전광판 둘러보기<\/a>/);
+    assert.match(cta, /<a class="bootdisc" href="\/discover">다른 사람들 전광판 둘러보기<\/a>/); // the owner's words (2026-11-29, growth plan module 3)
     assert.ok(html.indexOf('class="bootcta"') < html.indexOf('src="./main.js'), 'in the markup, not built by a script');
     assert.ok(boot.indexOf('class="bootcta"') < boot.indexOf('id="bootEnter"'), 'above the 3D entry');
     assert.equal((boot.match(/class="bootbtn gift"/g) || []).length, 1, 'one accent button');
@@ -26,13 +26,15 @@ describe('the boot card (the landing)', () => {
     assert.ok(boot.indexOf('class="bootdisc"') < boot.indexOf('id="boot3d"'));
     assert.match(html, /#boot \.boot3d, #boot \.bootsoon \{ color: var\(--muted\); \}/);
   });
-  it('says the gift first: who it is for, what comes with it, for how long; no price or pay word', () => {
+  // 2026-11-29 (growth plan module 3, owner-approved): the gift made together. The sub copy says what is true now: more friends make the
+  // board richer (crowdrules.js CROWD.t2) and CROWD.t3 people put it on the main tower; the free hours last.
+  it('says the gift first: made with friends, what grows with them, for how long; no price or pay word', () => {
     const h1 = /<h1>([\s\S]*?)<\/h1>/.exec(boot)?.[1] || '';
-    assert.equal(h1, '타임스퀘어 전광판에 소중한 사람의 이름을 띄워 주세요');
+    assert.equal(h1, '친구들과 함께 타임스퀘어 전광판을 선물하세요');
     assert.ok(boot.indexOf('<h1>') < boot.indexOf('class="bootcta"'), 'the headline comes before the buttons');
     const tag = /<p class="tag">([\s\S]*?)<\/p>/.exec(boot)[1];
-    assert.match(tag, /15초 축하 영상/); assert.match(tag, /롤링페이퍼/); assert.match(tag, /24시간 동안 무료/);
-    assert.equal(/10초|6시간|당신/.test(tag), false, 'only what is true: the maker is three steps, not ten seconds');
+    assert.equal(tag, '축하가 모일수록 전광판이 화려해지고, 10명이 모이면 메인 타워에 올라가요 (24시간 무료)');
+    assert.equal(/10초|6시간|당신|영구|소장/.test(boot), false, 'only what is true: the maker is three steps, not ten seconds; nothing kept forever');
     assert.equal(/출시 예정|관심 있어요|[0-9],[0-9]{3}원|결제|구매|유료/.test(boot), false, 'no card, price or pay word on the boot card');
   });
   it('the coming-soon entry stays out (landingrules.js ENABLE_COMING_SOON) but its link is kept for when it is on', () => {

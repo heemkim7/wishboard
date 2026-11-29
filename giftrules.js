@@ -10,7 +10,7 @@
 // A screen a player has lit keeps its own content: the plaza moves that screen's gifts to the least-loaded free screen
 // (placeGifts), so a gift is never hidden by a claim and never covers one.
 import { wishFault, wishNickFault } from './wish.js';
-import { crowdTier } from './crowdrules.js'; // 협동 승격 (2026-11-29): the view's participants and tier
+import { crowdTier, crowdFriends, CROWD } from './crowdrules.js'; // 협동 승격 (2026-11-29): the view's participants and tier
 import { markText, BRAND_MARK_DEFAULT } from './plaza-account.js'; // the films' watermark words (BRAND_WATERMARK_TEXT, 2026-11-29)
 
 // How long a free board hangs on its plaza screen (2026-11-29, the owner: 6 -> 24 hours, so a board sent at midnight is still up the
@@ -510,9 +510,16 @@ export function botAgent(ua) { const s = String(ua ?? '').trim(); return !s || B
 // says what is on the page and, truthfully, how long: the plaza screen for the board's own window (GIFT.hours for a new board), the page
 // and its 롤링페이퍼 until keepUntil (7 days after the day). g: the public view (publicView: before the reveal it has no line and no
 // sender, and these words never use either). now: the moment the preview is fetched.
+// 2026-11-29 (growth plan module 3, the owner's words made true): once a friend has joined (crowdrules.js crowdFriends: pn − 1 ≥ 1) the
+// title counts them ("친구 N명의 축하가 도착했어요"), and while the board still takes lines (until its window ends) the description asks for
+// one more: a line makes the board richer (tier 2 at CROWD.t2: neon and fireworks; tier 3 at CROWD.t3: the gold frame and badge) and at
+// CROWD.t3 people it goes up on the main tower (booked when a minute is free, else the gold badge: the owner calls both 메인 타워에 올라가요).
+// Before the reveal the day it opens comes first, as before; the count may show then, never the line or the sender. The hours are the
+// board's own window, 무료 only for a board with no paid perk in the view (a longer window than GIFT.hours, or the clean films).
 export function giftShareText(g, now = Date.now()) {
-  const to = String(g?.to || '') || '당신', me = isMe(g), a = Number(g?.a), b = Number(g?.b), t = Number(now);
-  const title = me ? `${to}님의 전광판이 타임스퀘어에 ${t >= a ? '걸렸어요' : '걸려요'} ✨` : `${to}님, 타임스퀘어 전광판에 축하 메시지가 도착했어요 ✨`;
+  const to = String(g?.to || '') || '당신', me = isMe(g), a = Number(g?.a), b = Number(g?.b), t = Number(now), friends = crowdFriends(g?.pn);
+  const title = friends ? (me ? `${to}님의 타임스퀘어 전광판에 친구 ${friends}명의 응원이 도착했어요 ✨` : `${to}님, 타임스퀘어 전광판에 친구 ${friends}명의 축하가 도착했어요 ✨`)
+    : me ? `${to}님의 전광판이 타임스퀘어에 ${t >= a ? '걸렸어요' : '걸려요'} ✨` : `${to}님, 타임스퀘어 전광판에 축하 메시지가 도착했어요 ✨`;
   const shown = me ? '친구들이 남긴 응원 메시지와 15초 영상을 지금 확인해 보세요.' : '친구들이 남긴 롤링페이퍼와 15초 축하 영상을 지금 확인해 보세요.';
   if (!validDay(g?.day) || !(a > 0) || !(b > a)) return { title, text: shown }; // no window to speak of (never a stored board)
   const keep = dayText(addDays(g.day, GIFT.keepDays)); // keepUntil is 00:00 the day after this one
@@ -521,6 +528,12 @@ export function giftShareText(g, now = Date.now()) {
     ? `${dayText(kstDay(rv))}${rv !== dayStart(g?.day) ? ' ' + clockText(rv) : ''}에 ${me ? '응원 메시지와 15초 영상이' : '친구들의 롤링페이퍼와 15초 축하 영상이'} 함께 열려요.`
     : shown;
   const span = spanText((b - a) / 36e5);
+  if (t < b) { // still taking lines (paperTakes): the invitation
+    const word = me ? '응원' : '축하', free = !g?.clean && b - a <= GIFT.hours * 36e5;
+    const ask = crowdTier(g?.pn) >= 3 ? `친구들이 모여 메인 타워 주인공이 된 전광판이에요! 지금 ${word} 한 줄을 더해 주세요.`
+      : `지금 ${word} 한 줄을 더하면 전광판이 더 화려해지고, ${CROWD.t3}명이 모이면 메인 타워에 올라가요!`;
+    return { title, text: (t < rv ? what + ' ' : '') + ask + ` (${span} ${free ? '무료 ' : ''}공개)` };
+  }
   const when = t >= b ? `광장 전광판에서는 내려왔고, 페이지와 ${me ? '응원 메시지' : '롤링페이퍼'}는 ${keep}까지 남아요.`
     : `${t >= a ? '지금 광장 전광판에 걸려 있어요' : `광장 전광판에 ${span} 걸려요`}(${windowText(a, b)}). 페이지와 ${me ? '응원 메시지' : '롤링페이퍼'}는 ${keep}까지 볼 수 있어요.`;
   return { title, text: what + ' ' + when };

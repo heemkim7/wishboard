@@ -25,6 +25,12 @@ export function crowdUp(a, b) {
   return t1 > t0 ? t1 : 0;
 }
 
+/** The friends who joined: the participants but the maker (pn 1 is the maker alone: 0). */
+export const crowdFriends = (n) => Math.max(0, Math.max(1, Math.floor(Number(n) || 0)) - 1);
+// 2026-11-29 (growth plan module 3): the small badge on the link card (giftart.js giftCardJpeg only, never the board itself) and the words
+// a link preview counts with. '' while no friend has joined.
+export const crowdJoinText = (n) => { const f = crowdFriends(n); return f ? `친구 ${f}명 참여` : ''; };
+
 /** The progress line under the bar. */
 export function crowdLine(n) {
   const p = crowdProgress(n);

@@ -4710,6 +4710,10 @@ export function createUI(root, hooks) {
   // The 2D way forward (main.js failInfo): no WebGL ('webgl'), the plaza module did not come ('load', with 다시 시도), or (a phone or an
   // in-app browser) no first frame yet ('slow': it goes again by itself when the frame comes, plazaUnfail). The gift board, wish or board
   // the address named is offered with its own page; /discover is always there. On the boot card while it is up, else over the plaza.
+  // 2026-11-29 (growth plan module 3): a visit that came for a gift board (?gb=, or ?focus= of a screen that holds one: main.js failInfo)
+  // gets the board's own page as the one gold way: 15초 축하 영상 바로 보기 (/g/<id>: the film and the 2D tower scene, no 3D). Any other
+  // visit: 무료로 전광판 선물하기 and the landing's 다른 사람들 전광판 둘러보기. plazaFailInfo: the same box again once the address's gift
+  // board is known (the world read came after the failure).
   let failEl = null, failKind = '';
   function plazaFail(kind, info = {}) {
     if (failKind && failKind !== 'slow' && kind === 'slow') return; // a real failure stays
@@ -4720,14 +4724,14 @@ export function createUI(root, hooks) {
       slow: ['3D 광장이 열리는 데 오래 걸리고 있어요', '기다리면 이어서 열려요. 그동안 3D 없이도 선물 전광판을 만들고 둘러볼 수 있어요.'],
     }[kind] || ['3D 광장을 열 수 없어요', ''];
     const a = (cls, href, text) => h('a', { class: 'bootbtn ' + cls, href, text });
-    const what = info.gb ? a('gift', '/g/' + info.gb, '이 선물 전광판 보기')
+    const what = info.gb ? h('p', { class: 'failtext', text: '선물 페이지에서는 3D 없이 전광판과 15초 축하 영상을 바로 볼 수 있어요.' })
       : info.wish?.txt ? h('div', { class: 'failwish' }, h('b', { text: '“' + info.wish.txt + '”' }), h('span', { text: info.wish.nick ? ' · ' + info.wish.nick : '' }))
         : info.focus ? h('p', { class: 'note', text: `${info.focus} 전광판은 3D 광장에서 보여요.` }) : null;
     const box = h('div', { class: 'plazafail', role: 'alert' },
       h('b', { class: 'failhead', text: T[0] }), T[1] ? h('p', { class: 'failtext', text: T[1] }) : null, what,
       h('div', { class: 'failrow' },
-        info.gb ? null : a('gift', '/gift', '무료로 전광판 선물하기'),
-        a('me', '/discover', info.deep ? '둘러보기로 돌아가기' : '전광판 둘러보기')),
+        info.gb ? a('gift', '/g/' + info.gb, '15초 축하 영상 바로 보기') : a('gift', '/gift', '무료로 전광판 선물하기'),
+        a('me', '/discover', info.deep ? '둘러보기로 돌아가기' : '다른 사람들 전광판 둘러보기')),
       kind === 'load' ? h('button', { class: 'linkbtn', type: 'button', text: '다시 시도', onclick: () => { plazaUnfail('load'); bootWanted = false; hooks.plaza?.('retry'); } }) : null,
       kind === 'slow' && entered ? h('button', { class: 'linkbtn', type: 'button', text: '계속 기다리기', onclick: () => plazaUnfail('slow') }) : null);
     plazaUnfail();
@@ -4743,6 +4747,13 @@ export function createUI(root, hooks) {
       document.body.append(box);
     }
     failEl = box;
+  }
+  // The address's gift board became known after the box went up (main.js: the world read named the ?focus= screen's board).
+  function plazaFailInfo(info = {}) {
+    if (!failEl || !failKind || !info.gb) return;
+    const k = failKind; failKind = '';
+    plazaFail(k, info);
+    if (!failKind) failKind = k; // it kept the box it had (a slow notice under a ready enter button)
   }
   function plazaUnfail(only) {
     if (!failEl || (only && failKind !== only)) return;
@@ -6717,6 +6728,7 @@ export function createUI(root, hooks) {
       made: bootMade,
       auto: bootAutoEnter,
       fail: plazaFail,
+      failInfo: plazaFailInfo,
       unfail: plazaUnfail,
       label: bootLabelSet,
       maint: maintSet,
