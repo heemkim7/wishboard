@@ -15,7 +15,7 @@ import { TOWER, towerNews } from './towerrules.js';
 import { cardUrl, vipShareLink, composeWishShot, kakaoFeed, kakaoSend, loadKakao, invited } from './share.js?v=202611291014';
 import { inviteView } from './invite.js';
 import { TILE, ROAD, AREA } from './ts3d/nyc.js?v=202611291014';
-import { EMOTES, REACTIONS, AVATAR_COLORS, AVATAR_COLOR_NAMES, SPECIES } from './ts3d/avatars.js?v=202611291014';
+import { EMOTES, REACTIONS, AVATAR_COLORS, AVATAR_COLOR_NAMES, SPECIES } from './ts3d/avatarinfo.js?v=202611291014'; // no three.js: the landing loads ui.js before the plaza
 import { trackEvent, statsOff, statsGpc, setStatsOff } from './analytics.js?v=202611291014';
 import { CHEER_PHRASES, SITE, accountLabel, allowedLink, blockedText, linkedActor, slotTier, freshBoards, otherShare, adActions } from './plaza-account.js';
 import { codeStart, codeStep, codeView, otpField } from './mailcode.js?v=202611291014';
@@ -4603,13 +4603,84 @@ export function createUI(root, hooks) {
   const bootBar = document.getElementById('bootBar');
   const bootMsg = document.getElementById('bootMsg');
   const bootEnter = document.getElementById('bootEnter');
-  const tips = ['타임스퀘어 전광판에 불을 켜는 중…', '오늘의 명당을 고르는 중…', '남의 소원을 읽는 중…', '응원 팀 명당을 비추는 중…', '이름을 전광판에 올리는 중…'];
-  let tipI = 0;
-  const tipTimer = setInterval(() => { if (bootMsg) bootMsg.textContent = tips[++tipI % tips.length]; }, 1600);
   let entered = false;
   // main.js paintBootLive relabels the enter button for a shared wish link ('' = the normal label).
-  // The 3D plaza is the boot card's third choice (2026-11-27): the gift and 내 전광판 links come first in index.html (#boot .bootcta).
-  const BOOT_GO = '3D 광장 둘러보기';
+  // The 3D plaza is the boot card's quiet last choice (2026-11-29): 무료로 전광판 선물하기 and 내 전광판 만들기 come first in index.html
+  // (#boot .bootcta). Nothing of the plaza is loaded until 3D 광장 들어가기 (#boot3d, main.js loadPlaza); then the bar and one line show
+  // while it comes (no rotating "…하는 중" lines), and this button once it is made.
+  const BOOT_GO = '광장에 들어가기';
+  const BOOT_OPENING = '3D 광장을 여는 중…';
+  let bootWanted = false, bootAuto = false;
+  document.getElementById('boot3d')?.addEventListener('click', (e) => { e.preventDefault(); hooks.plaza?.('tap'); });
+  // main.js loadPlaza: the plaza is on its way (a tap, or an address or a last visit that needs it at once).
+  function bootWant() {
+    if (!bootEl || entered || bootWanted) return;
+    bootWanted = true;
+    const link = document.getElementById('boot3d');
+    if (link) link.hidden = true;
+    if (bootBar?.parentElement) bootBar.parentElement.hidden = false;
+    if (bootMsg) { bootMsg.hidden = false; bootMsg.textContent = BOOT_OPENING; }
+  }
+  // The world exists (main.js makeWorld): the enter button comes when it says the city is built, or BOOT_FALLBACK_MS from now.
+  function bootMade() {
+    plazaUnfail('load');
+    setTimeout(() => bootReady(true), BOOT_FALLBACK_MS);
+  }
+  // A board, a wish or a gift board in the address (main.js PLAZA_AUTO): in at once with the saved nickname (or the new guest's), no card
+  // and no tap. Under a maintenance notice the card shows it instead. Sound needs a gesture: it starts on the first tap or key (plazaEnter).
+  function bootAutoEnter() {
+    if (!bootEl || entered) return;
+    if (maintOn) { document.documentElement.classList.remove('deeplink'); bootReady(true); return; }
+    bootAuto = true;
+    plazaEnter(chars(hooks.nick(), 16).trim() || hooks.nick());
+  }
+  // The 2D way forward (main.js failInfo): no WebGL ('webgl'), the plaza module did not come ('load', with 다시 시도), or (a phone or an
+  // in-app browser) no first frame yet ('slow': it goes again by itself when the frame comes, plazaUnfail). The gift board, wish or board
+  // the address named is offered with its own page; /discover is always there. On the boot card while it is up, else over the plaza.
+  let failEl = null, failKind = '';
+  function plazaFail(kind, info = {}) {
+    if (failKind && failKind !== 'slow' && kind === 'slow') return; // a real failure stays
+    if (kind === 'slow' && !entered && bootEnter?.dataset.ready) return; // the enter button is already there
+    const T = {
+      webgl: ['이 브라우저에서는 3D 광장을 열 수 없어요', info.inApp ? `앱 안의 브라우저는 3D를 막아 둘 때가 있어요. ${info.android ? '크롬' : '사파리'}에서 열면 3D 광장을 볼 수 있어요. 선물 전광판은 여기서도 그대로 만들고 볼 수 있어요.` : '선물 전광판은 3D 없이도 그대로 만들고 볼 수 있어요.'],
+      load: ['3D 광장을 불러오지 못했어요', '연결이 불안정한 것 같아요. 다시 시도하거나, 3D 없이 선물 전광판을 만들어 보세요.'],
+      slow: ['3D 광장이 열리는 데 오래 걸리고 있어요', '기다리면 이어서 열려요. 그동안 3D 없이도 선물 전광판을 만들고 둘러볼 수 있어요.'],
+    }[kind] || ['3D 광장을 열 수 없어요', ''];
+    const a = (cls, href, text) => h('a', { class: 'bootbtn ' + cls, href, text });
+    const what = info.gb ? a('gift', '/g/' + info.gb, '이 선물 전광판 보기')
+      : info.wish?.txt ? h('div', { class: 'failwish' }, h('b', { text: '“' + info.wish.txt + '”' }), h('span', { text: info.wish.nick ? ' · ' + info.wish.nick : '' }))
+        : info.focus ? h('p', { class: 'note', text: `${info.focus} 전광판은 3D 광장에서 보여요.` }) : null;
+    const box = h('div', { class: 'plazafail', role: 'alert' },
+      h('b', { class: 'failhead', text: T[0] }), T[1] ? h('p', { class: 'failtext', text: T[1] }) : null, what,
+      h('div', { class: 'failrow' },
+        info.gb ? null : a('gift', '/gift', '무료로 전광판 선물하기'),
+        a('me', '/discover', info.deep ? '둘러보기로 돌아가기' : '전광판 둘러보기')),
+      kind === 'load' ? h('button', { class: 'linkbtn', type: 'button', text: '다시 시도', onclick: () => { plazaUnfail('load'); bootWanted = false; hooks.plaza?.('retry'); } }) : null,
+      kind === 'slow' && entered ? h('button', { class: 'linkbtn', type: 'button', text: '계속 기다리기', onclick: () => plazaUnfail('slow') }) : null);
+    plazaUnfail();
+    failKind = kind;
+    if (!entered && bootEnter) {
+      document.documentElement.classList.remove('deeplink'); // a deep link's calm screen gives way to the card with the way forward
+      if (kind !== 'slow' && bootBar?.parentElement) bootBar.parentElement.hidden = true;
+      if (kind !== 'slow' && bootMsg) bootMsg.hidden = true;
+      bootEnter.replaceChildren(box);
+      bootEnter.hidden = false;
+    } else {
+      box.classList.add('over', 'glass');
+      document.body.append(box);
+    }
+    failEl = box;
+  }
+  function plazaUnfail(only) {
+    if (!failEl || (only && failKind !== only)) return;
+    const inCard = failEl.parentElement === bootEnter;
+    failEl.remove();
+    failEl = null; failKind = '';
+    if (inCard && !bootEnter.dataset.ready) {
+      bootEnter.hidden = true;
+      if (bootWanted && bootBar?.parentElement) { bootBar.parentElement.hidden = false; if (bootMsg) { bootMsg.hidden = false; bootMsg.textContent = BOOT_OPENING; } }
+    }
+  }
   let bootLabel = '', bootGo = null;
   function bootLabelSet(text) {
     bootLabel = String(text || '');
@@ -4621,7 +4692,8 @@ export function createUI(root, hooks) {
   const BOOT_FALLBACK_MS = 12000;
   function bootReady(early = false) {
     if (!bootEl || entered || bootEnter?.dataset.ready) return;
-    clearInterval(tipTimer);
+    if (failKind === 'webgl' || failKind === 'load') return; // nothing to enter: the 2D way forward stays
+    plazaUnfail();
     if (bootEnter) bootEnter.dataset.ready = '1';
     const loading = early && !hooks.built?.();
     if (bootBar && !loading) bootBar.style.width = '100%';
@@ -4637,8 +4709,6 @@ export function createUI(root, hooks) {
         if (bootBar?.parentElement) bootBar.parentElement.hidden = true;
       }, 300);
     }
-    let color = hooks.color();
-    let species = hooks.species();
     const known = hooks.hasSession?.();
     const nick = h('input', { class: 'input', maxLength: 16, value: hooks.nick(), placeholder: '닉네임', 'aria-label': '닉네임', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done' });
     const go = h('button', { class: 'btn enter-go pulse', type: 'button', text: bootLabel || BOOT_GO });
@@ -4649,23 +4719,7 @@ export function createUI(root, hooks) {
       // 네온봇N is the seeded bots' name: a typed one is refused here, a stored one is dropped for the default.
       const name = chars(known ? hooks.nick() : nick.value, 16).trim() || hooks.nick();
       if (nickRefused(name) && !known) { nickErr.textContent = '그 이름은 쓸 수 없어요'; nickErr.hidden = false; nick.focus?.(); return; }
-      entered = true;
-      trackEvent('enter_square', { load_ms: Math.round(performance.now()) });
-      ac();
-      sfx.engine();
-      cityStart();
-      askFullscreen();
-      hooks.enter({ nick: botNick(name) ? '네온손님' : name, color, species });
-      renderProfile();
-      hooks.arrive?.();
-      attend();
-      bootEl.classList.add('gone');
-      setTimeout(() => bootEl.remove(), 900);
-      maybeStarterToast();
-      helpFade();
-      coachStart();
-      setTimeout(() => { guestWarnDue = true; renderAccount(); }, GUEST_WARN_MS);
-      lockUntilBuilt();
+      plazaEnter(name);
     };
     go.addEventListener('click', enter);
     nick.addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
@@ -4699,13 +4753,40 @@ export function createUI(root, hooks) {
     if (v) { if (!maintSaved) maintSaved = [...bootEnter.childNodes]; bootEnter.replaceChildren(maintCard(v)); bootEnter.hidden = false; }
     else if (maintSaved) { bootEnter.replaceChildren(...maintSaved); maintSaved = null; }
   }
-  setTimeout(() => bootReady(true), BOOT_FALLBACK_MS);
+  // In: the boot card's button (a name it checked) or a deep link (bootAutoEnter, no gesture). Audio and fullscreen want a gesture: with none
+  // (the deep link) the sound is still asked for here and starts on the first tap or key, and fullscreen is not asked for at all.
+  function plazaEnter(name) {
+    if (entered) return;
+    entered = true;
+    const color = hooks.color(), species = hooks.species();
+    trackEvent('enter_square', { load_ms: Math.round(performance.now()) });
+    ac();
+    sfx.engine();
+    cityStart();
+    if (!bootAuto) askFullscreen();
+    else {
+      const wake = () => { removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); ac(); musicVisible(true); };
+      addEventListener('pointerdown', wake, true);
+      addEventListener('keydown', wake, true);
+    }
+    hooks.enter({ nick: botNick(name) ? '네온손님' : name, color, species });
+    renderProfile();
+    hooks.arrive?.();
+    attend();
+    bootEl.classList.add('gone');
+    setTimeout(() => bootEl.remove(), 900);
+    maybeStarterToast();
+    helpFade();
+    coachStart();
+    setTimeout(() => { guestWarnDue = true; renderAccount(); }, GUEST_WARN_MS);
+    lockUntilBuilt();
+  }
   // Entered before the city (and its collision) is in: movement waits under its own owner, 'city', and that owner is
   // released as soon as the city is built, whatever else (a sheet, bake, dance) holds a lock of its own at that moment.
   function lockUntilBuilt() {
     if (!hooks.built || hooks.built()) return;
     hooks.lockInput(true, 'city');
-    note('도시를 불러오는 중…');
+    note(bootAuto ? '전광판으로 가는 중…' : '도시를 불러오는 중…'); // a deep link: where it is going, not what is loading
     const t = setInterval(() => {
       if (!hooks.built()) return;
       clearInterval(t);
@@ -5968,7 +6049,8 @@ export function createUI(root, hooks) {
           h('summary', { text: '화면 · 그래픽' }),
           row('네온 글로우', 0, 100, Math.round(s.glow * 100), v => `${v}%`, v => hooks.setGlow(v / 100)),
           row('화면 밝기', 60, 130, Math.round(s.exposure * 100), v => `${v}%`, v => hooks.setExposure(v / 100)),
-          h('div', { class: 'field' }, h('label', null, '그래픽 품질'), qSel, qNote)),
+          // A phone or an in-app browser always runs the light path (ts3d/quality.js plazaTier): no choice to offer there.
+          hooks.lightOnly?.() ? h('p', { class: 'note', text: '휴대폰에서는 가볍고 빠른 그래픽으로 열어요.' }) : h('div', { class: 'field' }, h('label', null, '그래픽 품질'), qSel, qNote)),
         h('details', { class: 'more set-more' },
           h('summary', { text: '내 계정 정보' }),
           h('div', { class: 'holder' },
@@ -6519,6 +6601,12 @@ export function createUI(root, hooks) {
     boot: {
       progress(p) { if (bootBar && !entered) bootBar.style.width = `${Math.round(Math.max(0.06, Math.min(1, p)) * 92)}%`; },
       ready: bootReady,
+      // The 3D plaza on demand (main.js loadPlaza, 2026-11-29): asked for, made, entered by a deep link, and its 2D way forward.
+      want: bootWant,
+      made: bootMade,
+      auto: bootAutoEnter,
+      fail: plazaFail,
+      unfail: plazaUnfail,
       label: bootLabelSet,
       maint: maintSet,
       entered: () => entered,

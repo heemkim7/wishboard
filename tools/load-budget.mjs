@@ -1,5 +1,9 @@
 // What a fresh visit downloads, per phase, resolved statically from the files on disk.
-//   boot   before the player taps 입장하기: index.html and what it links, the module graph from its <script type=module>,
+//   landing  a plain first visit of `/` (2026-11-29): index.html and what it links, the modules its <script type=module> tags import
+//            statically (no import() edge: the 3D plaza, timesSquare3d.js and three.js, comes by import() only when asked for), the HUD
+//            pictures those modules build, and the hero's card styles (landingrules.js HERO: boards/<style>.js and its font sheets; the
+//            woff2 slices the hero's words ask for are not counted, a few tens of KB). Every landing file is also in boot or later below.
+//   boot   before the player taps 입장하기 (the landing plus everything the plaza loads): index.html and what it links, the module graph from its <script type=module>,
 //          and every asset the boot path asks for (city, env photos, own species model, HUD images)
 //   first  the first minute after entering: other species once their avatars are on screen or in the idle prefetch, counted
 //          as the PREFETCH_MAX largest other models on disk (the prefetch asks for at most that many), audio
@@ -17,9 +21,14 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { MODEL_URL, ENV_PHOTOS, envPhotoUrl, PREFETCH_MAX } from '../ts3d/loadplan.js';
+import { HERO } from '../landingrules.js';
+import { BOARDS } from '../boards/index.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const BUDGET = { boot: 5_000_000, first: 7_000_000 };
+export const BUDGET = { landing: 800_000, boot: 5_000_000, first: 7_000_000 };
+// Paths only the 3D plaza asks for: a literal of one of these in a landing module (the city's path in a comment, a model table) is not a
+// landing download.
+const PLAZA_ONLY = /^assets\/(nyc|times-square|models)\//;
 
 const TEXT = /\.(js|mjs|html|css|json|webmanifest|svg)$/;
 const posix = (p) => p.split(path.sep).join('/');
@@ -94,6 +103,34 @@ export function loadBudget({ root = ROOT, species = 1, quality = 'low' } = {}) {
   for (const m of html.matchAll(/<img\b[^>]*src="([^"]+)"/g)) add(m[1], 'boot', 'index.html <img>');
   for (const m of html.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) if (!m[1].startsWith('data:')) add(m[1], 'boot', 'index.html CSS');
   const mods = [...html.matchAll(/<script\b[^>]*type="module"[^>]*src="([^"]+)"/g)].map((m) => clean(m[1]));
+  // The landing's modules: static imports only.
+  const land = new Set(['index.html']);
+  for (const m of html.matchAll(/<link\b[^>]*rel="(?:icon|apple-touch-icon|manifest|stylesheet|modulepreload)"[^>]*href="([^"]+)"/g)) if (!/^https?:/.test(m[1])) land.add(clean(m[1]));
+  for (const m of html.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) if (!m[1].startsWith('data:')) land.add(clean(m[1]));
+  {
+    const todo = [...mods];
+    while (todo.length) {
+      const file = todo.shift();
+      if (land.has(file)) continue;
+      land.add(file);
+      const full = path.join(root, file);
+      if (!fs.existsSync(full)) continue;
+      const src = fs.readFileSync(full, 'utf8');
+      for (const m of src.matchAll(IMPORT_RE)) { if (!m[1]) continue; const r = resolveSpec(m[1], file, map); if (r.file) todo.push(r.file); }
+      if (file.startsWith('vendor/')) continue;
+      for (const m of src.matchAll(ASSET_RE)) {
+        const lit = m[1];
+        if (lit.includes('${') || m[0].startsWith('`') || PLAZA_ONLY.test(lit)) continue;
+        const rule = RULES.find(([re]) => re.test(lit));
+        if (rule && rule[1] === 'boot' && !rule[2]) land.add(lit); // a HUD picture the landing's modules build (the wallet coin)
+      }
+    }
+    for (const g of HERO) {
+      const B = BOARDS[g.cs]; if (!B) continue;
+      land.add('boards/' + B.file.replace(/^\.\//, ''));
+      for (const f of B.faces) land.add('assets/fonts/' + f[3] + '/font.css');
+    }
+  }
   const seen = new Set();
   const todo = [...mods];
   while (todo.length) {
@@ -121,17 +158,20 @@ export function loadBudget({ root = ROOT, species = 1, quality = 'low' } = {}) {
       for (const f of files) add(f, phase, file);
     }
   }
+  for (const f of land) if (!items.has(f)) add(f, 'boot', 'landing');
   const rows = [];
   for (const it of items.values()) {
     const full = path.join(root, it.file);
     if (!fs.existsSync(full)) { missing.push(it.file); continue; }
     const raw = fs.statSync(full).size;
     const wire = TEXT.test(it.file) ? zlib.gzipSync(fs.readFileSync(full), { level: 9 }).length : raw;
-    rows.push({ ...it, raw, wire });
+    rows.push({ ...it, raw, wire, land: land.has(it.file) });
   }
   rows.sort((a, b) => a.phase.localeCompare(b.phase) || b.wire - a.wire);
   const sum = (ph, k) => rows.filter((r) => ph.includes(r.phase)).reduce((a, r) => a + r[k], 0);
+  const landSum = (k) => rows.filter((r) => r.land).reduce((a, r) => a + r[k], 0);
   const totals = {
+    landing: { raw: landSum('raw'), wire: landSum('wire') },
     boot: { raw: sum(['boot'], 'raw'), wire: sum(['boot'], 'wire') },
     first: { raw: sum(['boot', 'first'], 'raw'), wire: sum(['boot', 'first'], 'wire') },
     everything: { raw: sum(['boot', 'first', 'later'], 'raw'), wire: sum(['boot', 'first', 'later'], 'wire') },
@@ -144,9 +184,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const r = loadBudget({ species: Number(arg('--species', 1)), quality: arg('--quality', 'low') });
   if (process.argv.includes('--json')) { console.log(JSON.stringify(r, null, 2)); process.exit(0); }
   const kb = (n) => (n / 1024).toFixed(0).padStart(6) + ' KB';
-  const group = (k) => r.rows.filter((x) => x.phase === k);
-  for (const ph of ['boot', 'first', 'later']) {
-    console.log(`\n== ${ph}`);
+  const group = (k) => (k === 'landing' ? r.rows.filter((x) => x.land) : r.rows.filter((x) => x.phase === k));
+  for (const ph of ['landing', 'boot', 'first', 'later']) {
+    console.log(`\n== ${ph}${ph === 'landing' ? ' (a plain first visit of /; these files are counted again in boot or later)' : ''}`);
     const rows = group(ph);
     const big = rows.filter((x) => x.wire >= 20000);
     for (const x of big) console.log(kb(x.wire), kb(x.raw), ' ', x.file);
@@ -158,7 +198,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   console.log('which add a few hundred KB on a fresh phone.');
   console.log('           wire      raw');
   for (const [k, v] of Object.entries(r.totals)) console.log(k.padEnd(11), mb(v.wire).padStart(8), mb(v.raw).padStart(9));
-  console.log('\nbudget: boot', mb(BUDGET.boot), '· first minute', mb(BUDGET.first));
+  console.log('\nbudget: landing', mb(BUDGET.landing), '· boot', mb(BUDGET.boot), '· first minute', mb(BUDGET.first));
   console.log('external (not counted):', r.external.join(', '));
   if (r.missing.length) console.log('referenced but not on disk:', r.missing.join(', '));
   if (r.unclassified.length) { console.log('UNCLASSIFIED asset literals:\n  ' + r.unclassified.join('\n  ')); process.exitCode = 1; }

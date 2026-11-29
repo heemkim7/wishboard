@@ -501,10 +501,11 @@ function linkWin({ built = true, entered = true } = {}) {
   assert.ok(a > 0 && b > a);
   let clock = 0, seq = 0;
   const intervals = new Map(), timeouts = [];
-  const calls = { focus: [], notes: [], wish: [] };
+  const calls = { focus: [], notes: [], wish: [], plaza: [] };
   const world = { ok: built, built() { return this.ok; }, focusSlot(slot) { calls.focus.push(slot); return this.ok ? { board: {} } : null; } };
   const ctx = {
     world, pushRoute,
+    loadPlaza: (why) => calls.plaza.push(why), // main.js: the 3D plaza on demand (2026-11-29)
     slotOf: (s) => s, slotName: (s) => s,
     loadWishes: async () => {},
     location: { origin: 'https://sq.example' },
@@ -569,6 +570,7 @@ describe('a board asked for before the plaza is ready (main.js, stubbed)', () =>
     w.api.onPushClick('/?focus=STREET_5');
     w.api.onPushClick('/?focus=SUB_2'); // the newest click is the one that waits
     assert.equal(w.waits(), 1);
+    assert.deepEqual(w.calls.plaza, ['push', 'push'], 'on the landing the click asks for the 3D plaza (loadPlaza runs it once)');
     w.tick(500, 60);
     w.api.enter();
     w.tick(500);
@@ -666,7 +668,7 @@ describe('proof bar', () => {
     assert.equal(ui.includes("openSheet('전광판을 빼앗겼어요'"), false);
     assert.equal(/가져갔어요 · 되찾기|retake\(/.test(ui), false);
     const main = read('main.js');
-    assert.match(main, /world\.focusSlot\(slot, \{ celebrate: true \}\)/);
+    assert.match(main, /world\??\.focusSlot\(slot, \{ celebrate: true \}\)/);
     assert.equal(main.includes('ui.revenge('), false);
   });
 });

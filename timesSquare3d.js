@@ -33,6 +33,7 @@ import { taxiTrainMult, applyTaxiHardHit } from './taxiTrain.js?v=202611291014';
 import { taxiExit, EXIT_SLOW, nextOfferDelay, fareWait, isTouchUI, AUTO_WALK, gridPath, walkSteer, walkStall, walkPace, autoWalkEnds, TAP_MOVE, tapWalks, groundHit } from './interact.js?v=202611291014';
 import { WELCOME } from './ftue.js?v=202611291014';
 import { freeFrame } from './ts3d/freeframe.js?v=202611291014';
+import { deviceFacts, dprCap, phoneLike, plazaTier } from './ts3d/quality.js?v=202611291014';
 import { radioAt, seenDancer, isDancing, isSustained, nearDancers, resendDue, NEAR_M } from './dance.js?v=202611291014';
 import { nowMs } from './live.js';
 import { RETURN_MS, glideMs, easeOutCubic, easeInOutCubic, tweenU, focusOptions, cineCancels, behindCar, followYawRate, chaseYawRate, CHASE, stickFrame, dragSpeed, viewDragged, portraitFov, fitDistance, BALLOON_LOOK, balloonLook, reverseTime, driveView, driveWiden, driveCamera, easeCamDist, shortenFocus, pickNearBoard, boardPrompt, proximityKey, tapRoute, EMOTE_GAP_MS, cooldownOk, isGiftBoard, FIREWORK, fadeOldest, fireworkAlpha, fireworkDone, SPARK, sparkGlide, sparkDrop, celebrationDue, faceAbove, celebrationPlan, fanVelocity, frameDistance, boardRange, boardVantage, facesBlock, cerShotPose, cerSpread, cerPhotoPose, cerLabels, CER_PHOTO } from './camrig.js?v=202611291014';
@@ -61,13 +62,10 @@ function isTyping(e) {
   const t = e.target;
   return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 }
+// The tier when the caller gives none (ts3d/quality.js holds the rules; main.js decides it before this module loads).
 export function detectQuality() {
-  const q = new URLSearchParams(location.search).get('q');
-  if (q === 'low' || q === 'medium' || q === 'high') return q;
-  const coarse = matchMedia('(pointer: coarse)').matches;
-  if (coarse || Math.min(innerWidth, innerHeight) < 600 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return 'low';
-  if ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4) return 'medium';
-  return 'high';
+  const f = deviceFacts();
+  return plazaTier({ ...f, phone: phoneLike(f) });
 }
 export const colorFor = (id) => STARTER_COLORS[hashStr(id) % STARTER_COLORS.length];
 
@@ -95,8 +93,9 @@ export function createTimesSquare(canvas, opts = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = clamp(Number(opts.exposure) || 0.95, 0.5, 1.5);
-  const dprCap = quality === 'high' ? 1.75 : quality === 'medium' ? 1.25 : 1.5;
-  let dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  // A phone or an in-app browser (opts.phone, else ts3d/quality.js phoneLike) never draws over PHONE_DPR, whatever the tier.
+  const phone = opts.phone ?? phoneLike(deviceFacts());
+  let dpr = Math.min(window.devicePixelRatio || 1, dprCap(quality, phone));
   renderer.setPixelRatio(dpr);
 
   const scene = new THREE.Scene();
@@ -2580,7 +2579,7 @@ void main(){
 
   // ---- loop ---------------------------------------------------------------------------------------------
   const clock = new THREE.Clock();
-  let running = false, raf = 0, elapsed = 0;
+  let running = false, raf = 0, elapsed = 0, drawnOnce = false;
   function frame() {
     if (!running) return;
     raf = requestAnimationFrame(frame);
@@ -2593,6 +2592,7 @@ void main(){
     if (ctxLost) return; // the world (and presence) keeps stepping; nothing can be drawn until the context is back
     reflection.update(scene, camera);
     composer.render();
+    if (!drawnOnce) { drawnOnce = true; try { opts.onFirstFrame?.(); } catch { /* the caller's */ } } // main.js: the 2D fallback's watch ends
     for (const f of afterRender) { try { f(); } catch { /* a recorder's frame */ } } // the drawing buffer is still this frame's here
     adapt(dt);
   }

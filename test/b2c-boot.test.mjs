@@ -1,5 +1,6 @@
-// The boot card (index.html, 2026-11-27): the two makers are plain links in the static page, there before any script or the 3D city;
-// the tagline says the plaza is virtual; the 3D plaza is the third choice under its own name; DISCOVER is a small link.
+// The boot card (index.html): since 2026-11-29 the landing of `/`, gift first. The two makers are plain links in the static page, there before
+// any script and without the 3D plaza; one accent button; the headline names the gift; the 3D plaza is a quiet link that loads nothing until it
+// is tapped (test/landing.test.mjs has the loading rules); no "…하는 중" lines and no photo of the 3D scene on the first paint.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,42 +8,65 @@ import fs from 'node:fs';
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const html = read('index.html'), boot = /<div id="boot"[\s\S]*?\n<\/div>\n/.exec(html)[0];
 
-describe('the boot card', () => {
-  it('offers 선물하기 and 내 전광판 as links in the static page, before the scripts', () => {
+describe('the boot card (the landing)', () => {
+  it('offers 무료로 전광판 선물하기 and 내 전광판 만들기 as links in the static page, before the scripts', () => {
     const cta = /<nav class="bootcta"[\s\S]*?<\/nav>/.exec(boot)?.[0] || '';
     // A line icon (inline SVG, the gift and wish of uiicons.js) before the words; no emoji (2026-11-28).
-    assert.match(cta, /<a class="bootbtn gift" href="\/gift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg>누군가에게 선물하기<\/a>/);
+    assert.match(cta, /<a class="bootbtn gift" href="\/gift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg>무료로 전광판 선물하기<\/a>/);
     assert.match(cta, /<a class="bootbtn me" href="\/gift\?me=1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg>내 전광판 만들기<\/a>/);
     assert.equal(/\p{Extended_Pictographic}/u.test(cta), false, 'no emoji');
-    assert.match(cta, /<a class="bootdisc" href="\/discover">/);
+    assert.match(cta, /<a class="bootdisc" href="\/discover">타임스퀘어 전광판 둘러보기<\/a>/);
     assert.ok(html.indexOf('class="bootcta"') < html.indexOf('src="./main.js'), 'in the markup, not built by a script');
     assert.ok(boot.indexOf('class="bootcta"') < boot.indexOf('id="bootEnter"'), 'above the 3D entry');
+    assert.equal((boot.match(/class="bootbtn gift"/g) || []).length, 1, 'one accent button');
+    assert.equal(/누군가에게 선물하기|다른 사람들의 전광판/.test(boot), false, 'the old competing labels are gone');
   });
-  it('says first that anyone makes and shares a board for free (2026-11-28); one small coming-soon link, no price, no cards', () => {
+  it('the 3D plaza is a quiet link that works without scripts (?plaza=1) and is the last of the row', () => {
+    assert.match(boot, /<a class="boot3d" id="boot3d" href="\/\?plaza=1">3D 광장 들어가기<\/a>/);
+    assert.ok(boot.indexOf('class="bootdisc"') < boot.indexOf('id="boot3d"'));
+    assert.match(html, /#boot \.boot3d, #boot \.bootsoon \{ color: var\(--muted\); \}/);
+  });
+  it('says the gift first: who it is for, what comes with it, for how long; no price or pay word', () => {
     const h1 = /<h1>([\s\S]*?)<\/h1>/.exec(boot)?.[1] || '';
-    assert.equal(h1, '누구나 무료로 전광판을 만들고 공유할 수 있어요');
+    assert.equal(h1, '타임스퀘어 전광판에 소중한 사람의 이름을 띄워 주세요');
     assert.ok(boot.indexOf('<h1>') < boot.indexOf('class="bootcta"'), 'the headline comes before the buttons');
-    assert.match(html, /#boot h1 \{ margin: 16px 0 6px; font: 800 26px\/1\.25 var\(--font\);/); // D1 (2026-11-28): 800, not 900
-    assert.equal((boot.match(/href="\/discover#soon"/g) || []).length, 1, 'one link to the coming-soon list');
-    assert.match(boot, /<a class="bootsoon" href="\/discover#soon">준비 중인 기능<\/a>/);
+    const tag = /<p class="tag">([\s\S]*?)<\/p>/.exec(boot)[1];
+    assert.match(tag, /15초 축하 영상/); assert.match(tag, /롤링페이퍼/); assert.match(tag, /24시간 동안 무료/);
+    assert.equal(/10초|6시간|당신/.test(tag), false, 'only what is true: the maker is three steps, not ten seconds');
     assert.equal(/출시 예정|관심 있어요|[0-9],[0-9]{3}원|결제|구매|유료/.test(boot), false, 'no card, price or pay word on the boot card');
-    assert.ok(boot.indexOf('class="bootbtn gift"') < boot.indexOf('class="bootsoon"'), 'the free makers come first');
   });
-  it('says in its tagline that the plaza is virtual', () => {
-    const tag = /<div class="tag">([\s\S]*?)<\/div>/.exec(boot)[1];
-    assert.match(tag, /가상 타임스퀘어 전광판에 걸어요/); assert.match(tag, /6시간 무료/); assert.equal(/당신/.test(tag), false, 'names what it does, not "당신의 특별한 순간"');
+  it('the coming-soon entry stays out (landingrules.js ENABLE_COMING_SOON) but its link is kept for when it is on', () => {
+    assert.match(boot, /<a class="bootsoon" href="\/discover#soon" hidden>준비 중인 기능<\/a>/);
+    assert.match(read('landingrules.js'), /^export \{ ENABLE_COMING_SOON \} from '\.\/soonrules\.js';$/m); // one switch for the landing and /discover
+    assert.match(read('soonrules.js'), /^export const ENABLE_COMING_SOON = false;$/m);
+    assert.match(read('landing.js'), /if \(ENABLE_COMING_SOON\) \{ const soon = boot\?\.querySelector\('\.bootsoon'\); if \(soon\) soon\.hidden = false; \}/);
   });
-  it('names the 3D entry 3D 광장 둘러보기 (a shared wish still relabels it)', () => {
+  it('no loading lines, no photo of the 3D scene, no counts of empty places on the first paint', () => {
+    assert.equal(/불러오는 중|세는 중|이동하는 중|고르는 중/.test(boot), false);
+    assert.equal(/icons\/boot\.jpg|icons\/street\.jpg/.test(html), false, 'the night street is CSS');
+    assert.match(boot, /<div class="bootlive" id="bootLive" hidden>/);
+    assert.match(boot, /<div class="prog" aria-hidden="true" hidden>/);
+    assert.match(boot, /<div class="msg" id="bootMsg" hidden><\/div>/);
     const ui = read('ui.js');
-    assert.match(ui, /const BOOT_GO = '3D 광장 둘러보기';/);
+    assert.equal(/타임스퀘어 전광판에 불을 켜는 중|오늘의 명당을 고르는 중|tipTimer/.test(ui), false, 'no rotating tips');
+    assert.equal(/지금 걸 수 있는 빈 자리|빈 자리가 없어요/.test(read('main.js')), false, 'the door does not sell empty screens');
+  });
+  it('the hero: two canvases on a 16:9 screen, a caption, a CSS frame until the first board is drawn', () => {
+    assert.match(boot, /<figure class="hero" aria-label="선물 전광판 미리보기">\s*<div class="screen"><canvas id="heroA" width="1024" height="576" aria-hidden="true"><\/canvas><canvas id="heroB" width="1024" height="576" aria-hidden="true"><\/canvas><\/div>/);
+    assert.ok(boot.indexOf('class="hero"') < boot.indexOf('<h1>'));
+    assert.match(html, /#boot \.screen \{ position: relative; width: 100%; aspect-ratio: 16 \/ 9;/);
+    assert.match(html, /#boot \.screen::after \{[^}]*animation: heroSheen/);
+    assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{ #boot \.screen::after \{ animation: none; \}/);
+    assert.match(html, /<script type="module" async src="\.\/landing\.js\?v=\d+"><\/script>\s*<script type="module" src="\.\/legal\.js/);
+  });
+  it('names the 3D entry 광장에 들어가기 once the plaza is made (a shared wish still relabels it)', () => {
+    const ui = read('ui.js');
+    assert.match(ui, /const BOOT_GO = '광장에 들어가기';/);
     assert.equal(/bootLabel \|\| '입장하기'/.test(ui), false);
   });
-  it('the makers stay side by side on a phone (one row, 44px or more to press), so the 3D entry stays on the first screen', () => {
-    assert.equal(/#boot \.bootcta \{ grid-template-columns: 1fr; \}/.test(html), false, 'never stacked');
+  it('a short screen tightens the title; no app mark or English badge on the card', () => {
+    assert.match(html, /@media \(max-height: 760px\) \{ #boot h1 \{ font-size: 22px; margin: 12px 0 4px; \}/);
     assert.match(html, /#boot \.bootbtn \{[^}]*min-height: 52px/);
-  });
-  it('a short screen tightens the title so 3D 광장 둘러보기 is not pushed below the fold; no app mark or English badge on the card', () => {
-    assert.match(html, /@media \(max-height: 760px\) \{ #boot h1 \{ font-size: 24px; margin: 10px 0 4px; \} #boot \.bootcta \{ margin-top: 10px; \} \}/); // the free-first headline is two lines (2026-11-28)
     assert.equal(/bootmark|NEW YORK WISH SQUARE/.test(boot), false);
   });
 });

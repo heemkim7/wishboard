@@ -34,7 +34,7 @@ describe('the old rhythm game is gone', () => {
     assert.equal(css.includes('.rhythm'), false);
     assert.equal(/\bdance: \{ bpm/.test(read('balance.js')), false, 'the judging windows are gone');
     // the one-shot K-댄스 reaction stays as it was
-    assert.match(read('ts3d/avatars.js'), /4: \{ anim: 'Dance', glyph: '💃', label: 'K-댄스', hold: 6 \},/);
+    assert.match(read('ts3d/avatarinfo.js'), /4: \{ anim: 'Dance', glyph: '💃', label: 'K-댄스', hold: 6 \},/);
   });
 });
 

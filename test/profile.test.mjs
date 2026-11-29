@@ -19,8 +19,9 @@ it('keeps species inside 1..10 and names the equip RPC', () => {
 
 it('tints only the material named Main and renames no material', () => {
   const src = readFileSync(new URL('../ts3d/avatars.js', import.meta.url), 'utf8');
-  assert.match(src, /id:\s*2,\s*label:\s*'고양이'/);
-  assert.match(src, /id:\s*3,\s*label:\s*'곰'/);
+  const info = readFileSync(new URL('../ts3d/avatarinfo.js', import.meta.url), 'utf8'); // the species list (no three.js there, 2026-11-29)
+  assert.match(info, /id:\s*2,\s*label:\s*'고양이'/);
+  assert.match(info, /id:\s*3,\s*label:\s*'곰'/);
   assert.match(src, /o\.material\?\.name === 'Main'/);
   assert.equal(/\.name\s*=\s*'(Main|Coat)'/.test(src), false);
 });
