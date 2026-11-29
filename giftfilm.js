@@ -8,6 +8,11 @@ import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, paintBrand, brandHos
 import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611291014';
 
 export const FILM_MS = 15000;
+// The longest a recording waits for the board's card style and its fonts (boards/index.js cardReady) before it starts; past it the board
+// is recorded as it is then (the plain LED board when the style never came), so a slow font never holds the save button for long.
+export const FILM_READY_MS = 3000;
+/** Resolves true once p settles, false after ms (whichever is first). */
+export const within = (p, ms) => Promise.race([Promise.resolve(p).then(() => true, () => true), new Promise((r) => setTimeout(() => r(false), ms))]);
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 const clamp01 = (u) => Math.max(0, Math.min(1, u));
 const NEON = ['#ff3d9a', '#3fe6ff', '#ffcf5a', '#39f58a', '#b84dff', '#ff7a3d', '#ffffff'];
@@ -54,7 +59,8 @@ export function createFilm(canvas, gift, opts = {}) {
   const g = canvas.getContext('2d'), scene = buildScene(gift?.id || gift?.to || 'gift');
   const board = document.createElement('canvas'); board.width = 1024; board.height = 576;
   paintGift(board, gift);
-  cardReady(gift).then(() => paintGift(board, gift)); // its card style and fonts, once they are here (the frames copy this canvas)
+  // its card style and fonts, once they are here (the frames copy this canvas); ready() lets a recording wait for it
+  const styled = cardReady(gift).then(() => { paintGift(board, gift); return true; }, () => false);
   const O = OCCASIONS[gift?.occ] || OCCASIONS.bday;
   let raf = 0, t0 = 0, playing = false, ended = false;
   const ends = new Set(); if (opts.onEnd) ends.add(opts.onEnd);
@@ -176,6 +182,8 @@ export function createFilm(canvas, gift, opts = {}) {
     still(t = 12.4) { this.stop(); draw(t); },
     onEnd(fn) { ends.add(fn); return () => ends.delete(fn); },
     get playing() { return playing; }, get ended() { return ended; },
+    /** Resolves true once the board is drawn in its card style with its fonts, false after ms (it is then recorded as it is). */
+    ready(ms = FILM_READY_MS) { return within(styled, ms); },
   };
 }
 

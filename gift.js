@@ -8,8 +8,8 @@
 import { GIFT_ID, OCCASIONS, windowText, plazaLook, plazaNote, CER, CER_TEXT, cerStart, cerArrive, cerBack, cerDebugStart, cerSteps, cerDigit, cerPinMs, cerArriveNote, cerBand, cerPhotoText, beaconOnce, kstDay, revealAt, isMe, filmMark, toLine, paintBrand, brandHost } from './giftrules.js';
 import { towerLook } from './towerrules.js';
 import { nowMs, clock, skewOf } from './live.js';
-import { GIFT_SANS, fitSize } from './giftart.js?v=202611291014';
-import { recordCanvas, canRecord, saveBlob, fileName } from './giftfilm.js?v=202611291014';
+import { GIFT_SANS, fitSize, cardReady } from './giftart.js?v=202611291014';
+import { recordCanvas, canRecord, saveBlob, fileName, within, FILM_READY_MS } from './giftfilm.js?v=202611291014';
 import { doToken } from './net.js?v=202611291014';
 
 const CSS = `
@@ -248,6 +248,9 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
     try {
       // The canvas is now a 9:16 column: give the renderer a few frames to take the new size before the poses are measured.
       label.textContent = '준비 중…';
+      // The plaza paints the pinned board with its card style once the style and its fonts are here (ts3d/screens.js onBoards): the
+      // countdown below runs while they come, and recording starts no later than FILM_READY_MS after this (then the board as it is).
+      const styled = within(cardReady(g), FILM_READY_MS);
       await new Promise((r) => setTimeout(r, 450));
       const slot = world.pinGift(g, 20000);
       if (!slot) { note('지금은 이 전광판을 걸 화면이 없어요. 잠시 뒤에 다시 해 주세요', 'err'); return; }
@@ -265,6 +268,7 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
       });
       for (let n = 3; n > 0; n--) { if (ctl.signal.aborted) break; label.textContent = n + '초 뒤에 시작해요'; await new Promise((r) => setTimeout(r, 700)); }
       if (ctl.signal.aborted) return;
+      await styled; if (ctl.signal.aborted) return;
       let left = 15; label.textContent = '녹화 중 ' + left;
       const tick = setInterval(() => { left = Math.max(1, left - 1); label.textContent = '녹화 중 ' + left; }, 1000);
       show = world.giftShow(slot, { ms: 15000 });

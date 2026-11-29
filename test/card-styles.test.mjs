@@ -186,7 +186,7 @@ describe('the wiring: who paints again, the boot, the version', () => {
     assert.match(read('ts3d/screens.js'), /onBoards\(\(\) => \{ for \(const b of boards\.values\(\)\) if \(b\.giftKey \|\| b\.towerE\) paint\(b\); \}\);/);
     const page = read('giftpage.js');
     assert.match(page, /repaintOn\(cv, repaint\)/); assert.match(page, /repaintOn\(scene, paint\)\(\)/); assert.match(page, /repaintOn\(prev, /);
-    assert.match(read('giftfilm.js'), /cardReady\(gift\)\.then\(\(\) => paintGift\(board, gift\)\)/);
+    assert.match(read('giftfilm.js'), /cardReady\(gift\)\.then\(\(\) => \{ paintGift\(board, gift\); return true; \}/); // and ready() for a recording (test/film-ready.test.mjs)
     assert.match(read('discoverpage.js'), /cardReady\(it\.art\)\.then\(paint\)/);
     assert.match(read('giftart.js'), /await cardReady\(g, 5000\);\r?\n\s*const cv = document\.createElement\('canvas'\); cv\.width = 1200/, 'the share card waits for its fonts');
   });

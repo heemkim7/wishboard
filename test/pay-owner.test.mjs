@@ -89,10 +89,10 @@ describe('the films without the watermark', () => {
   });
   it('the drawn film, the plaza video and the real video ask filmMark; the AI 합성 mark and the virtual-plaza line stay', () => {
     const film = read('giftfilm.js'), plaza = read('gift.js'), real = read('realvideo.js');
-    // 2026-11-29: the free mark is 'WISH BOARD · <host>' (giftrules.js paintBrand, location.host when drawn), only where filmMark says so
-    assert.match(film, /if \(filmMark\(gift\)\) paintBrand\(g, W, H, globalThis\.location\?\.host \|\| '', GIFT_SANS\);/); assert.doesNotMatch(film, /무료'|· 무료/, 'no 무료 next to no paid tier (2026-11-28)'); assert.match(film, /가상 광장 · 실제 타임스퀘어와 무관/);
-    assert.match(plaza, /if \(filmMark\(g\)\) paintBrand\(c, W, H, location\.host, GIFT_SANS\);/); assert.match(plaza, /가상 광장 · 실제 타임스퀘어와 무관/);
-    assert.match(real, /captionCanvas\(W \/ plate\.w, filmMark\(gift\), W, H\)/); assert.match(real, /fillText\('AI 합성', x, y\);\r?\n  g\.restore\(\);\r?\n  if \(mark\) \{ g\.save\(\); g\.translate\(0, -top\); paintBrand\(g, W, H, globalThis\.location\?\.host \|\| '', GIFT_SANS\);/);
+    // 2026-11-29: the free mark is 'WISH BOARD · <host>' (giftrules.js paintBrand, giftrules.js brandHost: the wb-brand meta, else location.host), only where filmMark says so
+    assert.match(film, /if \(filmMark\(gift\)\) paintBrand\(g, W, H, brandHost\(\), GIFT_SANS\);/); assert.doesNotMatch(film, /무료'|· 무료/, 'no 무료 next to no paid tier (2026-11-28)'); assert.match(film, /가상 광장 · 실제 타임스퀘어와 무관/);
+    assert.match(plaza, /if \(filmMark\(g\)\) paintBrand\(c, W, H, brandHost\(\), GIFT_SANS\);/); assert.match(plaza, /가상 광장 · 실제 타임스퀘어와 무관/);
+    assert.match(real, /captionCanvas\(W \/ plate\.w, filmMark\(gift\), W, H\)/); assert.match(real, /fillText\('AI 합성', x, y\);\r?\n  g\.restore\(\);\r?\n  if \(mark\) \{ g\.save\(\); g\.translate\(0, -top\); paintBrand\(g, W, H, brandHost\(\), GIFT_SANS\);/);
   });
 });
 
