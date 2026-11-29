@@ -82,7 +82,7 @@ describe('one constant drives the free window', () => {
     // the landing's static line says the constant's hours
     assert.ok(read('index.html').includes('함께 선물해요. ' + spanText(GIFT.hours) + ' 동안 무료로 걸려요.'));
     // /discover's way into the plaza is the landing's own words and link
-    assert.match(read('discoverpage.js'), /h\('a', \{ href: '\/\?plaza=1' \}, '3D 광장 들어가기'\)/);
+    assert.match(read('discoverpage.js'), /h\('a', \{ class: 'go3d', href: '\/\?plaza=1' \}, '3D 광장 들어가기'\)/); // 2026-11-29: 44px to press (discover.html .foot .go3d)
     assert.match(read('index.html'), /<a class="boot3d" id="boot3d" href="\/\?plaza=1">3D 광장 들어가기<\/a>/);
   });
   it('/rt/world can carry every board the screens hold at once', () => {

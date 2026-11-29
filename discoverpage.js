@@ -120,10 +120,10 @@ function face(it) {
 }
 function itemCard(it) {
   const note = h('p', { class: 'note', role: 'status' });
-  if (it.sample) return h('article', { class: 'item' }, face(it), h('span', { class: 'badge', text: SAMPLE_LABEL }), h('div', { class: 'acts' }, h('a', { class: 'btn gold', href: it.make, style: 'grid-column:1 / -1' }, '나도 만들기')));
+  if (it.sample) return h('article', { class: 'item' }, face(it), h('span', { class: 'badge', text: SAMPLE_LABEL }), h('div', { class: 'acts' }, h('a', { class: 'btn make1', href: it.make }, '나도 만들기')));
   return h('article', { class: 'item' }, face(it),
     h('div', { class: 'acts' }, it.heart ? heartBtn(it, note) : null, h('button', { class: 'btn', type: 'button', onclick: () => share(it, note) }, icon('share'), '공유'),
-      h('a', { class: 'btn', href: it.view }, '3D에서 보기'), h('a', { class: 'btn gold', href: it.make }, '나도 만들기')), note);
+      h('a', { class: 'btn', href: it.view }, '3D에서 보기'), h('a', { class: 'btn make1', href: it.make }, '나도 만들기')), note); // 2026-11-29: not gold (discover.html .make1)
 }
 
 // ---- the page ----
@@ -135,6 +135,7 @@ const TAB_KEY = 'kts_dtab';
 let ITEMS = [], tab = (() => { const q = new URLSearchParams(location.search).get('tab') || ls.get(TAB_KEY) || 'hot'; return TABS.some((t) => t.k === q) ? q : 'hot'; })(), DOWN = false;
 function paint() {
   const list = discoverTab(ITEMS, tab), name = TABS.find((t) => t.k === tab)?.name || '';
+  const keepX = (() => { try { return document.querySelector('.tabs')?.scrollLeft || 0; } catch { return 0; } })();
   // A tablist with one panel: the chosen tab is the one in the Tab order; ←/→ (Home/End) move to the next tab, choose it and keep the focus there.
   const pick = (k, focus = false) => { tab = k; ls.set(TAB_KEY, tab); paint(); if (focus) { try { document.getElementById('tab-' + k)?.focus(); } catch { /* the tab is chosen */ } } };
   const keys = (e) => { const i = TABS.findIndex((t) => t.k === tab), n = TABS.length, to = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1; if (to < 0) return; e.preventDefault(); pick(TABS[to].k, true); };
@@ -146,11 +147,23 @@ function paint() {
   $app.replaceChildren(
     h('div', { class: 'top' }, h('a', { class: 'brand', href: '/' }, 'WISH BOARD', h('small', { text: '모두의 전광판' })), h('span', { class: 'tag', text: '둘러보기' })),
     h('h1', { text: '지금 가상 광장에 켜진 전광판' }),
-    h('p', { class: 'sub', text: '전광판과 오늘의 소원을 3D 없이 봐요. 선물 전광판은 만든 사람이 ‘DISCOVER에 보이기’를 켠 것만 나와요.' }),
+    h('p', { class: 'sub', text: '전광판과 오늘의 소원을 3D 없이 봐요. 선물 전광판은 만든 사람이 ‘둘러보기에 보이기’를 켠 것만 나와요.' }),
     h('div', { class: 'make' }, h('a', { class: 'btn gold', href: '/gift' }, icon('gift'), '선물하기'), h('a', { class: 'btn', href: '/gift?me=1' }, icon('wish'), '내 전광판')),
     tabs, h('div', { id: 'panel', role: 'tabpanel', 'aria-labelledby': 'tab-' + tab }, body, samples),
     ...(SOON_BOX ? [SOON_BOX] : []), // replaceChildren would write a null out as the word
-    h('p', { class: 'foot' }, '뉴욕 타임스퀘어를 본뜬 가상 광장이에요. 실제 타임스퀘어와는 관계가 없어요. 많이 반응한 순서로 보여 줄 뿐, 순위를 매기지 않아요.', h('br'), h('a', { href: '/?plaza=1' }, '3D 광장 들어가기')));
+    h('p', { class: 'foot' }, '뉴욕 타임스퀘어를 본뜬 가상 광장이에요. 실제 타임스퀘어와는 관계가 없어요. 많이 반응한 순서로 보여 줄 뿐, 순위를 매기지 않아요.', h('br'), h('a', { class: 'go3d', href: '/?plaza=1' }, '3D 광장 들어가기')));
+  showTab(tabs, keepX);
+}
+// The tab row scrolls sideways on a phone (discover.html .tabs): a paint builds it again (a tab chosen, a refill every two minutes), so it
+// comes back where it was, and the chosen tab is brought fully into view (one past the edge is scrolled to, never left cut).
+function showTab(row, x) {
+  try {
+    if (!(row.scrollWidth > row.clientWidth)) return;
+    row.scrollLeft = x;
+    const on = row.querySelector('[aria-selected=true]'); if (!on) return;
+    const pad = 16, l = on.offsetLeft - pad, r = on.offsetLeft + on.offsetWidth + pad - row.clientWidth;
+    if (l < row.scrollLeft) row.scrollLeft = Math.max(0, l); else if (r > row.scrollLeft) row.scrollLeft = r;
+  } catch { /* the row starts at its first tab */ }
 }
 let LAST = 0, LOADING = false;
 async function load() {

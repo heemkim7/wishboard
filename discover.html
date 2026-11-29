@@ -46,7 +46,10 @@
   .btn[aria-pressed=true] .ico { fill: var(--live); stroke: var(--live); }
   .ico { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
   .btn:disabled { opacity: .5; cursor: default; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 14px; margin: 0 -2px; } /* all six in sight (2026-11-28: on a 360-390px phone 개인 전광판 and 소원 sat past the edge with nothing to say so) */
+  /* The six tabs in one row (2026-11-29, the audit: wrapped, they took two rows 7px apart on a 375-390px phone). A row too long for the
+     screen scrolls sideways from edge to edge, so the tab at the edge is cut by the screen's own edge (the sign there is more; the chosen
+     one is brought into view, discoverpage.js). It was wrapped on 2026-11-28 because 개인 전광판 and 소원 sat past the edge unseen. */
+  .tabs { position: relative; display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding: 0 16px; scrollbar-width: none; padding: 2px 16px 14px; margin: 0 -16px; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab { flex: none; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 0; background: var(--fill); color: var(--text-2); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; } /* pills; the chosen one is the light one */
   .tab[aria-selected=true] { color: #1b1917; background: #f2efe8; }
@@ -68,10 +71,12 @@
   .face.wish .big, .face.wish .chip { color: var(--accent); }
   .face .line { margin: 6px 0 0; font-weight: 700; font-size: 15px; color: #ffffff; }
   .face .by { margin: 8px 0 0; font-size: 12px; font-weight: 600; color: #ffffff; }
-  /* What a card offers: 나도 만들기 is the one filled button, on a row of its own; the others (heart, 공유, 3D에서 보기) are quiet pills above it. */
+  /* What a card offers: 나도 만들기 on a row of its own, under the quiet pills (heart, 공유, 3D에서 보기). 2026-11-29 (the audit: a gold
+     button on every card, two or more on one screen): it is the amber word on a plain pill (.btn.make1); the page's one gold button is
+     선물하기 at the top. */
   .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 4px 0; }
   .acts .btn { flex: 1 1 0; min-height: 44px; font-size: 14px; padding: 6px 10px; white-space: nowrap; }
-  .acts .btn.gold { flex-basis: 100%; min-height: 48px; font-size: 15px; }
+  .acts .btn.make1 { flex-basis: 100%; min-height: 48px; font-size: 15px; color: var(--accent); }
   .note { color: var(--ok); font-size: 13px; font-weight: 700; margin: 6px 4px 0; }
   .note:empty { display: none; }
   .empty { color: var(--muted); font-size: 14px; padding: 18px 4px; }
@@ -79,6 +84,7 @@
   .samples h2 { margin-top: 0; }
   .badge { display: inline-block; margin: 10px 4px 0; padding: 2px 10px; border-radius: var(--r-pill); background: var(--fill); border: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
   .foot { color: var(--dim); font-size: 12px; margin: 26px 0 0; text-align: center; }
+  .foot .go3d { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: 14px; font-weight: 700; border-radius: var(--r-pill); } /* 3D 광장 들어가기: 44px to press (it was 82 x 14) */
   @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
 </style>
 </head>
