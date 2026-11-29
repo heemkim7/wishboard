@@ -6,7 +6,7 @@
 //   https://developers.portone.io/opi/ko/integration/ready/readme
 //   https://developers.portone.io/opi/ko/integration/start/v2/checkout   (browser SDK, server re-query of GET /payments/{paymentId})
 //   https://developers.portone.io/opi/ko/integration/webhook/readme-v2    (Standard Webhooks signatures, retries)
-import { TIERS } from './giftrules.js';
+import { TIERS, GIFT, spanText } from './giftrules.js';
 
 export const PAY = Object.freeze({
   publishTries: 3, // a paid order's publishing is tried this many times (on requests: confirm, webhook, the owner's GET, the admin) before FAILED
@@ -234,5 +234,5 @@ export const PAY_ERR = Object.freeze({
   pgref: '결제사를 거친 주문은 "결제사로 환불"로 돌려주세요. "손으로 환불했음"은 계좌이체처럼 결제사를 거치지 않은 주문에만 써요.',
   note: '이유를 적어 주세요.', keys: '결제 설정이 아직 없어요(운영자).',
   have: '이 전광판은 이미 결제한 상품이 있어요. 바꾸려면 설정의 문의하기로 알려 주세요.', late: '광장에서 내려온 전광판에는 결제할 수 없어요.',
-  full: '그 시간에는 광장 화면이 가득 차서 12시간으로 늘릴 수 없어요. 다른 날이나 시간의 전광판에서 해 주세요.', tower: '이 전광판이 걸리는 시간에 메인 타워 자리가 남아 있지 않아서 메인 타워 주인공은 살 수 없어요.',
+  full: `그 시간에는 광장 화면이 가득 차서 ${spanText(GIFT.paidHours)} 동안은 걸 수 없어요. 다른 날이나 시간의 전광판에서 해 주세요.`, tower: '이 전광판이 걸리는 시간에 메인 타워 자리가 남아 있지 않아서 메인 타워 주인공은 살 수 없어요.',
 });

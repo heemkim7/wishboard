@@ -53,7 +53,7 @@
 //   gsi(f, w, at, lg, src)                     who registered interest in a coming feature, once per person and feature: w a keyed hash of
 //                                              the account, the guest id or the browser's random id (soonWho), lg 1 a signed-in account, src
 //                                              where the card was; kept SOON_KEEP.keepDays from the registration
-import { GIFT, GIFT_ID, PAPER_ID, VISITOR_ID, GIFT_ERR, giftFault, paperFault, pickScreen, screenLoad, nextFree, PERK, perksOf, longEnd, giftPhase, paperTakes, lockArm, giftView, giftShareText, refOf, kstDay, addDays, pruneDay, quietNow, AD_LABEL, videoKind, VIDEO_TYPE, rangeOf, windowText, OCCASIONS, TIERS, CER_BEACONS, REAL_BEACONS, MORE_BEACONS, ladderArm, heartsOpen, heartTakes, dayStart, botAgent, revealAt, publicView, styleOf } from './giftrules.js';
+import { GIFT, GIFT_ID, PAPER_ID, VISITOR_ID, GIFT_ERR, giftFault, paperFault, pickScreen, screenLoad, nextFree, PERK, perksOf, longEnd, giftPhase, paperTakes, lockArm, giftView, giftShareText, refOf, kstDay, addDays, pruneDay, quietNow, AD_LABEL, videoKind, VIDEO_TYPE, rangeOf, windowText, OCCASIONS, TIERS, CER_BEACONS, REAL_BEACONS, MORE_BEACONS, ladderArm, heartsOpen, heartTakes, dayStart, botAgent, revealAt, publicView, styleOf, spanText } from './giftrules.js';
 import { TOWER, SHARE, shareAmount, linkFault, TOWER_HOW, SPEND_OLD, TOWER_ERR, reactCounts, towerFault, towerDays, towerEntry, towerMinutes } from './towerrules.js'; // 메인 타워 축하 1분 and the share reward
 import { orderPerks } from './ordersrv.js'; // 메인 타워 주인공: the order ledger says whether a board's paid booking stands
 import { payOn } from './payrules.js';
@@ -189,8 +189,13 @@ function roomFor(q, g, nb, now) {
   const rows = q.exec("select scr, a, b from gb where st = 'live' and id <> ? and b > ? and a < ?", g.id, a, nb).toArray().map((r) => ({ scr: String(r.scr), a: Number(r.a), b: Number(r.b) }));
   return screenLoad(rows, g.scr, a, nb) < GIFT.perScreen ? g.scr : pickScreen(rows, a, nb);
 }
-// gb.pk as an object { o: { <order id>: [perk keys] } } (an empty one for '' or a value that does not read).
-const pkOf = (s) => { try { const j = JSON.parse(String(s || '')); if (j && j.o && typeof j.o === 'object' && !Array.isArray(j.o)) return { o: { ...j.o } }; } catch { /* none */ } return { o: {} }; };
+// gb.pk as an object { o: { <order id>: [perk keys] }, f? } (an empty one for '' or a value that does not read). f: the board's own end
+// before 오래 걸기 stretched it (perkOn keeps it), so a refund gives back the window the board was made with: a board made under the old
+// 6 hours goes back to its 6 hours, never to today's GIFT.hours (freeEndOf).
+const pkOf = (s) => { try { const j = JSON.parse(String(s || '')); if (j && j.o && typeof j.o === 'object' && !Array.isArray(j.o)) return { o: { ...j.o }, ...(Number(j.f) > 0 ? { f: Number(j.f) } : {}) }; } catch { /* none */ } return { o: {} }; };
+// The free end of board g (pk: pkOf's): the kept f, else its start + GIFT.hours (a board that has never been stretched has b there or
+// below; one stretched before f was kept cannot be: payment never opened before 2026-11-29).
+export const freeEndOf = (g, pk) => (Number(pk?.f) > 0 ? Number(pk.f) : Number(g.a) + GIFT.hours * 36e5);
 export const giftDb = {
   tables(q) {
     q.exec("create table if not exists gb(id text primary key, at integer not null, uid text not null, ip text not null, day text not null, a integer not null, b integer not null, scr text not null, st text not null, lk integer not null default 1, ref text not null default '', n integer not null default 0, v integer not null default 0, vd integer not null default 0, kids integer not null default 0, rp integer not null default 0, vid text not null default '', j text not null)");
@@ -619,6 +624,7 @@ export const giftDb = {
     if (want.includes(PERK.long) && longEnd(g) > g.b) {
       if (now >= longEnd(g)) return { ok: false, why: 'late' };
       scr = roomFor(q, g, longEnd(g), now); if (!scr) return { ok: false, why: 'full' };
+      if (!(pk.f > 0)) pk.f = g.b; // the window it was made with, for a refund (perkOff)
       b = longEnd(g);
     }
     pk.o[key] = want;
@@ -626,7 +632,7 @@ export const giftDb = {
     bump(q, kstDay(now), 'perk_on');
     return { ok: true, b, scr, moved: scr !== g.scr };
   },
-  // A refund of order `order`: its perks come off. Without long any more the window is GIFT.hours again (a board already past that comes
+  // A refund of order `order`: its perks come off. Without long any more the window is the board's own again (freeEndOf; a board already past that comes
   // down now); a booked main tower minute that has not started goes when it was paid ('paid', no points: it was money) and the tower perk is
   // gone, or when the shorter window no longer holds it (towerFree: points back for a points booking). -> { ok, b, off? } (off: towerFree's).
   perkOff(q, id, order, now = Date.now()) {
@@ -634,7 +640,7 @@ export const giftDb = {
     if (!g) return { ok: true, none: true };
     const pk = pkOf(g.pk); if (!pk.o[key]) return { ok: true, none: true };
     delete pk.o[key];
-    const left = perksOf(pk), base = g.a + GIFT.hours * 36e5;
+    const left = perksOf(pk), base = freeEndOf(g, pk);
     const b = !left.includes(PERK.long) && g.b > base ? Math.max(base, Math.min(g.b, now)) : g.b;
     const t = q.exec('select m, how from gt where g = ? and hold = 0', g.id).toArray()[0];
     const drop = t && Number(t.m) > now && ((String(t.how) === 'paid' && !left.includes(PERK.tower)) || Number(t.m) + TOWER.minMs > b);
@@ -1040,7 +1046,7 @@ async function make(req, env, ctx, k) {
   let r = null; try { r = await giftM(env).giftMake({ uid: String(actor.id), ip: await k.ipHash(env, req), v: f.v, ref, re: !!ref && Number(got.b.re) === 1, split: String(env.GIFT_E3 || '') === '1' }, now); } catch { r = null; }
   if (r?.gone?.length) mediaDrop(env, ctx, r.gone);
   if (!r) return no('down', 503);
-  if (!r.ok) return r.code === 'full' ? J({ ok: false, code: 'full', error: GIFT_ERR.full, next: r.next || null }, 409) : no(r.code, 429);
+  if (!r.ok) return r.code === 'full' ? J({ ok: false, code: 'full', error: r.next ? GIFT_ERR.full : GIFT_ERR.fullWeek, next: r.next || null }, 409) : no(r.code, 429);
   oneKeep(r.row.id, r.row); NOW.at = 0;
   if (r.reply) {
     ONE.delete(r.reply.gid); // the answered board's copy here has no re yet
@@ -1526,7 +1532,7 @@ export async function giftPage(req, env, ctx, u, k) {
   if (req.method === 'GET' && !h && !down && live) hitAdd(botAgent(req.headers.get('user-agent')), now);
   if (!down) hitsFlush(env, ctx, k, h); // in waitUntil
   const view = live ? publicView(giftView(g, now), now) : null; // before the reveal: no line, no sender (the page is public and cached)
-  const words = live ? giftShareText(view) : { title: down ? '잠시 뒤에 다시 열어 주세요 · WISH BOARD' : '선물 전광판 · WISH BOARD', text: down ? '지금은 광장이 붐벼요.' : '뉴욕 타임스퀘어를 본뜬 가상 광장에 친구를 위한 전광판을 6시간 무료로 걸어 보세요.' };
+  const words = live ? giftShareText(view) : { title: down ? '잠시 뒤에 다시 열어 주세요 · WISH BOARD' : '선물 전광판 · WISH BOARD', text: down ? '지금은 광장이 붐벼요.' : '뉴욕 타임스퀘어를 본뜬 가상 광장에 친구를 위한 전광판을 ' + spanText(GIFT.hours) + ' 무료로 걸어 보세요.' };
   const desc = live ? words.text + ' (' + windowText(view.a, view.b) + ')' : words.text;
   const img = live ? origin + '/rt/gift/' + id + '/card.jpg' + (view.hide ? '?t=1' : '') : origin + '/og.jpg?v=4'; // ?t=1: the teaser card (a preview fetched now keeps no line)
   const meta = '<title>' + esc(words.title) + '</title><meta name="robots" content="noindex, nofollow"><meta name="description" content="' + esc(desc) + '">'

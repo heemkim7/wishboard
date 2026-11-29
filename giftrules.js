@@ -1,9 +1,9 @@
 // 선물 전광판 (gift billboard): the pure rules shared by the Worker (giftsrv.js), the light pages (giftpage.js), the plaza
 // (gift.js, ts3d/screens.js) and the tests. No I/O. The Worker bundles this module, so it is imported with no query everywhere.
 //
-// A gift board hangs on one ordinary plaza screen for GIFT.hours on a KST day the sender picks (today, or up to GIFT.aheadDays
-// ahead). Ordinary screens are the street and lot boards (GIFT_SCREENS): never the main tower (MAIN_*), never the corner towers
-// (SUB_*, the prime screens another part owns) and never the ad screens (AD_1..AD_5, not claimable at all).
+// A gift board hangs on one ordinary plaza screen for GIFT.hours (FREE_EXPOSURE_HOURS) from a start on a KST day the sender picks
+// (today, or up to GIFT.aheadDays ahead); a window may run into the next day. Ordinary screens are the street and lot boards
+// (GIFT_SCREENS): never the main tower (MAIN_*), never the corner towers (SUB_*, the prime screens another part owns) and never the ad screens (AD_1..AD_5, not claimable at all).
 // Scheduling: each new board goes to the screen with the fewest boards overlapping its window (ties: pool order, the screens
 // nearest the plaza first), at most GIFT.perScreen at once on one screen. Boards that share a screen take turns of GIFT.cycleMs
 // by the wall clock, so every viewer sees the same board at the same moment and every board gets the same share of the screen.
@@ -11,17 +11,24 @@
 // (placeGifts), so a gift is never hidden by a claim and never covers one.
 import { wishFault, wishNickFault } from './wish.js';
 
+// How long a free board hangs on its plaza screen (2026-11-29, the owner: 6 -> 24 hours, so a board sent at midnight is still up the
+// next day while the friends come by and fill the 롤링페이퍼). Every number and word about the free window reads this. A board keeps
+// the window it was made with (gb.a, gb.b are stored): boards made under 6 hours keep their 6 hours (giftsrv.js freeEndOf).
+export const FREE_EXPOSURE_HOURS = 24;
+// 오래 걸기 (TIERS 1..3, perk 'long'): three times the free window.
+export const PAID_EXPOSURE_HOURS = 3 * FREE_EXPOSURE_HOURS;
+
 export const GIFT = Object.freeze({
-  hours: 6, // the free tier's 6 hours
-  paidHours: 12, // 오래 걸기 (TIERS 1..3, perk 'long'): the window from its start once the order is published
+  hours: FREE_EXPOSURE_HOURS, // the free tier's window, from its start
+  paidHours: PAID_EXPOSURE_HOURS, // 오래 걸기: the window from its start once the order is published
   aheadDays: 30, // the day: today or up to 30 days ahead (KST)
-  starts: Object.freeze([9, 12, 15, 18]), // the KST hours a later window may start at (18: until midnight)
+  starts: Object.freeze([9, 12, 15, 18]), // the KST hours a later window may start at (it ends GIFT.hours later, on the next day)
   nowStep: 600000, // a "지금" window starts at now, rounded down to 10 minutes
   perScreen: 4, // boards on one screen at once
   cycleMs: 9000, // one board's turn on a shared screen
   toMax: 12, fromMax: 12, msgMax: 40, // code points
   dayPerActor: 3, dayPerNet: 10, // new boards per account / per network (IPv6 by /64) and KST day
-  liveMax: 160, // boards in /rt/world at once
+  liveMax: 272, // boards in /rt/world at once: every board the screens can hold (68 GIFT_SCREENS x perScreen), so a board taken is shown
   keepDays: 7, // the privacy policy: the page, its 롤링페이퍼 and its stored video go 7 days after the day (KST) is over
   optinDays: 60, // "열리면 알림" opt-ins not renewed for 60 days are pruned (the push subscriptions have the same 60 days)
   quiet: Object.freeze([21, 8]), // advertising pushes ("(광고)") are never sent from 21:00 to 08:00 KST
@@ -32,6 +39,11 @@ export const GIFT = Object.freeze({
   heartNet: 30, // 💖: one per device and board; at most this many per board from one network and KST day
   idLen: 8,
 });
+
+/** A window's length in the pages' words: '24시간', '6시간'; whole days from two on: '3일'. */
+export const spanText = (h) => { const n = Math.max(1, Math.round(Number(h) || 0)); return n >= 48 && n % 24 === 0 ? n / 24 + '일' : n + '시간'; };
+/** '두 배', '세 배' (n times). */
+export const timesText = (n) => (['', '한', '두', '세', '네', '다섯'][Math.round(Number(n))] || String(Math.round(Number(n)))) + ' 배';
 
 export const GIFT_ID = /^[0-9a-z]{8}$/;
 export const PAPER_ID = /^[0-9a-z]{6}$/;
@@ -105,15 +117,15 @@ export const styleOf = (g) => (STYLE_KEYS.includes(String(g?.cs ?? '')) ? String
 
 // E1 (유료 관심): the planned price ladder, shown on the owner's page (gift and 내 전광판 alike). No payment exists; a paid tier only asks
 // "열리면 알려 드릴까요?". Prices include VAT. Every line is what the code does now (the free tier) or, under the label '결제가 열리면', a
-// perk the same code can give once payment opens: more hours (GIFT.hours), the films without the watermark (giftfilm.js, realvideo.js;
+// perk the same code can give once payment opens: more hours (GIFT.paidHours in place of GIFT.hours), the films without the watermark (giftfilm.js, realvideo.js;
 // the real video's 'AI 합성' mark stays), the main tower minute at a time the owner picks without the friends (towerrules.js). Nothing
 // about a bigger screen, longer pages, a parade or photo downloads (2026-11-27: the code had none of them).
 // key: the product id's tail (payrules.js PRODUCTS: '<kind>_<key>', kind gift or personal); gives: the perks a published order of that
 // tier puts on its board (PERK; ordersrv.js publishes, giftsrv.js perkOn keeps them on the board), each tier everything of the one below.
 export const PERK = Object.freeze({ long: 'long', clean: 'clean', tower: 'tower' });
 export const TIERS = Object.freeze([
-  Object.freeze({ t: 0, key: 'free', name: '무료 걸기', price: 0, best: false, tag: '지금 걸린 것', label: '', gives: Object.freeze([]), items: Object.freeze(['광장 화면에 6시간 (메인거리·건물 앞 화면)', '15초 축하 영상과 10초 실사 축하 영상(워터마크, 실사에는 ‘AI 합성’ 표시)', '받는 사람 페이지 7일과 롤링페이퍼', '친구 응원 10명이 모이면 메인 타워 축하 1분', '결제가 열리면 받는 사람 페이지에 작은 광고가 붙어요']) }),
-  Object.freeze({ t: 1, key: 'long', name: '오래 걸기', price: 3900, best: false, tag: '커피 한 잔 값', label: '결제가 열리면', gives: Object.freeze(['long']), items: Object.freeze(['광장 화면에 12시간 (무료의 두 배)', '받는 사람 페이지에 광고 없음']) }),
+  Object.freeze({ t: 0, key: 'free', name: '무료 걸기', price: 0, best: false, tag: '지금 걸린 것', label: '', gives: Object.freeze([]), items: Object.freeze([`광장 화면에 ${spanText(GIFT.hours)} (메인거리·건물 앞 화면)`, '15초 축하 영상과 10초 실사 축하 영상(워터마크, 실사에는 ‘AI 합성’ 표시)', '받는 사람 페이지 7일과 롤링페이퍼', '친구 응원 10명이 모이면 메인 타워 축하 1분', '결제가 열리면 받는 사람 페이지에 작은 광고가 붙어요']) }),
+  Object.freeze({ t: 1, key: 'long', name: '오래 걸기', price: 3900, best: false, tag: '커피 한 잔 값', label: '결제가 열리면', gives: Object.freeze(['long']), items: Object.freeze([`광장 화면에 ${spanText(GIFT.paidHours)} (무료의 ${timesText(GIFT.paidHours / GIFT.hours)})`, '받는 사람 페이지에 광고 없음']) }),
   Object.freeze({ t: 2, key: 'video', name: '축하 영상 세트', price: 7900, best: true, tag: '추천', label: '결제가 열리면', gives: Object.freeze(['long', 'clean']), items: Object.freeze(['오래 걸기 전부', '워터마크 없는 15초 축하 영상', '워터마크 없는 실사 축하 영상 (‘AI 합성’ 표시는 남아요)']) }),
   Object.freeze({ t: 3, key: 'tower', name: '메인 타워 주인공', price: 14900, best: false, tag: '', label: '결제가 열리면', gives: Object.freeze(['long', 'clean', 'tower']), items: Object.freeze(['축하 영상 세트 전부', '메인 타워 축하 1분을 원하는 시각에 바로 지정 (친구 응원 없이, 그날 30자리 안에서)']) }),
 ]);
@@ -130,7 +142,8 @@ export function perksOf(pk) {
 // 메인 타워 주인공 order). The drawn 15 s film (giftfilm.js), the plaza's 15 s video (gift.js) and the real video (realvideo.js; its
 // 'AI 합성' mark stays either way) all ask this.
 export const filmMark = (g) => Number(g?.clean) !== 1;
-// The window a board gets with 오래 걸기: GIFT.paidHours from its start (the free window is GIFT.hours).
+// The window a board gets with 오래 걸기: GIFT.paidHours from its start (the free window is GIFT.hours; a board made under the old
+// 6 hours gets the same GIFT.paidHours: the perk is what is sold now).
 export const longEnd = (g) => Number(g?.a) + GIFT.paidHours * 36e5;
 // The experiment arms of the ladder: A is the prices above. GIFT_ARMS (a Worker variable, e.g. 'A:3900/7900/14900;B:2900/5900/11900')
 // defines more; a board gets one arm by its id (the same arm on every read), and the Worker counts views, picks and opt-ins per arm with
@@ -185,7 +198,9 @@ export const GIFT_ERR = Object.freeze({
   day: '오늘부터 30일 안의 날짜를 골라 주세요.',
   past: '이미 지난 시간이에요. 다른 시간을 골라 주세요.',
   at: '시간을 골라 주세요.',
-  full: '그 시간에는 화면이 모두 찼어요. 다른 시간을 골라 주세요.',
+  // full: with a suggestion (nextFree; the page shows it as a button under this line); fullWeek: none in the week from the chosen day.
+  full: `그 시간부터 ${spanText(GIFT.hours)} 동안 광장 화면이 모두 찼어요. 아래 빈 시간으로 걸 수 있어요.`,
+  fullWeek: '고른 날부터 일주일 동안 광장 화면이 모두 찼어요. 더 뒤의 날을 골라 주세요.',
   mine: '오늘은 선물 전광판을 더 걸 수 없어요. 내일 다시 걸어 주세요.',
   net: '이 네트워크에서는 오늘 선물 전광판을 더 걸 수 없어요.',
   gone: '없어졌거나 가려진 선물 전광판이에요.',
@@ -229,7 +244,8 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const validDay = (d) => DAY_RE.test(String(d || '')) && Number.isFinite(dayStart(d)) && kstDay(dayStart(d)) === d;
 const two = (n) => String(n).padStart(2, '0');
 
-// [a, b) of a window: at is 'now' (today only) or one of GIFT.starts.
+// [a, b) of a new board's window: at is 'now' (today only) or one of GIFT.starts; GIFT.hours long, so it ends on the next day (KST).
+// A stored board keeps its own [a, b) (giftsrv.js gb): nothing recomputes an old board's end from GIFT.hours.
 export function windowFor(day, at, now = Date.now()) {
   const a = at === 'now' ? Math.floor(now / GIFT.nowStep) * GIFT.nowStep : Date.parse(day + 'T' + two(at) + ':00:00+09:00');
   return { a, b: a + GIFT.hours * 36e5 };
@@ -255,11 +271,12 @@ export function dayText(day) {
 }
 const kstHM = (ms) => { const d = new Date(ms + 9 * 36e5); return { h: d.getUTCHours(), m: d.getUTCMinutes() }; };
 export function clockText(ms) { const { h, m } = kstHM(ms); return m ? hourText(h, false) + ' ' + m + '분' : hourText(h); }
-// '12월 25일 (금) 저녁 6시 ~ 자정', '11월 23일 (월) 밤 10시 ~ 다음 날 새벽 4시'.
+// '12월 25일 (금) 저녁 6시 ~ 자정', '11월 23일 (월) 밤 10시 ~ 다음 날 새벽 4시', '12월 25일 (금) 저녁 6시 ~ 12월 28일 (월) 저녁 6시'
+// (오래 걸기: more than the next day).
 export function windowText(a, b) {
-  const end = kstHM(b), same = kstDay(b) === kstDay(a);
-  const tail = !same && end.h === 0 && end.m === 0 ? '자정' : (same ? '' : '다음 날 ') + clockText(b);
-  return dayText(kstDay(a)) + ' ' + clockText(a) + ' ~ ' + tail;
+  const end = kstHM(b), da = kstDay(a), db = kstDay(b), next = addDays(da, 1);
+  const tail = db === next && end.h === 0 && end.m === 0 && b - a < 864e5 ? '자정' : db === da ? clockText(b) : db === next ? '다음 날 ' + clockText(b) : dayText(db) + ' ' + clockText(b);
+  return dayText(da) + ' ' + clockText(a) + ' ~ ' + tail;
 }
 
 // ---- the form ---------------------------------------------------------------------------------------------------------

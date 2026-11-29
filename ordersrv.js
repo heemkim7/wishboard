@@ -303,7 +303,7 @@ export async function hookVerify(secret, headers, body, nowS = Math.floor(Date.n
 // What "published" means: the order's perks are put on its board (ref_board, a gift board or a 내 전광판, still there and the buyer's) by
 // the gift side (k.perkOn, giftsrv.js giftPerkOn: 오래 걸기 makes the window GIFT.paidHours, the films lose the watermark, the main tower
 // minute can be booked with how 'paid'), and only then is the order PUBLISHED. A board that cannot take them (gone, someone else's, no
-// screen for 12 hours) is a failed try (PAY.publishTries, then FAILED for the operator: 다시 공개 or a refund). KIT: the kit of the request
+// screen for GIFT.paidHours) is a failed try (PAY.publishTries, then FAILED for the operator: 다시 공개 or a refund). KIT: the kit of the request
 // that came last (the Worker's perk hooks); without one (this file alone) only the board's owner is checked.
 let KIT = null;
 async function boardPublisher(env, o, ctx) {
@@ -320,7 +320,7 @@ async function publish(env, o, ctx = null) {
   if (x?.revoke) await revoke(env, x.order, ctx); // refunded while the perks went on
   return x?.order || o;
 }
-// A refund takes the order's perks off its board again (k.perkOff, giftsrv.js giftPerkOff: the window back to GIFT.hours, or to now when
+// A refund takes the order's perks off its board again (k.perkOff, giftsrv.js giftPerkOff: the window back to the one the board was made with, or to now when
 // that is already past; the films carry the watermark again; a paid main tower minute that has not started is let go, never as points).
 // Never throws: the order is REFUNDED whatever the board says. A failure is kept on the order (FLAG.revokeFail, 'revoke_fail' in its
 // history) for the operator's 혜택 다시 떼기 (POST /rt/admin/order/<id>/revoke); a later success clears it. -> true when the perks are off.
@@ -404,7 +404,7 @@ export async function orderApi(req, env, ctx, u, k) {
     const b = await body(req); if (!b) return no('down', 400);
     // Every product is for a board: a gift board (kind gift) or a 내 전광판 (kind personal), the buyer's own. The board decides the kind,
     // its arm the price (the one its page showed), and the gift side whether its perks can be delivered (the window not over, a screen
-    // for 12 hours, a main tower place left): one gift DO call (k.perkFit), so nobody pays for a perk the board cannot get.
+    // for GIFT.paidHours, a main tower place left): one gift DO call (k.perkFit), so nobody pays for a perk the board cannot get.
     const product = String(b.product || ''), board = String(b.boardId || '');
     if (!GIFT_ID.test(board)) return no('board', 400);
     const want = productsBy().get(product); if (!want || (b.kind && b.kind !== want.kind)) return no('product', 400);

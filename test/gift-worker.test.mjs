@@ -16,7 +16,7 @@ registerHooks({
 globalThis.WebSocketRequestResponsePair = class { constructor(req, res) { this.req = req; this.res = res; } };
 const { Meter, Room } = await import('../worker.js');
 const worker = (await import('../worker.js')).default;
-const { GIFT, REPLY_MSG, kstDay, addDays, botAgent } = await import('../giftrules.js');
+const { GIFT, GIFT_ERR, GIFT_SCREENS, REPLY_MSG, kstDay, addDays, botAgent } = await import('../giftrules.js');
 const { giftSeenFlush, giftSeenState, giftApi, vidKey } = await import('../giftsrv.js');
 
 function sqliteStorage(db = new DatabaseSync(':memory:')) {
@@ -203,8 +203,26 @@ describe('선물 전광판 on the Worker', { concurrency: false }, () => {
       const open = await (await H.get('/rt/gift/' + r.id)).json();
       assert.equal(open.gift.phase, 'day'); assert.equal(open.gift.paper.length, 3); assert.equal(open.gift.paper[0].nick, '수아');
       assert.equal(JSON.stringify(open).includes(F.id), false, 'no writer id in what anyone sees');
-      clock.add(24 * 36e5);
+      clock.add((18 + GIFT.hours - 1) * 36e5);
+      assert.equal((await (await H.post('/rt/gift/' + r.id + '/paper', { txt: '다음 날 아침' }, F.token, '3.3.3.3')).json()).code, 'paperMine', 'the window (18:00 + 24 h) still takes lines the next day');
+      clock.add(36e5);
       assert.equal((await (await H.post('/rt/gift/' + r.id + '/paper', { txt: '늦었어' }, A.token)).json()).code, 'paperClosed');
+    } finally { done(); }
+  });
+  it('24 hours (2026-11-29): a board from 18:00 hangs until 18:00 tomorrow; a full plaza says when there is room, or that the week is full', async () => {
+    const { done } = setup();
+    try {
+      const env = makeEnv(), H = harness(env), A = await H.guest();
+      const r = await (await H.post('/rt/gift', FORM({ at: 18 }), A.token)).json();
+      assert.equal(r.ok, true); assert.equal(r.gift.b - r.gift.a, GIFT.hours * 36e5); assert.equal(kstDay(r.gift.b), addDays(today(), 1)); assert.equal(r.gift.day, today());
+      const fill = (a, b, tag) => GIFT_SCREENS.forEach((s, j) => { for (let i = 0; i < GIFT.perScreen; i++) db(env).prepare("insert into gb(id, at, uid, ip, day, a, b, scr, st, j) values(?, ?, 'user:x', ?, ?, ?, ?, ?, 'live', '{}')").run((tag + j).padEnd(7, 'x') + i, Date.now(), 'x'.repeat(16), kstDay(a), a, b, s); });
+      fill(r.gift.a, r.gift.b, 'f');
+      const full = await H.post('/rt/gift', FORM({ at: 18 }), A.token), fj = await full.json();
+      assert.equal(full.status, 409); assert.equal(fj.code, 'full'); assert.equal(fj.error, GIFT_ERR.full);
+      assert.deepEqual(fj.next, { day: addDays(today(), 1), at: 18 }, 'the next start once today\'s boards come down');
+      fill(r.gift.b, r.gift.b + 9 * 864e5, 'g');
+      const week = await (await H.post('/rt/gift', FORM({ at: 18 }), A.token)).json();
+      assert.equal(week.code, 'full'); assert.equal(week.next, null); assert.equal(week.error, GIFT_ERR.fullWeek);
     } finally { done(); }
   });
 

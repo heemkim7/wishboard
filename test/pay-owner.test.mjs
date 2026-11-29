@@ -84,7 +84,8 @@ describe('the films without the watermark', () => {
     assert.equal(giftView({ ...base, pk: JSON.stringify({ o: { o_x: ['long', 'clean'] } }) }).clean, 1);
     assert.equal('pk' in giftView({ ...base, pk: JSON.stringify({ o: { o_x: ['clean'] } }) }), false);
     assert.deepEqual(perksOf('{bad'), []); assert.deepEqual(perksOf({ o: { a: ['tower', 'long', 'x'], b: ['clean'] } }), ['long', 'clean', 'tower']);
-    assert.equal(GIFT.paidHours, 12);
+    assert.equal(GIFT.paidHours, 72); assert.equal(GIFT.paidHours, 3 * GIFT.hours, '오래 걸기: three times the free window (2026-11-29)');
+    assert.deepEqual(perksOf(JSON.stringify({ o: { o_x: ['long'] }, f: 123 })), ['long'], 'the kept free end (giftsrv.js pkOf f) is not a perk');
   });
   it('the drawn film, the plaza video and the real video ask filmMark; the AI 합성 mark and the virtual-plaza line stay', () => {
     const film = read('giftfilm.js'), plaza = read('gift.js'), real = read('realvideo.js');
