@@ -1,6 +1,6 @@
 // /discover (discover.html): 둘러보기 without the 3D plaza. It reads the cached /rt/world and /rt/wishes once (the plaza's own reads: no new
 // DO call per visit), draws each item on this device (a gift as its plaza card, giftart.js; a plaza board as its marquee card, plazacard.js;
-// a wish as a card in HTML) and offers
+// a wish as a paper note, wishcard.js) and offers
 // a heart where the item takes one (a gift: POST /rt/gift/<id>/heart, one per device; a wish: POST /rt/wish/heart as this browser's guest or
 // account), 공유하기 (its own share page), 3D에서 보기 (?gb= / ?focus= / ?wish=) and 나도 만들기. Popularity orders the lists; no rank, no count.
 // A tab with fewer real items than DISCOVER.min also shows seasonal samples in their own section (SAMPLE_LABEL), never counted or mixed in.
@@ -11,6 +11,7 @@ import { icon } from './uiicons.js?v=202611291014';
 import { soonBlock } from './soon.js?v=202611291014';
 import { ENABLE_COMING_SOON } from './soonrules.js';
 import { paintPlaza, plazaWords } from './plazacard.js?v=202611291014';
+import { paintWish, wishWords } from './wishcard.js?v=202611291014';
 import { loadFonts } from './boards/index.js?v=202611291014';
 
 const $app = document.getElementById('app');
@@ -105,6 +106,13 @@ function face(it) {
     const cv = h('canvas', { width: 640, height: 360, role: 'img', 'aria-label': [it.big, it.line, it.by].filter(Boolean).join(' · ') });
     const paint = () => { try { paintPlaza(cv, p); } catch { /* the label still reads */ } };
     paint(); loadFonts('poster', plazaWords(p)).then(paint, () => { });
+    return cv;
+  }
+  if (it.kind === 'wish') { // a wish: a paper note on a cord (wishcard.js) in the 종이 카드 faces, drawn again once they are here
+    const p = { big: it.big, by: it.by, id: it.id };
+    const cv = h('canvas', { width: 640, height: 360, role: 'img', 'aria-label': [it.chip, it.big, it.by].filter(Boolean).join(' · ') });
+    const paint = () => { try { paintWish(cv, p); } catch { /* the label still reads */ } };
+    paint(); loadFonts('paper', wishWords(p)).then(paint, () => { });
     return cv;
   }
   return h('div', { class: 'face' + (it.kind === 'wish' ? ' wish' : '') }, h('span', { class: 'chip', text: it.chip }), h('div', { class: 'mid' }, h('p', { class: 'big', text: it.big }),

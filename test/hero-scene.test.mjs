@@ -126,6 +126,36 @@ describe('a plaza board on /discover (plazacard.js)', () => {
   });
 });
 
+describe('a wish on /discover (wishcard.js): a paper note, not a lit sign', () => {
+  it('draws the header, the wish in hand and the signature; a long wish goes to two lines, cut; no wish still draws a note', async () => {
+    const { paintWish, wishWords, WISH_HEAD } = await import('../wishcard.js');
+    let c = canvas(640, 360); paintWish(c, { big: '이번 겨울엔 가족 모두 건강하게', by: '하늘님의 소원', id: 'abcdefghij' });
+    for (const s of [WISH_HEAD, '— 하늘님의 소원']) assert.ok(c.log.words.includes(s), s + ' in ' + c.log.words.join('|'));
+    assert.ok(c.log.words.some((s) => s.includes('이번')));
+    c = canvas(640, 360); paintWish(c, { big: '가'.repeat(60), by: '다'.repeat(40) + '님의 소원' });
+    const lines = c.log.words.filter((s) => /^가+…?$/.test(s)); assert.ok(lines.length === 2 && lines[1].endsWith('…'), lines.join('|'));
+    assert.ok(c.log.words.some((s) => /^— 다+…$/.test(s)), 'the signature cut');
+    c = canvas(640, 360); paintWish(c, {}); assert.match(c.log.words.join(' '), /소원을 빌어 보세요/);
+    assert.equal(c.log.words.includes('— '), false, 'no signature without a nick');
+    assert.match(wishWords({ big: 'A', by: 'B' }), /AB/);
+    assert.equal(/fillText\([^)]*'(?:WISH BOARD · TIMES SQUARE|광장 전광판)'/.test(read('wishcard.js')), false, 'never the board\'s masthead');
+  });
+  it('the page draws a wish on a canvas in the paper faces, with the heart, 공유, 3D에서 보기 and 나도 만들기', () => {
+    const page = read('discoverpage.js');
+    assert.match(page, /if \(it\.kind === 'wish'\) \{/);
+    assert.match(page, /paintWish\(cv, p\)/); assert.match(page, /loadFonts\('paper', wishWords\(p\)\)\.then\(paint/);
+    assert.match(page, /it\.heart \? heartBtn\(it, note\) : null/);
+  });
+  it('the wish share page is the same note in flat CSS (a hole and a cord, the hand\'s face, the signature on the right)', async () => {
+    const { sharePage } = await import('../sharepage.js');
+    const html = sharePage({ title: 't', kind: 'wish', chip: '오늘의 소원', big: '합격', by: '하늘님의 소원' });
+    const css = /<style>([\s\S]*?)<\/style>/.exec(html)[1];
+    assert.match(css, /\.card\.wish\{background:#fbf3e2;/); assert.match(css, /\.card\.wish::before\{content:"";[^}]*border-radius:50%/);
+    assert.match(css, /\.card\.wish \.big\{font-family:"Nanum Pen Script"/); assert.match(css, /\.card\.wish \.by::before\{content:"— "\}/);
+    assert.match(html, /<section class="card wish" aria-label="합격"><span class="chip">오늘의 소원<\/span>/);
+  });
+});
+
 describe('the plaza board\'s share page (sharepage.js)', () => {
   it('a marquee sign in flat HTML: a dotted ring of bulbs, the words centred, the theme\'s colours; the wish stays black and amber', async () => {
     const { sharePage } = await import('../sharepage.js');
@@ -137,7 +167,7 @@ describe('the plaza board\'s share page (sharepage.js)', () => {
     assert.match(sharePage({ title: 't', kind: 'card', big: 'x' }), /style="--pa:#ffb020;--pb:#ffe2a8;--pg:#2e1f08"/, 'gold without a theme');
     assert.match(sharePage({ title: 't', kind: 'card', big: 'x', th: '"><b>' }), /style="--pa:#ffb020;/, 'only a known theme');
     const wish = sharePage({ title: 't', kind: 'wish', big: '소원', by: '하늘님의 소원' });
-    assert.match(wish, /<section class="card wish" aria-label="소원">/); assert.match(css, /\.card\.wish::before,\.card\.wish::after\{content:none\}/);
+    assert.match(wish, /<section class="card wish" aria-label="소원">/); assert.match(css, /\.card\.wish\{background:#fbf3e2;/, 'the wish: a paper note (below)');
   });
 });
 
