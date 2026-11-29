@@ -8,6 +8,7 @@ import { createFilm, FILM_MS, recordCanvas, canRecord, saveBlob, fileName } from
 import { icon } from './uiicons.js?v=202611291014';
 import { SCENES, REAL_DIR, plateUrls, musicUrls, plateFault, realFileName, realReason, inAppBrowser, lowFor, scenesToDrop } from './realrules.js?v=202611291014';
 import { isInAppWebView } from './plaza-account.js'; // the Worker bundles it: no query
+import { SOFT } from './boards/headline.js?v=202611291014';
 import { soonBlock } from './soon.js?v=202611291014'; // 출시 예정: the four coming features and their interest button (owner pages only)
 
 const $app = document.getElementById('app');
@@ -65,6 +66,9 @@ const screenName = (s) => { const m = /^(STREET|PLOT)_(\d+)$/.exec(String(s || '
 const screenZone = (s) => { const m = /^(STREET|PLOT)_(\d+)$/.exec(String(s || '')); return !m ? '' : m[1] === 'PLOT' ? '위시 스트리트' : Number(m[2]) > 30 ? '광장 한가운데' : '메인거리 건물 벽'; };
 // 어디에 걸리나, before a board is made: what the code does to every free board (giftrules.js GIFT.hours on one of GIFT_SCREENS).
 const PLACE_LINE = '가상 타임스퀘어 거리 전광판 ' + GIFT_SCREENS.length + '곳 중 한 곳에 ' + spanText(GIFT.hours) + ' · 3D 광장에 온 누구나 봐요'; // after the pin icon
+// The line field's example (2026-11-29, the card hierarchy): the big line already says the day ("지민아, 생일 축하해!", boards/headline.js), so
+// the example is the day's soft second line (SOFT, what a card shows when the line is left empty), never the big line again.
+const softOf = (occ) => SOFT[occ] || SOFT.bday || OCCASIONS.bday.hint;
 // 카드 스타일 (giftart.js onBoards): a canvas with a board on it is painted again when a style's module or fonts arrive, while it is on the
 // page (the first paint may be the LED board or the fallback faces). The listener goes with the canvas: once it has left the page, or
 // when it never came onto it. -> fn.
@@ -347,7 +351,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   // keyboard ends the syllable by itself); it goes to the next step only when nothing is being composed.
   const onward = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (!e.isComposing && e.keyCode !== 229) ahead(); };
   const toIn = h('input', { type: 'text', id: 'to', maxlength: 24, autocomplete: 'off', enterkeyhint: 'next', placeholder: ME ? '예: 하늘' : '예: 민지', 'aria-describedby': 'err-to', value: f.to, oninput: () => typed('to', toIn), onkeydown: onward });
-  const msgIn = h('input', { type: 'text', id: 'msg', maxlength: 80, autocomplete: 'off', enterkeyhint: 'next', placeholder: (OCCASIONS[f.occ] || OCCASIONS.bday).hint, 'aria-describedby': 'err-msg', value: f.msg, oninput: () => typed('msg', msgIn), onkeydown: onward });
+  const msgIn = h('input', { type: 'text', id: 'msg', maxlength: 80, autocomplete: 'off', enterkeyhint: 'next', placeholder: softOf(f.occ), 'aria-describedby': 'err-msg', value: f.msg, oninput: () => typed('msg', msgIn), onkeydown: onward });
   const fromIn = h('input', { type: 'text', id: 'from', maxlength: 24, autocomplete: 'off', enterkeyhint: 'next', placeholder: '예: 동아리 친구들', 'aria-describedby': 'err-from', value: f.from, oninput: () => typed('from', fromIn), onkeydown: onward });
   const fields = ME ? { to: toIn, msg: msgIn } : { to: toIn, msg: msgIn, from: fromIn };
   const occRow = h('div', { class: 'chips', role: 'group', 'aria-label': ME ? '무엇을 걸까요' : '무슨 날' });
@@ -360,7 +364,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
     if (!norm(msgIn.value) || seeds.has(norm(msgIn.value))) { msgIn.value = x.msg; f.msg = x.msg; flag(msgIn, false); if (errs.msg) errs.msg.textContent = ''; msgIn.dispatchEvent?.(new Event('input')); }
     paintKind(); repaint(); onOn();
   } }, x.name)));
-  const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = OCCASIONS[k].hint; paintOcc(); repaint(); onOn(); } }, icon(OCCASIONS[k].icon), OCCASIONS[k].name))); };
+  const paintOcc = () => { if (ME) { paintKind(); return; } occRow.replaceChildren(...GIFT_PICK.filter((k) => OCC_KEYS.includes(k)).map((k) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.occ === k), onclick: () => { f.occ = k; f.th = ''; msgIn.placeholder = softOf(k); paintOcc(); repaint(); onOn(); } }, icon(OCCASIONS[k].icon), OCCASIONS[k].name))); };
   // 카드 스타일 (2026-11-28, the owner: "다양한 스타일을 선택할수있게"): the first thing on the second step, right under the held preview, so the
   // six styles are in sight when the step opens on a 375x812 phone (D1: a row that scrolls sideways there, the chosen one brought into view
   // and the next one peeking at the edge; three to a row beside the preview on a desk). One card a style in CARD_STYLES order, each a small

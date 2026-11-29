@@ -276,6 +276,17 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
     assert.equal(replyLabel({ to: '민지', from: '' }), '고마워 전광판 걸기');
     assert.equal(replyLabel(null), '고마워 전광판 걸기');
   });
+  it('the maker\'s line field: its example is the day\'s soft line (boards/headline.js SOFT), never the big line again', async () => {
+    const { SOFT } = await import('../boards/headline.js');
+    const P = fakeDom({ path: '/gift', at: NOW });
+    try {
+      await P.load('giftpage.js');
+      assert.equal(P.input('msg').placeholder, SOFT.bday);
+      await P.press(P.btn(/^합격$/)); assert.equal(P.input('msg').placeholder, SOFT.pass); assert.equal(SOFT.pass, '고생 많았어, 이제 푹 쉬어!');
+      await P.press(P.btn(/^고마움$/)); assert.equal(P.input('msg').placeholder, SOFT.thanks);
+      assert.equal(/축하해|축하해요/.test(Object.values(SOFT).join(' ')), false, 'no big line in the examples');
+    } finally { P.done(); }
+  });
   // 2026-11-29 (the owner's review): the recipient page's bar at the foot, three things in this order.
   const barOf = (P) => P.all('div').find((n) => /^actbar\b/.test(n.className));
   const barBtns = (P) => P.controls(barOf(P));
