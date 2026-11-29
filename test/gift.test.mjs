@@ -245,7 +245,8 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
   });
   it('the recipient page: after the film the reply is the first button; one tap opens the maker filled in, one more hangs it as a reply', async () => {
     const g = view(), made = view({ id: 'rrrrrrrr', to: '지수', from: '민지', occ: 'thanks', msg: REPLY_MSG, th: 'night' });
-    const P = pageOf(g, KST('2026-11-25T19:00:00'), { respond: (u, o) => (u === '/rt/gift' && o.method === 'POST' ? { ok: true, id: made.id, url: 'https://sq.example/g/' + made.id, gift: made, mine: { kids: 0, vd: 0, at: 1, lk: 1 }, media: false } : null) });
+    // kts_gintro: this browser saw the 협동 승격 intro already (its timer is not the maker's)
+    const P = pageOf(g, KST('2026-11-25T19:00:00'), { store: { masil_gt: GUEST(), kts_gintro: JSON.stringify({ [g.id]: 1 }) }, respond: (u, o) => (u === '/rt/gift' && o.method === 'POST' ? { ok: true, id: made.id, url: 'https://sq.example/g/' + made.id, gift: made, mine: { kids: 0, vd: 0, at: 1, lk: 1 }, media: false } : null) });
     try {
       await P.load('giftpage.js');
       assert.deepEqual(P.heads('h1'), ['민지님, 생일 축하해요']);
@@ -1085,7 +1086,7 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
       // A refused form still puts the cursor where the fault is: that is the person's own tap.
       await P.submit(); assert.equal(P.doc.activeElement, P.input('to'));
     } finally { P.done(); }
-    P = pageOf(view({ from: '' }), KST('2026-11-26T09:00:00'), { touch: true }); // a reply to a board without a sender: the name is still to write, by hand
+    P = pageOf(view({ from: '' }), KST('2026-11-26T09:00:00'), { touch: true, store: { masil_gt: GUEST(), kts_gintro: JSON.stringify({ abcd1234: 1 }) } }); // the 협동 승격 intro seen // a reply to a board without a sender: the name is still to write, by hand
     try {
       await P.load('giftpage.js'); await P.press(P.btn(/영상 건너뛰기/)); await P.press(P.btn(/고마워 전광판 걸기/));
       assert.deepEqual(P.heads('h1'), ['답장 전광판을 걸어요']); assert.equal(P.timeouts.length, 0); assert.equal(P.doc.activeElement, null);
@@ -1264,7 +1265,8 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
       assert.equal(go.href, '/?gb=' + P.loc.pathname.slice(3, 11)); assert.equal(go.textContent, '3D 광장에서 내 전광판 보기');
       assert.ok(at(P.all('h1')[0]) < at(where) && at(where) < at(scene) && at(scene) < at(go) && at(go) < at(share));
       assert.equal(P.all('div').some((n) => /^stage/.test(n.className)), false, 'no film on the first screen: the video entry opens it');
-      assert.deepEqual(share.kids[1].kids.map((n) => [n.tag, n.textContent, n.className]), [['button', '공유하기', 'btn gold'], ['button', '링크 복사', 'btn']], 'the buttons come right under the card\'s title');
+      assert.equal(share.kids[1].className, 'crowd', '협동 승격 (2026-11-29): the progress between the title and its 공유하기');
+      assert.deepEqual(share.kids[2].kids.map((n) => [n.tag, n.textContent, n.className]), [['button', '공유하기', 'btn gold'], ['button', '링크 복사', 'btn']], 'the buttons come right under the progress');
       assert.deepEqual(P.controls().filter((n) => n.className !== 'brand' && !/\btoplink\b/.test(n.className)).slice(0, 4).map((n) => n.textContent), ['3D 광장에서 내 전광판 보기', '공유하기', '링크 복사', '축하 영상 만들기'], 'the three things first');
       const words = share.kids.filter((n) => n.tag === 'p' && n.className === 'fine').map((n) => n.textContent);
       assert.deepEqual(words, ['친구들에게 먼저 보내 메시지를 모으고, 그날 ' + (title === '걸었어요' ? '수아' : '민지') + '님에게 보내세요. 메시지는 남기는 대로 바로 보여요.'], 'how to use the link: kept, small, under the buttons (2026-11-29: on its day the midnight is gone)');
@@ -1626,7 +1628,7 @@ describe('메인 타워 축하 1분 on the gift pages', () => {
       assert.ok(P.heads().includes('메인 타워에 올리기'));
       assert.equal(P.says(/그날 남은 자리 30\/30/), true);
       assert.equal(P.says(/3\/10/), true);
-      assert.ok(P.btn(/친구 응원 모으기/));
+      assert.ok(P.btn(/롤링페이퍼 참여 모으기/)); // 2026-11-29 (협동 승격): path A counts the participants
       assert.equal(P.says(/계정을 연결하면 포인트로 올릴 수 있어요/), true);
       assert.equal(P.btn(/2,000포인트로 올리기/), null, 'no points button for a guest');
       const get = P.sent.filter((s) => s.url === '/rt/gift/' + ID + '/tower');
@@ -1656,7 +1658,7 @@ describe('메인 타워 축하 1분 on the gift pages', () => {
   });
   it('budget hard: no minutes to pick, a calm line; a booked minute still shows', async () => {
     let P = ownerPage({ hard: true, days: undefined, taken: undefined, friends: undefined });
-    try { await P.load('giftpage.js'); assert.equal(P.says(/지금은 광장이 붐벼서/), true); assert.equal(P.btn(/친구 응원 모으기|포인트로 올리기/), null); } finally { P.done(); }
+    try { await P.load('giftpage.js'); assert.equal(P.says(/지금은 광장이 붐벼서/), true); assert.equal(P.btn(/롤링페이퍼 참여 모으기|포인트로 올리기/), null); } finally { P.done(); }
     P = ownerPage({ hard: true, tw: { m: M, how: 'friends' } });
     try { await P.load('giftpage.js'); assert.equal(P.says(/20:30에 메인 타워에 올라가요/), true); } finally { P.done(); }
   });
@@ -1664,7 +1666,7 @@ describe('메인 타워 축하 1분 on the gift pages', () => {
     const P = ownerPage({});
     try {
       await P.load('giftpage.js');
-      await P.press(P.btn(/친구 응원 모으기/));
+      await P.press(P.btn(/롤링페이퍼 참여 모으기/));
       assert.equal(P.copied.length, 1); assert.match(P.copied[0], /https:\/\/sq\.example\/g\/abcd1234$/);
     } finally { P.done(); }
   });

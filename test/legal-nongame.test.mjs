@@ -38,7 +38,7 @@ describe('terms of the non-game service', () => {
     assert.match(p, /^명당\(메인 타워와 큰 화면\)은 돈으로 팔지 않습니다\./);
     assert.match(p, /어떤 유료 결제도 응원 포인트, 응원 목표, 팀 순위, 참여율 계산에 들어가지 않습니다/);
     assert.match(p, /추첨으로 정하지 않습니다/);
-    assert.match(p, /메인 타워 축하 1분은 응원 포인트 2,000이나 친구 응원 10곳으로, 남은 자리에서 먼저 고른 사람이 갖습니다/); assert.match(p, /누가 어떤 방법으로 올렸는지는 보이지 않습니다/);
+    assert.match(p, /메인 타워 축하 1분은 응원 포인트 2,000이나 롤링페이퍼 참여 10명으로, 남은 자리에서 먼저 고른 사람이 갖습니다/); assert.match(p, /누가 어떤 방법으로 올렸는지는 보이지 않습니다/);
     assert.match(p, /하루 30자리/); assert.match(p, /정각과 밤 9시대는 응원 팀의 자리입니다/);
   });
   it('gift boards keep the recipient to a name, and the keepsake lasts seven days after the day', () => {

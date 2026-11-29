@@ -29,7 +29,8 @@
 //   grp(g, m, ip)                              reports per board ('') or line (its id), one per network
 //   gc(g, jpg, at)                             the link-preview card (JPEG the sender's device drew)
 //   gn(g, net, at, paid)                       networks that reacted on a board's page (a checked 💖 or a 롤링페이퍼 line), once each; never the
-//                                              maker's network or the maker's own line (towerrules.js reactCounts). paid: the share reward went
+//                                              maker's network or the maker's own line (towerrules.js reactCounts). paid: the share reward went.
+//                                              "친구 N명이 응원했어요" and the share reward read it; 협동 승격's participants (pnOf) read gm instead
 //   gt(m, day, g, how, uid, at, hold)          main tower minutes (메인 타워 축하 1분): one board a minute, one minute a board; day: m's KST day;
 //                                              hold > 0: a points booking's place while spend_plaza runs (until then), 0: booked. A minute that
 //                                              aired stays (the day's 30 counts it) until its day is over and its board is gone
@@ -54,7 +55,8 @@
 //                                              the account, the guest id or the browser's random id (soonWho), lg 1 a signed-in account, src
 //                                              where the card was; kept SOON_KEEP.keepDays from the registration
 import { GIFT, GIFT_ID, PAPER_ID, VISITOR_ID, GIFT_ERR, giftFault, paperFault, pickScreen, screenLoad, nextFree, PERK, perksOf, longEnd, giftPhase, paperTakes, lockArm, giftView, giftShareText, refOf, kstDay, addDays, pruneDay, quietNow, AD_LABEL, videoKind, VIDEO_TYPE, rangeOf, OCCASIONS, TIERS, CER_BEACONS, REAL_BEACONS, MORE_BEACONS, ladderArm, heartsOpen, heartTakes, dayStart, botAgent, revealAt, publicView, styleOf, spanText } from './giftrules.js';
-import { TOWER, SHARE, shareAmount, linkFault, TOWER_HOW, SPEND_OLD, TOWER_ERR, reactCounts, towerFault, towerDays, towerEntry, towerMinutes } from './towerrules.js'; // 메인 타워 축하 1분 and the share reward
+import { TOWER, SHARE, shareAmount, linkFault, TOWER_HOW, SPEND_OLD, TOWER_ERR, reactCounts, towerFault, towerDays, towerEntry, towerMinutes, towerFirst } from './towerrules.js'; // 메인 타워 축하 1분 and the share reward
+import { CROWD, crowdTier, crowdUp } from './crowdrules.js'; // 협동 승격 (2026-11-29): participants and tiers
 import { orderPerks } from './ordersrv.js'; // 메인 타워 주인공: the order ledger says whether a board's paid booking stands
 import { payOn } from './payrules.js';
 import { opsRate } from './ops.js';
@@ -159,8 +161,8 @@ function friendDay(q, o, now, pay = true) {
 // A friend reacted on g's page from network net (a 💖 counted just now, or a 롤링페이퍼 line). Once per board and network for good (gn);
 // the maker's network and the maker's own account never (reactCounts). The share reward is friendDay's (acct: the friend is a linked
 // account; who: the person, friendDay's); pay: false keeps a reaction unpaid. A network the maker made, posted or claimed from (sm) is no
-// friend here either, so the count, the tower's 10 and the reward agree. The TOWER.friends-th network sends the maker one push (gr
-// 'to:<board>', kept until the board goes). -> { pay?, open? } or null.
+// friend here either, so the count and the reward agree. 2026-11-29 (협동 승격): the main tower's 10 and the maker's push at 10 are the
+// participants' now (giftDb.paper, pnOf), so a reaction no longer opens anything. -> { pay? } or null.
 function react(q, g, net, uid, human, now, pay = true, acct = false, who = '') {
   if (!reactCounts(g, { net, uid, human }) || makerNet(q, g.uid, net)) return null;
   if (q.exec('insert or ignore into gn(g, net, at) values(?, ?, ?)', g.id, net, now).rowsWritten < 1) return null;
@@ -168,10 +170,14 @@ function react(q, g, net, uid, human, now, pay = true, acct = false, who = '') {
   bump(q, d, 'react');
   const p = friendDay(q, { uid: g.uid, net, src: 'g', k: g.id, acct, who }, now, pay);
   if (p) { q.exec('update gn set paid = 1 where g = ? and net = ?', g.id, net); out.pay = p; }
-  const n = Number(q.exec('select count(*) n from gn where g = ?', g.id).one().n) || 0;
-  if (n >= TOWER.friends && lim(q, 'to:' + g.id, '*') === 0) { limAdd(q, 'to:' + g.id, '*'); out.open = { uid: g.uid, g: g.id }; }
   return out;
 }
+// 협동 승격 (crowdrules.js, 2026-11-29, the owner: "추천대로 구현진행"): board g's participants, pn = its maker (1) and the distinct networks
+// that left a live 롤링페이퍼 line on it. The same network writing again counts once; the maker's own network (g.ip) and account never add
+// one (a line of the maker's is the maker's 1). Read from gm each time, so a board made before this change reads the same way, and a line
+// hidden by reports or gone with its writer leaves the count. gm's primary key (g, id) keeps it a lookup by board.
+const PN_SQL = "select count(distinct ip) n from gm where g = ? and st = 'live' and uid <> ? and ip <> ? and ip <> ''";
+const pnOf = (q, g) => 1 + (Number(q.exec(PN_SQL, String(g.id), String(g.uid), String(g.ip)).one().n) || 0);
 // Yesterday's (and older) 💖 network marks, on the beacon path: once a KST day (the mark 'hprune' for today, itself pruned tomorrow),
 // HEART_PRUNE rows at a time; the day's mark is set only once none are left, so a large backlog goes over the next batches.
 const HEART_PRUNE = 500;
@@ -350,13 +356,18 @@ export const giftDb = {
     if (!row) return null;
     if (row.re && giftPhase(rowOf(q.exec('select * from gb where id = ?', row.re).toArray()[0]), now) === 'gone') row.re = '';
     row.fr = Number(q.exec('select count(*) n from gn where g = ?', row.id).one().n) || 0; // friends (networks that reacted): giftView shows it from the reveal
+    row.pn = pnOf(q, row); // 협동 승격's participants: giftView carries pn and ct at once
     const t = q.exec('select m, how from gt where g = ? and hold = 0', row.id).toArray()[0]; // its main tower minute: giftView shows only m, the owner's read how too
     if (t) row.tw = { m: Number(t.m), how: String(t.how) };
     if (withPaper) row.paper = q.exec("select id, nick, txt from gm where g = ? and st = 'live' order by at asc, rowid asc limit ?", row.id, GIFT.paper.max).toArray().map((r) => ({ id: String(r.id), nick: String(r.nick), txt: String(r.txt) }));
     return row;
   },
   // A 롤링페이퍼 line. o: { uid (the writer), ip, nick, txt, human (the route's 'gmsg' check passed, or Turnstile is off), acct (a linked account) }.
-  // -> { ok: true, n, id, pay?, open? } | { ok: false, code }. pay / open: a friend's reaction (react), for the Worker to pay and tell.
+  // -> { ok: true, n, id, pn, ct, up, tower?, pay?, open? } | { ok: false, code }. pay: a friend's reaction (react), for the Worker to pay.
+  // 협동 승격 (crowdrules.js, 2026-11-29): pn and ct after this line, up 1 when it took the board into a new tier (crowdUp). At CROWD.t3 or
+  // more, a board with no minute yet gets the first free one by itself (crowdTower, the friends path; tower: towerBook's answer for the
+  // Worker to tell the rooms); open: the maker's one push, once per board, from the line that made the CROWD.t3-th participant (gr
+  // 'to:<board>', kept until the board goes; a board whose old 10-friends push went already gets none). m: the minute when one was booked.
   paper(q, id, o, now = Date.now()) {
     const g = this.get(q, id, now, false);
     if (!g || giftPhase(g, now) === 'gone') return { ok: false, code: 'gone' };
@@ -366,11 +377,31 @@ export const giftDb = {
     const d = kstDay(now), nk = 'p:' + g.id + ':' + o.ip;
     if (lim(q, nk, d) >= GIFT.paper.perNetDay) return { ok: false, code: 'paperNet' };
     let mid = rid(6); for (let i = 0; i < 4 && q.exec('select 1 from gm where g = ? and id = ?', g.id, mid).toArray().length; i++) mid = rid(6);
+    const pn0 = g.pn || pnOf(q, g);
     q.exec('insert into gm(g, id, at, uid, nick, txt, ip) values(?, ?, ?, ?, ?, ?, ?)', g.id, mid, now, o.uid, o.nick, o.txt, o.ip);
     q.exec('update gb set n = n + 1 where id = ?', g.id);
     limAdd(q, nk, d); bump(q, d, 'msg');
     const rx = react(q, g, o.ip, o.uid, o.human !== false, now, true, !!o.acct, 'a:' + o.uid);
-    return { ok: true, n: g.n + 1, id: mid, ...(rx?.pay ? { pay: [rx.pay] } : {}), ...(rx?.open ? { open: [rx.open] } : {}) };
+    const pn = pnOf(q, g), up = crowdUp(pn0, pn), crossed = pn0 < CROWD.t3 && pn >= CROWD.t3;
+    if (up) bump(q, d, 'crowd' + up); // the boards that reached tier 2 / 3 today
+    const tower = pn >= CROWD.t3 ? this.crowdTower(q, g, now, crossed) : null;
+    let open = null;
+    if (crossed && lim(q, 'to:' + g.id, '*') === 0) { limAdd(q, 'to:' + g.id, '*'); open = { uid: g.uid, g: g.id, ...(tower ? { m: tower.tw.m } : {}) }; }
+    return { ok: true, n: g.n + 1, id: mid, pn, ct: crowdTier(pn), up: up ? 1 : 0, ...(tower ? { tower } : {}), ...(rx?.pay ? { pay: [rx.pay] } : {}), ...(open ? { open: [open] } : {}) };
+  },
+  // 협동 승격's main tower minute (2026-11-29, the owner: tier 3 "books a free main-tower minute that day by itself"): board g (giftDb.get's
+  // row) reached CROWD.t3 participants. Nothing when it has a minute already (or a points booking being held, or one that aired) or a paid
+  // 메인 타워 주인공 order (its owner picks that minute); else the first minute towerFirst finds, booked by the friends path (towerBook, which
+  // checks every rule again). No cron: it runs in the line's own DO call, and again on a later line while no minute is booked (a minute let
+  // go by another board may be free by then). crossed: the line that made the CROWD.t3-th participant (counted 'crowd_tower' /
+  // 'crowd_tower_none' once per board). -> towerBook's { ok, tw, entry, rev } or null.
+  crowdTower(q, g, now = Date.now(), crossed = false) {
+    lapse(q, now);
+    if (q.exec('select 1 from gt where g = ? limit 1', g.id).toArray().length || perksOf(g.pk).includes(PERK.tower)) return null;
+    const s = this.towerState(q, g, g.uid, now), m = towerFirst(g, now, s.taken, s.days, revOf(g));
+    const r = m ? this.towerBook(q, g.id, g.uid, { m, how: 'friends' }, now) : null;
+    if (crossed || r?.ok) bump(q, kstDay(now), r?.ok ? 'crowd_tower' : 'crowd_tower_none');
+    return r?.ok ? r : null;
   },
   // Page beacons, many boards in one call: [{ g, v (visitor hash), e }]. 'open' counts a distinct visitor per board (and, on the
   // board's own day, a distinct visitor that day and a returning one); every other event is a daily count only.
@@ -524,10 +555,12 @@ export const giftDb = {
     return { ok: true, vid: !!g.vid, up: g.ref, ...(off ? { off } : {}) };
   },
   // Boards on the plaza now (the public copy /rt/world carries), at most GIFT.liveMax, earliest first. dc: 1 only on a board whose owner
-  // turned DISCOVER on (/discover lists only those; the plaza shows every board up now, as before).
+  // turned DISCOVER on (/discover lists only those; the plaza shows every board up now, as before). ct: 협동 승격's tier (crowdrules.js,
+  // 2026-11-29), from the same participants as pnOf, counted in this one query (no call and no read more per world read).
   live(q, now = Date.now()) {
-    return q.exec("select * from gb where st = 'live' and a <= ? and b > ? order by a asc, id asc limit ?", now, now, GIFT.liveMax).toArray().map(rowOf)
-      .map((g) => ({ id: g.id, to: g.to, from: g.from, occ: g.occ, msg: g.msg, th: g.th, cs: g.cs, scr: g.scr, a: g.a, b: g.b, n: g.n, ...(g.dc ? { dc: 1 } : {}), ...(perksOf(g.pk).includes(PERK.clean) ? { clean: 1 } : {}) })); // clean: the plaza's 15 s video without the watermark (giftrules.js filmMark)
+    return q.exec("select b.*, (select count(distinct m.ip) from gm m where m.g = b.id and m.st = 'live' and m.uid <> b.uid and m.ip <> b.ip and m.ip <> '') pc from gb b where b.st = 'live' and b.a <= ? and b.b > ? order by b.a asc, b.id asc limit ?", now, now, GIFT.liveMax).toArray()
+      .map((r) => ({ g: rowOf(r), ct: crowdTier(1 + (Number(r.pc) || 0)) }))
+      .map(({ g, ct }) => ({ id: g.id, to: g.to, from: g.from, occ: g.occ, msg: g.msg, th: g.th, cs: g.cs, scr: g.scr, a: g.a, b: g.b, n: g.n, ct, ...(g.dc ? { dc: 1 } : {}), ...(perksOf(g.pk).includes(PERK.clean) ? { clean: 1 } : {}) })); // clean: the plaza's 15 s video without the watermark (giftrules.js filmMark)
   },
   // 선물 전광판 응원 (worker.js Room.cheerGift): what a room needs to judge a cheer on board id, server to server only (uid never reaches a
   // page). -> { uid: its maker, a, b: its window, rev: its reveal (revOf) } or null for no such board, a hidden one or one gone.
@@ -652,7 +685,8 @@ export const giftDb = {
   },
   // ---- 메인 타워 축하 1분 (towerrules.js) ----
   // The owner's card: the booking, each window day's places left (holds count) and whether this maker has one that day, the taken minutes of
-  // the window (holds too), the friends so far, and whether a points booking of this account is under TOWER.gapDays old (or held now).
+  // the window (holds too), the participants so far (friends: pnOf, TOWER.friends of them open path A), and whether a points booking of
+  // this account is under TOWER.gapDays old (or held now).
   towerState(q, g, uid, now = Date.now()) {
     lapse(q, now);
     const t = q.exec('select m, how from gt where g = ? and hold = 0', g.id).toArray()[0], days = {};
@@ -661,7 +695,7 @@ export const giftDb = {
       days[day] = { left: Math.max(0, TOWER.perDay - n), mine: mineOn(q, uid, day) };
     }
     const taken = q.exec('select m from gt where m >= ? and m < ? order by m', g.a, g.b).toArray().map((r) => Number(r.m));
-    const friends = Number(q.exec('select count(*) n from gn where g = ?', g.id).one().n) || 0;
+    const friends = pnOf(q, g); // 2026-11-29 (협동 승격): path A's count is the board's participants (the maker counted), no longer gn
     return { tw: t ? { m: Number(t.m), how: String(t.how) } : null, days, taken, friends, need: TOWER.friends, gap: gapOf(q, uid, now), paid: perksOf(g.pk).includes(PERK.tower) };
   },
   // The owner's read. With a booking it also carries entry and rev (what the plaza gets, and when it may: the Worker's own use after a
@@ -904,7 +938,7 @@ let KIT = null;
 function payOut(env, ctx, k, r) {
   try {
     const jobs = [];
-    for (const o of Array.isArray(r?.open) ? r.open : []) if (k?.pushNow) jobs.push(k.pushNow(env, ctx, o.uid, { kind: 'gifttower', gid: o.g }));
+    for (const o of Array.isArray(r?.open) ? r.open : []) if (k?.pushNow) jobs.push(k.pushNow(env, ctx, o.uid, { kind: 'gifttower', gid: o.g, ...(Number(o.m) > 0 ? { m: Number(o.m) } : {}) })); // m: the minute booked by itself (worker.js pushText)
     for (const p of Array.isArray(r?.pay) ? r.pay.slice(0, TOWER.payMax) : []) {
       jobs.push(Promise.resolve().then(async () => {
         const amt = Math.floor(Number(p.amt)); if (!(amt > 0)) return;
@@ -1081,7 +1115,13 @@ async function paper(req, env, ctx, id, k) {
   if (!r) return no('down', 503);
   if (!r.ok) return no(r.code, r.code === 'gone' ? 404 : 409);
   ONE.delete(id); payOut(env, ctx, k, r);
-  return J({ ok: true, n: r.n, id: r.id });
+  // 협동 승격 (2026-11-29): a line that changed the tier refreshes this isolate's plaza copy (ct) at its next world read, as a board made here
+  // does; a minute booked by itself is told to the rooms like any booking (towerOn: now, or at the reveal).
+  if (r.up || r.tower) NOW.at = 0;
+  if (r.tower) towerOn(env, ctx, k, id, r.tower);
+  // pn, ct: the board's participants and tier after this line; tier_upgraded: 1 when it took the board into a new tier (funnel.js paperSent
+  // sends it with rolling_paper_submit); tw: the main tower minute booked just now by itself (its start, ms).
+  return J({ ok: true, n: r.n, id: r.id, pn: Number(r.pn) || 1, ct: Number(r.ct) || 1, tier_upgraded: r.up ? 1 : 0, ...(r.tower?.tw ? { tw: Number(r.tower.tw.m) } : {}) });
 }
 
 // POST /rt/gift/<id>/seen { v, e }: a page beacon (sendBeacon). Kept in the isolate; nothing at hard. 204 always (it is a count).

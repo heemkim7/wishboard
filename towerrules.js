@@ -3,16 +3,18 @@
 // takes the time it judges. The Worker bundles this module, so it is imported with no query everywhere (tools/stamp.mjs).
 //
 // A gift board's owner may put it on all five main tower faces (MAIN_*) for one wall-clock minute inside its own window, 30 minutes a KST
-// day, first come first served: (A) once 10 different networks reacted on its page (a 💖 with the human check, or a 롤링페이퍼 line), the
-// maker's own network never counting, or (B) for 2,000 응원 포인트 (accounts only, once in 30 days). Never on the hour (the anniversary
-// teams' minute), never in the 21 o'clock hour (the 9 pm team), never within 5 minutes. Nothing about how a minute was won is ever shown.
+// day, first come first served: (A) once the board has 10 participants (협동 승격, crowdrules.js, 2026-11-29: its maker and the distinct
+// networks that left a 롤링페이퍼 line, the maker's own network never counting twice; the request that makes the 10th books the first free
+// minute by itself, towerFirst), or (B) for 2,000 응원 포인트 (accounts only, once in 30 days). Before 2026-11-29 path A counted the networks
+// that reacted (a 💖 too); a minute booked that way stays. Never on the hour (the anniversary teams' minute), never in the 21 o'clock hour
+// (the 9 pm team), never within 5 minutes. Nothing about how a minute was won is ever shown.
 import { OCC_KEYS, kstDay, addDays, giftPhase, styleOf } from './giftrules.js';
 
 export const TOWER = Object.freeze({
   perDay: 30,             // minutes a KST day (the day of the minute)
   leadMs: 5 * 60e3,       // a minute must start at least this far ahead (the plaza's copies catch up meanwhile)
   minMs: 60e3,
-  friends: 10,            // path A: different networks that reacted on the board's page
+  friends: 10,            // path A: the board's participants (crowdrules.js pn, the maker counted; CROWD.t3 is the same 10)
   price: 2000,            // path B: 응원 포인트, accounts only
   gapDays: 30,            // path B: once in 30 days per account (from the booking)
   goldHour: 21,
@@ -70,7 +72,7 @@ export const TOWER_ERR = Object.freeze({
   board: '이 선물 전광판은 이미 메인 타워 시간을 골랐어요.',
   day: '메인 타워는 하루에 한 번 고를 수 있어요.',
   gap: '포인트로 올리기는 30일에 한 번이에요.',
-  friends: '친구 응원 10곳이 모이면 고를 수 있어요.',
+  friends: '롤링페이퍼 참여가 10명이 되면 고를 수 있어요.',
   account: '계정을 연결하면 포인트로 올릴 수 있어요.',
   poor: '포인트가 부족해요. 광장에서 방금 받은 포인트는 1분쯤 뒤에 반영돼요.',
   prep: '포인트로 올리기는 준비 중이에요.',
@@ -100,6 +102,21 @@ export function towerMinutes(g, now, taken = []) {
   if (!g || !(Number(g.b) > Number(g.a))) return out;
   for (let m = Math.ceil(Number(g.a) / TOWER.minMs) * TOWER.minMs; m + TOWER.minMs <= Number(g.b); m += TOWER.minMs) out.push({ m, why: minuteFault(g, m, now) || (busy.has(m) ? 'taken' : '') });
   return out;
+}
+/**
+ * 협동 승격 (crowdrules.js, 2026-11-29, the owner: "추천대로 구현진행"): the minute a board that just reached CROWD.t3 participants gets by
+ * itself, or 0 when none is free. The first minute of g's window that may be picked at now (towerMinutes: not taken, not on the hour,
+ * not the 9 pm hour, 5 minutes ahead), not before from (the board's reveal: the plaza hears of a minute only then), on a KST day with a
+ * place left that has no other minute of this maker (days: towerState's { day: { left, mine } }).
+ */
+export function towerFirst(g, now, taken = [], days = {}, from = 0) {
+  for (const x of towerMinutes(g, now, taken)) {
+    if (x.why || x.m < Number(from || 0)) continue;
+    const d = days?.[kstDay(x.m)];
+    if (d && (!(Number(d.left) > 0) || d.mine)) continue;
+    return x.m;
+  }
+  return 0;
 }
 /** The KST days g's window touches, in order (a 24-hour window crosses midnight; 오래 걸기 spans four days). */
 export function towerDays(g) { const b = kstDay(Number(g.b) - 1), out = [kstDay(Number(g.a))]; while (out.length < 8 && out[out.length - 1] < b) out.push(addDays(out[out.length - 1], 1)); return out; }

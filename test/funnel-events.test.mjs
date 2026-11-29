@@ -160,7 +160,7 @@ describe('the gift pages send each step once, where it happens (funnel.js)', () 
     assert.equal(count(gp, /linkShared\(g\.id, 'owner', 'copy'\)/g), 1);
     assert.equal(count(gp, /linkShared\(g\.id, 'cer', '(native|copy)'\)/g), 2);
     assert.equal(count(gp, /linkShared\(/g), 5);
-    assert.deepEqual([...gp.matchAll(/makeAfterSign\(g\.id, '(\w+)'\)/g)].map((m) => m[1]).sort(), ['bar', 'card', 'me', 'reply']);
+    assert.deepEqual([...gp.matchAll(/makeAfterSign\(g\.id, '(\w+)'\)/g)].map((m) => m[1]).sort(), ['bar', 'card', 'me', 'paper', 'reply']); // paper: the sheet after a line (협동 승격, 2026-11-29)
     // video: the drawn film recorded, the 실사 one made; kept from the stored file, the recorded film, the 실사 save and share, a long press
     assert.deepEqual([...gp.matchAll(/videoMade\('(\w+)'\)/g)].map((m) => m[1]).sort(), ['film', 'real']);
     assert.match(gp, /videoMade\('film'\); const how = await saveBlob\(blob, fileName\(g, blob\)\); videoKept\(how, 'film'\);/);

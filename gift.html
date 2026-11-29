@@ -23,6 +23,7 @@
 <link rel="modulepreload" href="/boards/friends.js?v=202611291248" />
 <link rel="modulepreload" href="/giftrules.js" />
 <link rel="modulepreload" href="/towerrules.js" />
+<link rel="modulepreload" href="/crowdrules.js" />
 <link rel="modulepreload" href="/wish.js" />
 <link rel="modulepreload" href="/plaza-account.js" />
 <link rel="modulepreload" href="/league.js" />
@@ -293,6 +294,57 @@
   @media (orientation: landscape) and (max-height: 520px) { .actbar { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); } .actbar .in { max-width: 900px; } .actbar .btn { min-height: 44px; } }
   @media (max-width: 359px) { .actbar .btn .ico { display: none; } } /* a 320px phone: the words keep the room (저장·공유 never breaks) */
   @media (prefers-reduced-motion: reduce) { .btn, .chip, .stylec, .tier, .linkbtn, .brand, .note .rp, .stage .play span { transition: none; } .bar.wait > i { animation: none; width: 100%; opacity: .5; } .actbar { transition: none; } } /* the pressed state stays (it is a state, not a movement); only its fade goes */
+</style>
+<style>
+  /* 협동 승격 (2026-11-29, giftpage.js crowdBlock / crowdMini / crowdIntro / paperDone): its own sheet, so the page's visual passes above
+     merge around it. Only the sheet's tokens: words are --text or --muted, the accent is --accent on --accent-weak, words on the amber are
+     the gold button's; every pair is 4.5:1 or more on the lightest surface it sits on (test/crowd-pages.test.mjs sums them from this sheet).
+     Locked steps: a lock, muted words and "잠김"; unlocked: a check, the amber edge and "열림" (never told by colour alone). */
+  .crowd { margin: 0 0 14px; }
+  .crowd .chead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+  .crowd .chead b { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .cbar { position: relative; height: 10px; border-radius: var(--r-pill); background: var(--fill); overflow: hidden; }
+  .cbar > i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: inherit; background: var(--accent); transition: width .6s ease; }
+  .crowd .cline { margin: 10px 0 0; font-size: 15px; font-weight: 700; line-height: 1.45; color: var(--text); }
+  .crowd .ctower { margin: 6px 0 0; }
+  .csteps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+  .cstep { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--fill); color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .cstep .cname { flex: 1; min-width: 0; }
+  .cstep .cst { flex: none; font-size: 12px; font-weight: 800; }
+  .cstep.on { background: var(--accent-weak); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+  .cstep.on .ico, .cstep.on .cst { color: var(--accent); }
+  .crowd.mini { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r); background: var(--fill); }
+  .crowd.mini .chead b { font-size: 16px; }
+  /* The sheet after a line: at the foot of the screen, the page dimmed behind it; its own scroll when the screen is low. */
+  .csheet-bg { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; padding: 12px max(0px, env(safe-area-inset-right)) 0 max(0px, env(safe-area-inset-left)); background: rgba(0,0,0,.6); }
+  .csheet { position: relative; width: 100%; max-width: 520px; max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: 18px 18px calc(16px + env(safe-area-inset-bottom)); border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--mat-solid); box-shadow: var(--edge), var(--shadow-2); color: var(--text); }
+  .csheet .cx { position: absolute; top: 8px; right: 8px; width: 44px; padding: 0; }
+  .csheet .ctitle { margin: 2px 48px 10px 0; font-size: 18px; font-weight: 800; line-height: 1.4; outline: none; }
+  .csheet .clevel { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--accent-weak); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 800; color: var(--text); }
+  .csheet .clevel .ico { color: var(--accent); }
+  .csheet .crowd { margin: 0 0 14px; }
+  .cacts { display: grid; gap: 8px; }
+  .csheet .link { margin-top: 8px; }
+  /* A phone on its side (812 x 375, 844 x 390): the two buttons side by side, the title smaller, so all of it is in sight without a scroll. */
+  @media (orientation: landscape) and (max-height: 520px) {
+    .csheet { max-width: 720px; padding-top: 12px; }
+    .csheet .ctitle { font-size: 16px; margin-bottom: 8px; }
+    .csheet .clevel { margin-bottom: 8px; padding: 8px 12px; }
+    .csheet .crowd { margin-bottom: 10px; }
+    .cacts { grid-template-columns: 1fr 1fr; }
+  }
+  /* The intro on the first open: a light layer over the page for under two seconds, a lamp that comes on and the line. Less motion: no
+     animation at all (giftpage.js also keeps it shorter). */
+  .cintro { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left)); background: rgba(13,12,11,.88); cursor: pointer; animation: cin .3s ease-out both; }
+  .cintro .in { max-width: 420px; text-align: center; }
+  .cintro .lamp { display: block; width: 56px; height: 56px; margin: 0 auto 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 10px var(--accent-weak); animation: clamp .9s ease-out both; }
+  .cintro .ct { margin: 0 0 20px; font-size: 22px; font-weight: 800; line-height: 1.45; letter-spacing: -0.02em; color: var(--text); }
+  .cintro .btn { width: auto; min-width: 220px; }
+  @media (orientation: landscape) and (max-height: 520px) { .cintro .lamp { width: 40px; height: 40px; margin-bottom: 10px; } .cintro .ct { font-size: 19px; margin-bottom: 12px; } }
+  @keyframes cin { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes clamp { from { opacity: .25; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .cintro, .cintro .lamp { animation: none; } .cbar > i { transition: none; } }
 </style>
 </head>
 <body>

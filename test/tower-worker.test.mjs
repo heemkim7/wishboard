@@ -212,7 +212,9 @@ describe('the share reward', { concurrency: false }, () => {
       assert.equal(db(env).prepare('select sum(paid) n from gn where g = ?').get(r.id).n, 1);
     } finally { done(); }
   });
-  it('the 10th friend sends the maker one push (not advertising), once per board', async () => {
+  // 2026-11-29 (협동 승격): the push comes at the 10th participant (the maker and 9 networks with a line), with the minute booked by itself;
+  // hearts alone open nothing any more.
+  it('the 10th participant sends the maker one push (not advertising), once per board; hearts send none', async () => {
     const { state, done } = setup();
     try {
       const env = makeEnv({ VAPID_PRIV: VAPID }), H = harness(env), A = await H.guest('1.1.1.1'), s = await subscriber();
@@ -220,8 +222,10 @@ describe('the share reward', { concurrency: false }, () => {
       const r = await (await H.post('/rt/gift', FORM(), A.token, '1.1.1.1')).json();
       for (let i = 0; i < 11; i++) await heart(H, r.id, i + 1, NET(i));
       await drain(env, H);
+      assert.equal(state.pushes.length, 0, '11 hearts: no push');
+      for (let i = 0; i < 10; i++) { const W = await H.guest(NET(300 + i)); assert.equal((await H.post('/rt/gift/' + r.id + '/paper', { nick: '친구' + i, txt: '축하해!' }, W.token, NET(300 + i))).status, 200); }
       const got = await Promise.all(state.pushes.map((p) => decrypt(p.body, s)));
-      assert.deepEqual(got.map((x) => [x.body, x.url]), [['친구 응원 10곳이 모였어요. 메인 타워 1분을 고르세요', '/g/' + r.id + '?o=1']]);
+      assert.deepEqual(got.map((x) => [x.body, x.url]), [['롤링페이퍼 참여가 10명이 됐어요. 메인 타워 1분이 잡혔어요', '/g/' + r.id + '?o=1']]);
     } finally { done(); }
   });
   it('one beacon batch hands at most TOWER.payMax rewards to the Worker; the rest stay friends, unpaid', async () => {
@@ -250,12 +254,16 @@ describe('the share reward', { concurrency: false }, () => {
 });
 
 const KMIN = (day, hm) => Date.parse(day + 'T' + hm + ':00+09:00');
-// A board 18:00-24:00 (tomorrow unless form.day says) by A on A.ip (default 1.1.1.1), with n friends' hearts (Turnstile off: every heart
-// is a person). netBase keeps the friends of two boards on different networks.
+// A board 18:00-24:00 (tomorrow unless form.day says) by A on A.ip (default 1.1.1.1), with n participants (협동 승격, 2026-11-29: path A
+// counts the maker and the networks that left a 롤링페이퍼 line, no longer hearts). The n - 1 lines go straight into the store, the way lines
+// written before the change are there: a line through the route would book the first free minute by itself at the 10th (that is
+// test/crowd.test.mjs's). netBase keeps the networks of two boards apart.
+const addLines = (env, id, k, base = 0) => {
+  for (let i = 0; i < k; i++) db(env).prepare('insert into gm(g, id, at, uid, nick, txt, ip) values(?, ?, ?, ?, ?, ?, ?)').run(id, 'l' + String(base + i).padStart(5, '0'), 1, 'guest:w' + (base + i), '친구', '축하해', 'n' + String(base + i).padStart(15, '0'));
+};
 async function boardWithFriends(H, env, A, n, { netBase = 0, ...form } = {}) {
   const r = await (await H.post('/rt/gift', FORM({ day: addDays(today(), 1), at: 18, ...form }), A.token, A.ip || '1.1.1.1')).json();
-  for (let i = 0; i < n; i++) await heart(H, r.id, 500 + netBase + i, NET(100 + netBase + i));
-  await drain(env, H);
+  addLines(env, r.id, n - 1, 500 + netBase);
   return r;
 }
 const book = (H, id, body, token, ip = '1.1.1.1') => H.post('/rt/gift/' + id + '/tower', body, token, ip);
@@ -285,7 +293,7 @@ describe('booking a main tower minute', { concurrency: false }, () => {
       const env = makeEnv(), H = harness(env), A = await H.guest('1.1.1.1'), day = addDays(today(), 1), m = KMIN(day, '20:30');
       const r = await boardWithFriends(H, env, A, 9);
       let res = await book(H, r.id, { m, how: 'friends' }, A.token); assert.equal(res.status, 409); assert.equal((await res.json()).code, 'friends');
-      await heart(H, r.id, 900, NET(900)); await drain(env, H);
+      addLines(env, r.id, 1, 900); // the 10th participant
       res = await book(H, r.id, { m, how: 'friends' }, A.token); assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
       assert.deepEqual((await res.json()).tw, { m, how: 'friends' });
       assert.equal((await (await H.get('/rt/gift/' + r.id)).json()).gift.tw, m, 'the public read has the minute');

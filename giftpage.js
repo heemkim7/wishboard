@@ -12,6 +12,7 @@ import { SOFT } from './boards/headline.js?v=202611291248';
 import { soonBlock } from './soon.js?v=202611291248'; // 출시 예정: the four coming features and their interest button (owner pages only)
 import { ENABLE_COMING_SOON } from './soonrules.js'; // 2026-11-29: the one switch of the landing and /discover; the owner page follows it too
 import { makerTouch, madeBoard, paperSent, makeAfterSign, linkShared, videoMade, videoKept } from './funnel.js?v=202611291248'; // the funnel's /rt/event steps (plaza-account.js FUNNEL)
+import { CROWD, crowdProgress, crowdLine } from './crowdrules.js'; // 협동 승격 (2026-11-29): the Worker bundles it, so no query
 
 const $app = document.getElementById('app');
 // Opened over the plaza (gift.js, ?in=1 in a frame): links into the plaza tell the plaza instead of loading a second one in the frame.
@@ -625,6 +626,7 @@ function owner(g, { fresh = false, mine: extra = null, media = false, signNudge 
     vfirst ? nudge : null, linkBox, note,
     // 2026-11-29 (하2): the day said once, without brackets in brackets, and never a midnight already gone (a board hung for today).
     h('p', { class: 'fine', text: (ME ? '친구들에게 보내 응원 메시지를 모아 보세요. ' : '친구들에게 먼저 보내 메시지를 모으고, 그날 ' + g.to + '님에게 보내세요. ') + (g.lk && now() < dayStart(g.day) ? '메시지는 ' + dayText(g.day) + ' 0시에 함께 열려요.' : '메시지는 남기는 대로 바로 보여요.') }));
+  crowdInto(shareCard, crowdBlock(g, extra)); // 협동 승격: the progress over the card's 공유하기, the one gold button that moves it
   const stats = h('div', { class: 'stats' }, h('div', {}, h('b', { text: String(g.v || 0) }), h('span', { text: '열어 본 사람' })), h('div', {}, h('b', { text: String(g.n || 0) }), h('span', { text: ME ? '응원 메시지' : '친구 메시지' })), h('div', {}, h('b', { text: String(g.hearts || 0) }), h('span', { text: '하트' })), h('div', {}, h('b', { text: String(extra?.kids || 0) }), h('span', { text: '이어서 걸린 전광판' })));
   const del = twoTap(h('button', { class: 'linkbtn', type: 'button' }, '이 선물 전광판 지우기'), '한 번 더 누르면 지워요(되돌릴 수 없어요)', async () => {
     const r = await post('/rt/gift/' + g.id + '/delete', {});
@@ -865,7 +867,7 @@ function visit(g, { preview = false, swap = null } = {}) {
   const back = preview && !swap ? h('button', { class: 'btn sm', type: 'button', onclick: () => board() }, icon('chevronLeft'), '내 관리 화면으로') : null;
   const cer = cerCard(g, preview || swap ? '' : cerBackOnce()); // 점등식: under the countdown before the day, under the where line from the day
   const ME = isMe(g), nudge = preview ? (NUDGE = null) : nudgeLine(g); // shown after this visitor's 💖, message or reply (showNudge)
-  const paper = swap?.paper || paperCard(g, preview ? null : showNudge);
+  const paper = swap?.paper || paperCard(g, preview ? null : (r, pn0) => paperDone(g, r, pn0)); // 협동 승격: the sheet after a line (and the account nudge, as before)
   if (phase() === 'before') {
     const words = () => hiddenWords(g, now(), CER_DEBUG), w0 = words(); // a 점등식 board on its day counts to the lighting
     const cd = live(h('div', { class: 'big count' }), () => words().count);
@@ -903,6 +905,7 @@ function visit(g, { preview = false, swap = null } = {}) {
     return;
   }
   const st = stage(g, { auto: true });
+  if (!preview) crowdIntro(g, st); // 협동 승격: the first open of this board in this browser, once
   const saveNote = h('p', { class: 'okmsg', role: 'status' }), saveBtn = h('button', { class: 'btn', type: 'button', onclick: () => saveVideo(g, st, saveBtn, saveNote) }, icon('download'), '영상 저장');
   // The plaza button: the visit while the board hangs; on its day before that and after its window the plaza shows it on this device only
   // (gift.js land, giftrules.js plazaLook). The label follows the clock; this part of the page is only built from the day on (a 점등식
@@ -1280,13 +1283,13 @@ function towerCard(g) {
       if (msg) say(note, msg);
       return;
     }
-    const friendsBtn = h('button', { class: s.canFriends ? 'btn gold' : 'btn', type: 'button' }, s.canFriends ? [icon('clock'), '메인 타워가 열렸어요 · 시간 고르기'] : [icon('users'), `친구 응원 모으기 · ${s.friends}/${s.need}`]);
+    const friendsBtn = h('button', { class: s.canFriends ? 'btn gold' : 'btn', type: 'button' }, s.canFriends ? [icon('clock'), '메인 타워가 열렸어요 · 시간 고르기'] : [icon('users'), `롤링페이퍼 참여 모으기 · ${s.friends}/${s.need}명`]); // 2026-11-29 (협동 승격): friends is the participants, the maker counted
     friendsBtn.addEventListener('click', () => (s.canFriends ? pick(s, 'friends') : share(g, location.origin + '/g/' + g.id, note)));
     const points = s.points === 'ok' ? h('button', { class: 'btn', type: 'button', onclick: () => pick(s, 'points') }, icon('coin'), `${TOWER.price.toLocaleString('en-US')}포인트로 올리기`)
       : h('p', { class: 'fine', text: s.points === 'account' ? TOWER_ERR.account : s.points === 'prep' ? TOWER_ERR.prep : TOWER_ERR.gap });
     box.replaceChildren(head(), h('p', { class: 'sub', text: `그날 남은 자리 ${s.left}/${TOWER.perDay} · 모든 사람이 같은 1분에 메인 타워 다섯 면에서 봐요.` }),
       h('div', { class: 'stack' }, friendsBtn, points), note,
-      h('p', { class: 'fine', text: '친구가 이 페이지에서 하트를 누르거나 롤링페이퍼를 쓰면 한 칸씩 차요. 같은 인터넷 연결은 한 번, 내 연결은 세지 않아요.' }));
+      h('p', { class: 'fine', text: CROWD_FINE + ` ${CROWD.t3}명이 되면 빈 1분에 저절로 올라가요.` }));
     if (msg) say(note, msg);
   };
   // soon: only minutes inside the 5-minute lead are left in the list (the ones gone by, and the one going on, are not shown).
@@ -1362,7 +1365,7 @@ function paperCard(g, sent = null) {
     } else list.replaceChildren(h('div', { class: 'lock' }, icon('lock'), h('span', {}, word, h('b', { text: (g.n || 0) + '개' }), ' · ' + dayText(g.day) + '에 열려요')));
   };
   paint();
-  if (!g.takes) return card(head(), list, h('p', { class: 'fine', text: '메시지를 받는 시간이 끝났어요.' }));
+  if (!g.takes) return crowdInto(card(head(), list, h('p', { class: 'fine', text: '메시지를 받는 시간이 끝났어요.' })), crowdMini(g)); // 협동 승격: n명 참여, under the title
   // 2026-11-29 (중7): the fields stop where the Worker stops (giftrules.js GIFT.paper: 10 and 60, paperFault), so nothing typed is refused
   // for its length after the press (they took 20 and 120 before).
   const nick = h('input', { type: 'text', maxlength: GIFT.paper.nickMax, autocomplete: 'nickname', placeholder: '닉네임 (선택)', 'aria-label': '닉네임', 'aria-describedby': 'paper-msg', oninput: () => flag(nick, false) });
@@ -1376,17 +1379,178 @@ function paperCard(g, sent = null) {
     const r = await post('/rt/gift/' + g.id + '/paper', { nick: v.v.nick, txt: v.v.txt }, { mint: true, action: 'gmsg' });
     btn.disabled = false;
     if (!r.ok) { say(msg, r.error || '남기지 못했어요.'); return; }
-    paperSent(g.id, r); // funnel: rolling_paper_submit (n; tier_upgraded once the answer has it)
+    paperSent(g.id, r); // funnel: rolling_paper_submit (n, tier_upgraded)
+    const pn0 = crowdAfter(g, r, box); // 협동 승격: the count it had, then the board's new pn and ct, and the progress here redrawn
     g.n = r.n; if (g.open) g.paper = [...(g.paper || []), { id: r.id, nick: v.v.nick, txt: v.v.txt }];
     txt.value = ''; cnt.textContent = '0/' + GIFT.paper.txtMax; paint();
     say(msg, g.open ? '남겼어요!' : '남겼어요! ' + dayText(g.day) + '에 다른 친구들의 메시지와 함께 열려요.', true);
-    try { sent?.(); } catch { /* the line went */ }
+    try { sent?.(r, pn0); } catch { /* the line went */ }
   } }, h('div', { class: 'field' }, nick), h('div', { class: 'field' }, h('div', { class: 'label' }, '메시지', cnt), txt), btn, msg,
   h('p', { class: 'fine', text: '닉네임과 메시지는 링크를 받은 사람 누구나 볼 수 있어요. 계정 번호는 다른 사람에게 보이지 않아요. 한 사람이 3개까지 남길 수 있고, 그날이 지나고 7일 뒤에 지워져요.' }));
   const box = card(head(), list, h('div', { style: 'height:12px' }), form);
   box.paperField = txt; // the action bar's 롤링페이퍼 한 줄 남기기 brings the cursor here
   box.paperForm = form; // while it is on a phone's screen the action bar steps aside (setBar)
+  crowdInto(box, (box.crowd = crowdMini(g))); // 협동 승격: n명 참여 · the next goal, under the title (never above the film: this card is the right column's)
   return box;
+}
+
+// ---- 협동 승격 (crowdrules.js, 2026-11-29, the owner: "추천대로 구현진행") -----------------------------------------------------------
+// A board grows with the people who join it. pn: the maker and the networks that left a 롤링페이퍼 line (the Worker counts, giftsrv.js
+// pnOf; a new board is 1); ct: its tier, 1 (1-2), 2 (3+: fireworks on the board, the friends' names in the 15 s film), 3 (10+: the main
+// tower minute, booked by itself when one is free, and the gold badge). The count shows at once; the lines stay hidden until the reveal.
+// Four pieces, kept apart from the rest of the page so the page's own layout passes merge around them: the owner's progress (crowdBlock,
+// over the 링크 보내기 card's 공유하기), the recipient's small one (crowdMini, under the 롤링페이퍼 title, never above the film), the first-open
+// intro (crowdIntro) and the sheet after a line (paperDone). Colours and sizes: gift.html's 협동 승격 sheet.
+const CROWD_STEPS = Object.freeze([
+  Object.freeze({ t: 1, n: 1, name: '전광판과 15초 축하 영상' }), // works alone: the board and the basic film need nobody else
+  Object.freeze({ t: 2, n: CROWD.t2, name: '불꽃놀이 연출과 친구 이름 합본 15초 영상' }),
+  Object.freeze({ t: 3, n: CROWD.t3, name: '메인 타워 1분 (빈자리가 있으면)과 금색 배지' }),
+]);
+const CROWD_FINE = '친구가 이 링크에서 롤링페이퍼를 남기면 한 명씩 늘어요(나는 처음부터 1명). 같은 인터넷 연결은 한 번만 세요.';
+const reducedMotion = () => { try { return !!matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+// el under box's title (its first child), so a card keeps its h2 first; -> box.
+function crowdInto(box, el) {
+  if (!box || !el) return box;
+  const first = box.firstElementChild || box.kids?.[0];
+  if (first && first.after) first.after(el); else box.prepend(el);
+  return box;
+}
+function crowdBar(p) {
+  const fill = h('i'); fill.style.width = p.pct + '%';
+  return h('div', { class: 'cbar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(p.pct), 'aria-label': p.goal ? `다음 단계까지 ${p.n}/${p.goal}명` : '최고 단계' }, fill);
+}
+// The three tiers as steps: unlocked ones with a check, the amber and "열림"; locked ones with a lock, muted and "잠김" (never by colour alone).
+function crowdSteps(p) {
+  return h('ol', { class: 'csteps', 'aria-label': '참여 단계' }, ...CROWD_STEPS.map((s) => {
+    const on = p.tier >= s.t;
+    return h('li', { class: 'cstep ' + (on ? 'on' : 'off') }, icon(on ? 'check' : 'lock'), h('span', { class: 'cname', text: `${s.n === 1 ? '혼자서도' : s.n + '명'} · ${s.name}` }), h('span', { class: 'cst', text: on ? '열림' : '잠김' }));
+  }));
+}
+// What the main tower part of tier 3 says on the owner's page: the minute when one was booked, else why there is only the badge.
+function crowdTowerWords(g, extra) {
+  const m = Number(extra?.tw?.m || g.tw) || 0;
+  if (m > 0) return `메인 타워 1분: ${towerWhen(g, m)}`;
+  if ((extra?.perks || []).includes('tower')) return '메인 타워 주인공 1분은 더 보기의 메인 타워에서 고를 수 있어요.';
+  return '지금은 메인 타워에 잡을 수 있는 1분이 없어 금색 배지만 달렸어요.';
+}
+// The owner's progress (fresh and later): n명 참여, the bar at crowdProgress pct (1/3 = 33% right after making), the crowdLine words, the
+// three tiers. The card's own 공유하기 right under it is what moves it (share: sendLink, funnel share_link where=owner).
+function crowdBlock(g, extra = null) {
+  const p = crowdProgress(g.pn);
+  return h('div', { class: 'crowd', role: 'group', 'aria-label': '친구 참여' },
+    h('p', { class: 'chead' }, h('b', { text: `${p.n}명 참여` }), h('span', { text: p.goal ? `다음 단계까지 ${p.left}명` : '최고 단계' })),
+    crowdBar(p),
+    h('p', { class: 'cline', text: crowdLine(p.n) }),
+    p.tier >= 3 ? h('p', { class: 'sub ctower', text: crowdTowerWords(g, extra) }) : null,
+    crowdSteps(p),
+    h('p', { class: 'fine', text: CROWD_FINE }));
+}
+// The recipient's: n명 참여 · the next goal, and the bar. set(): drawn again after a line (crowdAfter).
+const crowdGoal = (p) => (p.tier === 1 ? `${p.left}명 더 모이면 불꽃놀이와 합본 영상` : p.tier === 2 ? `${p.left}명 더 모이면 메인 타워` : '메인 타워 주인공이에요');
+function crowdMini(g) {
+  const box = h('div', { class: 'crowd mini', role: 'group', 'aria-label': '친구 참여' });
+  box.set = () => { const p = crowdProgress(g.pn); box.replaceChildren(h('p', { class: 'chead' }, h('b', { text: `${p.n}명 참여` }), h('span', { text: crowdGoal(p) })), crowdBar(p)); };
+  box.set();
+  return box;
+}
+// A line went (r: POST /rt/gift/<id>/paper's answer): the board's pn, ct (and a minute booked just now) on this page's copy, its small
+// progress drawn again. -> the pn it had before.
+function crowdAfter(g, r, paper) {
+  const pn0 = crowdProgress(g.pn).n;
+  if (Number(r?.pn) >= 1) { g.pn = Math.floor(Number(r.pn)); g.ct = Math.floor(Number(r.ct)) || g.ct; }
+  if (Number(r?.tw) > 0) g.tw = Number(r.tw);
+  try { paper?.crowd?.set?.(); } catch { /* the line went */ }
+  return pn0;
+}
+// The intro (the owner's words): on the recipient's first open of a board in this browser (kts_gintro, per board id), a short light layer
+// over the page, "{받는사람}님을 위해 친구 {N}명이 타임스퀘어 전광판을 밝혔어요 ✨" (N = pn; one person alone gets a line of its own), with
+// [전광판 불 켜기], then the page as it is. It goes by itself after INTRO_MS (INTRO_CALM with less motion: no animation, shorter), and on a
+// tap anywhere, the button or Escape. Only once the board is revealed (never over the countdown), never in the owner's preview, never in
+// the plaza's frame. The drawn film waits under it and starts from its beginning when it goes (a stored video plays on as it is).
+// On document.body, beside the page (#app): it never moves or replaces anything of the page itself.
+const INTRO_KEY = 'kts_gintro', INTRO_MS = 1800, INTRO_CALM = 1200;
+function introText(g) {
+  const pn = crowdProgress(g.pn).n, to = cut(g.to, GIFT.toMax) || '친구';
+  if (isMe(g)) return pn >= 2 ? `친구 ${pn}명이 ${to}님의 타임스퀘어 전광판을 밝혔어요 ✨` : `${to}님의 타임스퀘어 전광판에 불이 켜졌어요 ✨`;
+  return pn >= 2 ? `${to}님을 위해 친구 ${pn}명이 타임스퀘어 전광판을 밝혔어요 ✨` : `${to}님을 위해 타임스퀘어 전광판에 불이 켜졌어요 ✨`;
+}
+function crowdIntro(g, st = null) {
+  if (EMBED || !GIFT_ID.test(String(g?.id || ''))) return null;
+  // Someone writing a line when the page turned into the board by itself (the reveal, visit swap): no layer over the field, no focus taken
+  // from it, and nothing spent: the intro waits for the next open.
+  const a = document.activeElement;
+  if (a && (a.matches?.('input, textarea, select, [contenteditable]') || /^(input|textarea|select)$/i.test(String(a.tagName || a.tag || '')))) return null;
+  const was = json(INTRO_KEY, {}), seen = was && typeof was === 'object' && !Array.isArray(was) ? was : {};
+  if (seen[g.id]) return null;
+  const ks = Object.keys(seen); if (ks.length > 100) for (const k of ks.slice(0, 50)) delete seen[k];
+  seen[g.id] = 1; ls.set(INTRO_KEY, JSON.stringify(seen));
+  const calm = reducedMotion(), drawn = !!st && !st.video;
+  if (drawn) { try { st.film.stop(); } catch { /* it plays under the layer */ } }
+  let gone = false;
+  const go = h('button', { class: 'btn gold', type: 'button' }, icon('bolt'), '전광판 불 켜기');
+  const box = h('div', { class: 'cintro' + (calm ? ' calm' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cintro-t' },
+    h('div', { class: 'in' }, h('span', { class: 'lamp', 'aria-hidden': 'true' }), h('p', { class: 'ct', id: 'cintro-t', text: introText(g) }), go));
+  const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault?.(); close(); } };
+  const close = () => {
+    if (gone) return; gone = true;
+    box.remove(); document.removeEventListener('keydown', onKey, true);
+    if (drawn) { try { st.replay(); } catch { /* the film's own play button stays */ } }
+  };
+  box.addEventListener('click', close); go.addEventListener('click', close); // anywhere: the layer, its words or the button (close runs once)
+  document.addEventListener('keydown', onKey, true);
+  setTimeout(close, calm ? INTRO_CALM : INTRO_MS);
+  document.body.append(box);
+  try { go.focus({ preventScroll: true }); } catch { /* the page keeps the focus */ }
+  return box;
+}
+// Right after a line went (the owner: the dopamine moment): a sheet over the page instead of the quiet nudge alone (which still shows,
+// nudgeLine): "내 한 줄로 {받는사람}님의 전광판이 더 밝아졌어요! (현재 N명 참여)" (a line that added nobody, the same network again, says
+// it was added, not that it brightened anything), the 레벨업 line when tier_upgraded, the progress, then one gold button, 단톡방에 공유해서
+// 메인 타워 올리기 (the visitor's share: sendLink 'reshare', funnel share_link where=paper; 단톡방에 공유하기 once the board is at tier 3), and
+// 다른 친구 전광판도 무료로 만들기 (/gift?ref=<id>, funnel post_sign_create_click where=paper). Closed by its ✕, a tap outside it or Escape.
+// A phone first: held at the foot, its own scroll inside when the screen is low (a phone on its side, the keyboard), never the page's;
+// the keyboard is put away when it opens (the cursor leaves the message field).
+let CSHEET = null;
+function paperDone(g, r, pn0 = 1) {
+  showNudge();
+  CSHEET?.close();
+  const p = crowdProgress(r?.pn ?? g.pn), to = cut(g.to, GIFT.toMax) || '친구', up = Number(r?.tier_upgraded) === 1, tw = Number(r?.tw) || 0;
+  const title = p.n > Math.floor(Number(pn0) || 1) ? `내 한 줄로 ${to}님의 전광판이 더 밝아졌어요! (현재 ${p.n}명 참여)` : `내 한 줄이 ${to}님의 전광판에 더해졌어요. (현재 ${p.n}명 참여)`;
+  const level = !up ? '' : p.tier >= 3 ? (tw > 0 ? `메인 타워에 올라가요! ${towerWhen(g, tw)}` : '메인 타워 주인공이 됐어요! 금색 배지가 달렸어요.') : '불꽃놀이와 합본 영상이 열렸어요!';
+  const url = location.origin + '/g/' + g.id, note = h('p', { class: 'okmsg', role: 'status' });
+  const copyBox = h('input', { type: 'text', class: 'link', readonly: true, value: url, hidden: true, 'aria-label': '이 전광판 주소' });
+  const back = document.activeElement;
+  try { if (back?.matches?.('input, textarea')) back.blur(); } catch { /* the keyboard goes when the sheet takes the focus */ }
+  const shareBtn = h('button', { class: 'btn gold', type: 'button', onclick: () => sendLink(g.id, { ...visitorShareText(g, pageLook(g, now(), CER_DEBUG)), url }, note, 'reshare', copyBox) },
+    icon('share'), p.tier >= 3 ? '단톡방에 공유하기' : '단톡방에 공유해서 메인 타워 올리기');
+  const make = h('a', { class: 'btn', href: '/gift?ref=' + g.id, onclick: () => { beacon(g.id, 'cta'); makeAfterSign(g.id, 'paper'); } }, icon('gift'), '다른 친구 전광판도 무료로 만들기');
+  const x = h('button', { class: 'btn sm cx', type: 'button', 'aria-label': '닫기' }, icon('close'));
+  const head = h('p', { class: 'ctitle', id: 'csheet-t', tabindex: '-1', text: title });
+  const sheet = h('div', { class: 'csheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'csheet-t' }, x, head,
+    level ? h('p', { class: 'clevel', role: 'status' }, icon(p.tier >= 3 ? 'crown' : 'firework'), level) : null,
+    h('div', { class: 'crowd' }, crowdBar(p), h('p', { class: 'cline', text: crowdLine(p.n) })),
+    h('div', { class: 'cacts' }, shareBtn, make), note, copyBox);
+  const bg = h('div', { class: 'csheet-bg' }, sheet);
+  const close = () => {
+    if (!bg.isConnected) return;
+    bg.remove(); if (CSHEET === api) CSHEET = null;
+    try { if (back && back.isConnected && !back.matches?.('input, textarea')) back.focus({ preventScroll: true }); } catch { /* the page keeps the focus */ }
+  };
+  const api = { close, sheet: bg };
+  x.addEventListener('click', close);
+  bg.addEventListener('click', (e) => { if (e.target === bg) close(); }); // outside the sheet
+  // Escape closes it (and is not taken as the plaza frame's Escape, gift.js: that listener is the document's, this one comes first); Tab
+  // goes round inside it.
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault?.(); e.stopPropagation?.(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const list = [x, shareBtn, make].filter((n) => !n.hidden && !n.disabled), first = list[0], last = list[list.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === head)) { e.preventDefault?.(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault?.(); first.focus(); }
+  });
+  $app.append(bg); CSHEET = api;
+  try { head.focus({ preventScroll: true }); } catch { /* read in order */ }
+  return api;
 }
 
 // ---- start ----------------------------------------------------------------------------------------------------------------------

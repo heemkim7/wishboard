@@ -10,6 +10,7 @@
 // A screen a player has lit keeps its own content: the plaza moves that screen's gifts to the least-loaded free screen
 // (placeGifts), so a gift is never hidden by a claim and never covers one.
 import { wishFault, wishNickFault } from './wish.js';
+import { crowdTier } from './crowdrules.js'; // 협동 승격 (2026-11-29): the view's participants and tier
 
 // How long a free board hangs on its plaza screen (2026-11-29, the owner: 6 -> 24 hours, so a board sent at midnight is still up the
 // next day while the friends come by and fill the 롤링페이퍼). Every number and word about the free window reads this. A board keeps
@@ -124,10 +125,10 @@ export const styleOf = (g) => (STYLE_KEYS.includes(String(g?.cs ?? '')) ? String
 // tier puts on its board (PERK; ordersrv.js publishes, giftsrv.js perkOn keeps them on the board), each tier everything of the one below.
 export const PERK = Object.freeze({ long: 'long', clean: 'clean', tower: 'tower' });
 export const TIERS = Object.freeze([
-  Object.freeze({ t: 0, key: 'free', name: '무료 걸기', price: 0, best: false, tag: '지금 걸린 것', label: '', gives: Object.freeze([]), items: Object.freeze([`광장 화면에 ${spanText(GIFT.hours)} (메인거리·건물 앞 화면)`, '15초 축하 영상과 10초 실사 축하 영상(워터마크, 실사에는 ‘AI 합성’ 표시)', '받는 사람 페이지 7일과 롤링페이퍼', '친구 응원 10명이 모이면 메인 타워 축하 1분', '결제가 열리면 받는 사람 페이지에 작은 광고가 붙어요']) }),
+  Object.freeze({ t: 0, key: 'free', name: '무료 걸기', price: 0, best: false, tag: '지금 걸린 것', label: '', gives: Object.freeze([]), items: Object.freeze([`광장 화면에 ${spanText(GIFT.hours)} (메인거리·건물 앞 화면)`, '15초 축하 영상과 10초 실사 축하 영상(워터마크, 실사에는 ‘AI 합성’ 표시)', '받는 사람 페이지 7일과 롤링페이퍼', '롤링페이퍼 참여 10명이 되면 메인 타워 축하 1분 (빈자리가 있으면)', '결제가 열리면 받는 사람 페이지에 작은 광고가 붙어요']) }),
   Object.freeze({ t: 1, key: 'long', name: '오래 걸기', price: 3900, best: false, tag: '커피 한 잔 값', label: '결제가 열리면', gives: Object.freeze(['long']), items: Object.freeze([`광장 화면에 ${spanText(GIFT.paidHours)} (무료의 ${timesText(GIFT.paidHours / GIFT.hours)})`, '받는 사람 페이지에 광고 없음']) }),
   Object.freeze({ t: 2, key: 'video', name: '축하 영상 세트', price: 7900, best: true, tag: '추천', label: '결제가 열리면', gives: Object.freeze(['long', 'clean']), items: Object.freeze(['오래 걸기 전부', '워터마크 없는 15초 축하 영상', '워터마크 없는 실사 축하 영상 (‘AI 합성’ 표시는 남아요)']) }),
-  Object.freeze({ t: 3, key: 'tower', name: '메인 타워 주인공', price: 14900, best: false, tag: '', label: '결제가 열리면', gives: Object.freeze(['long', 'clean', 'tower']), items: Object.freeze(['축하 영상 세트 전부', '메인 타워 축하 1분을 원하는 시각에 바로 지정 (친구 응원 없이, 그날 30자리 안에서)']) }),
+  Object.freeze({ t: 3, key: 'tower', name: '메인 타워 주인공', price: 14900, best: false, tag: '', label: '결제가 열리면', gives: Object.freeze(['long', 'clean', 'tower']), items: Object.freeze(['축하 영상 세트 전부', '메인 타워 축하 1분을 원하는 시각에 바로 지정 (참여 10명 없이, 그날 30자리 안에서)']) }),
 ]);
 export const tierGives = (t) => [...(TIERS.find((x) => x.t === Number(t))?.gives || [])];
 // A board's perks as the gift store keeps them (gb.pk: JSON { o: { <order id>: [perk keys] } }, one entry per published order), in PERK
@@ -469,11 +470,16 @@ export function giftView(g, now = Date.now()) {
     ...(heartsOpen(g, now) ? { friends: Number(g.fr) || 0 } : {}),
     // tw: the booked main tower minute (towerrules.js), never how it was won (the owner's read carries mine.tw for that).
     ...(g.tw && Number(g.tw.m) > 0 ? { tw: Number(g.tw.m) } : {}),
+    // 협동 승격 (crowdrules.js, 2026-11-29): pn, the participants (the maker and the networks that left a line, giftsrv.js pnOf; 1 for a
+    // row read without it), and ct, its tier 1..3. Shown at once, before the reveal too: a count, never whose lines or what they say.
+    ...crowdOf(g),
     // clean: a published 축하 영상 세트 or 메인 타워 주인공 order (perk 'clean'): the films are drawn without the 'WISH BOARD · 무료'
     // watermark (giftfilm.js, gift.js, realvideo.js; the real video keeps its 'AI 합성' mark). Nothing else of the order is in the view.
     ...(perksOf(g.pk).includes(PERK.clean) ? { clean: 1 } : {}),
   };
 }
+/** { pn, ct } of a stored board or a view: pn an integer of 1 or more (the maker alone is 1), ct = crowdTier(pn). */
+export function crowdOf(g) { const pn = Math.max(1, Math.floor(Number(g?.pn)) || 1); return { pn, ct: crowdTier(pn) }; }
 // 💖 is taken and shown once the recipient page shows the board itself (pageLook past 'before'), and while the board's page lives.
 export function heartsOpen(g, now = Date.now()) { return !!g && giftPhase(g, now) !== 'gone' && Number(now) >= revealAt(g); }
 // 💖 is taken from the making on (the friends' threshold of the main tower minute counts before the day: towerrules.js); the count is
