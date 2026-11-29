@@ -1528,7 +1528,8 @@ function paperDone(g, r, pn0 = 1) {
   const head = h('p', { class: 'ctitle', id: 'csheet-t', tabindex: '-1', text: title });
   const sheet = h('div', { class: 'csheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'csheet-t' }, x, head,
     level ? h('p', { class: 'clevel', role: 'status' }, icon(p.tier >= 3 ? 'crown' : 'firework'), level) : null,
-    h('div', { class: 'crowd' }, crowdBar(p), h('p', { class: 'cline', text: crowdLine(p.n) })),
+    // the progress line, unless the 레벨업 line above already says it (tier 3 with no minute free: "메인 타워 주인공이 됐어요!" twice)
+    h('div', { class: 'crowd' }, crowdBar(p), level.startsWith(crowdLine(p.n)) ? null : h('p', { class: 'cline', text: crowdLine(p.n) })),
     h('div', { class: 'cacts' }, shareBtn, make), note, copyBox);
   const bg = h('div', { class: 'csheet-bg' }, sheet);
   const close = () => {

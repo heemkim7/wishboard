@@ -128,6 +128,8 @@ describe('the overlay on every board (giftart.js paintGift)', () => {
       assert.ok(inner <= Math.min(W, H) * 0.04, `${W}x${H}: the glow reaches ${inner.toFixed(1)} px in`);
       const B = CA.badgeRect(W, H, 4 * 0.9 * 24 * k);
       assert.ok(B.x > W / 2 && B.x + B.w <= W && B.y >= 0 && B.y + B.h <= H * 0.12, `${W}x${H} badge ${JSON.stringify(B)}`);
+      // phone check 2026-11-29: it ends above the LED board's day label (its top about 51 at 1024) and the ticket style's number
+      assert.ok(B.y + B.h <= 42 * k + 1, `${W}x${H}: the badge ends at ${B.y + B.h}`);
     }
   });
   it('paintTierPreview: the board at that tier, a veil and a padlock when locked, none when open', () => {
@@ -153,6 +155,7 @@ describe('fireworks beside the page\'s tower scene (giftscene.js)', () => {
       assert.ok(c.calls.some((x) => x[0] === 'rect' && x[1] === R.x - 12 && x[2] === R.y - 12 && x[3] === R.w + 24 && x[4] === R.h + 24), 'the board is cut out');
       const sq = c.calls.filter((x) => x[0] === 'fillRect').length; most = Math.max(most, sq);
       assert.ok(sq <= look.lanes * look.sparks);
+      if (sq) assert.ok(c.calls.some((x) => x[0] === 'stroke'), 'each lit burst has its streaks (phone check: 1 px specks read as nothing)');
     }
     assert.ok(most > 0, 'something is lit');
     assert.equal(CA.paintBursts(c.getContext(), 1, R, CA.crowdLook({ ct: 1 }, { motion: true }), 1024, 576), 0, 'tier 1: none');

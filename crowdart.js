@@ -78,10 +78,13 @@ function star(c, x, y, r) {
 }
 
 /** The badge's rectangle on a W x H board: the top right corner, over the frame. -> { x, y, w, h } (w for the words at that size). */
+// 2026-11-29 (phone check): 38 tall at 3 down (was 44 at 5), so it clears the ticket style's number and the LED board's day label
+// under it; it sits on the frame's tube like a sticker on the corner.
+export const BADGE = Object.freeze({ h: 38, y: 3, pad: 14, font: 21, right: 22 });
 export function badgeRect(W, H, textW) {
-  const k = Math.min(W / 1024, H / 576), h = Math.round(44 * k), pad = 16 * k, s = h * 0.5;
-  const w = Math.round(pad * 2 + s + 8 * k + textW);
-  return { x: Math.round(W - w - 22 * k), y: Math.round(5 * k), w, h };
+  const k = Math.min(W / 1024, H / 576), h = Math.round(BADGE.h * k), pad = BADGE.pad * k, s = h * 0.5;
+  const w = Math.round(pad * 2 + s + 7 * k + textW);
+  return { x: Math.round(W - w - BADGE.right * k), y: Math.round(BADGE.y * k), w, h };
 }
 export const BADGE_TEXT = '메인 타워';
 
@@ -104,15 +107,15 @@ export function paintCrowd(canvas, g = {}) {
   c.globalAlpha = 1; c.fillStyle = '#ffffff';
   for (const [x, y] of [[e, e], [W - e, e], [e, H - e], [W - e, H - e]]) twinkle(c, x, y, t * 1.5);
   if (L.badge) {
-    c.font = `900 ${Math.round(24 * k)}px ${CROWD_SANS}`;
-    const B = badgeRect(W, H, c.measureText(BADGE_TEXT).width), s = B.h * 0.5;
+    c.font = `900 ${Math.max(9, Math.round(BADGE.font * k))}px ${CROWD_SANS}`;
+    const B = badgeRect(W, H, c.measureText(BADGE_TEXT).width), s = B.h * 0.5, P = BADGE.pad * k;
     c.fillStyle = '#5a3700'; rrect(c, B.x - 2 * k, B.y - 2 * k, B.w + 4 * k, B.h + 4 * k, (B.h + 4 * k) / 2); c.fill(); // a dark rim so it reads on any style
     c.fillStyle = CROWD_GOLD; rrect(c, B.x, B.y, B.w, B.h, B.h / 2); c.fill();
     c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(B.x + B.h * 0.4, B.y + 3 * k, B.w - B.h * 0.8, Math.max(1, 2 * k)); // a flat highlight line
     c.fillStyle = '#2a1700';
-    star(c, B.x + 16 * k + s / 2, B.y + B.h / 2, s * 0.55);
+    star(c, B.x + P + s / 2, B.y + B.h / 2, s * 0.55);
     c.textAlign = 'left'; c.textBaseline = 'middle';
-    c.fillText(BADGE_TEXT, B.x + 16 * k + s + 8 * k, B.y + B.h / 2 + 1 * k);
+    c.fillText(BADGE_TEXT, B.x + P + s + 7 * k, B.y + B.h / 2 + 1 * k);
   }
   c.restore();
   return L.tier;
@@ -150,14 +153,28 @@ export function paintBursts(c, t, R, look, W, H, b = 0) {
     if (where === 0) { ox = side * (0.3 + r1 * 0.5); oy = R.y + R.h * (0.05 + r2 * 0.55); }
     else if (where === 1) { ox = W - side * (0.3 + r1 * 0.5); oy = R.y + R.h * (0.05 + r2 * 0.55); }
     else { ox = R.x + R.w * (0.12 + r1 * 0.76); oy = top * (0.35 + r2 * 0.4); }
-    const life = 1 - B.age / SCENE_FX.life, rad = Math.min(W, H) * (0.1 + r3 * 0.06), glide = (1 - Math.exp(-3 * B.age)) / 3;
+    // 2026-11-29 (phone check): the scene is 1024 wide but shown about 343 CSS px wide on a phone, so the sparks were 1 px specks and the
+    // bursts read as nothing. Now: larger bursts (the part over the board is cut anyway, so they look like fireworks behind it), sparks of
+    // about 2 CSS px with a short streak behind each (one stroke per colour a burst: no more fillRect calls), and a slower fade.
+    const life = 1 - B.age / SCENE_FX.life, rad = Math.min(W, H) * (0.14 + r3 * 0.08), glide = (1 - Math.exp(-3 * B.age)) / 3;
+    const tail = (1 - Math.exp(-3 * Math.max(0, B.age - 0.12))) / 3, drop = H * 0.06 * B.age * B.age, drop0 = H * 0.06 * Math.max(0, B.age - 0.12) ** 2;
     const col = (B.j + i) % 2 ? look.hex : look.alt;
-    if (B.age < 0.16) { c.globalAlpha = 1 - B.age / 0.16; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(ox, oy, 10 * k * (1 + B.age * 6), 0, Math.PI * 2); c.fill(); }
-    c.globalAlpha = life * life;
-    const n = look.sparks, sz = Math.max(1.5, 3.4 * k);
+    if (B.age < 0.16) { c.globalAlpha = 1 - B.age / 0.16; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(ox, oy, 12 * k * (1 + B.age * 6), 0, Math.PI * 2); c.fill(); }
+    const n = look.sparks, sz = Math.max(2, 6 * k);
+    c.globalAlpha = life * 0.55; c.lineWidth = Math.max(1, 2.6 * k); c.lineCap = 'round';
+    for (let pass = 0; pass < 2; pass++) { // the streaks: the day's colour, then the white ones
+      c.strokeStyle = pass ? '#ffffff' : col; c.beginPath();
+      for (let s = pass ? 0 : 1; s < n; s += pass ? 4 : 1) {
+        if (!pass && s % 4 === 0) continue;
+        const a = r3 * 6.283 + (s / n) * 6.283, sp = rad * 3 * (0.78 + 0.22 * Math.sin(s * 7.1)), cx = Math.cos(a) * sp, cy = Math.sin(a) * sp;
+        c.moveTo(ox + cx * tail, oy + cy * tail + drop0); c.lineTo(ox + cx * glide, oy + cy * glide + drop);
+      }
+      c.stroke();
+    }
+    c.globalAlpha = life * (0.4 + 0.6 * life);
     for (let s = 0; s < n; s++) {
       const a = r3 * 6.283 + (s / n) * 6.283, sp = rad * 3 * (0.78 + 0.22 * Math.sin(s * 7.1));
-      const x = ox + Math.cos(a) * sp * glide, y = oy + Math.sin(a) * sp * glide + H * 0.06 * B.age * B.age;
+      const x = ox + Math.cos(a) * sp * glide, y = oy + Math.sin(a) * sp * glide + drop;
       c.fillStyle = s % 4 ? col : '#ffffff'; c.fillRect(x - sz / 2, y - sz / 2, sz, sz);
     }
     drawn++;

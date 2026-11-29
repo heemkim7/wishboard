@@ -199,7 +199,7 @@ describe('the sheet after a line', () => {
       await P.key(s.on, 'Escape'); assert.equal(sheetOf(P), null, 'Escape');
     } finally { P.done(); }
     P = paperPage(view({ pn: 9, ct: 2 }), { ok: true, n: 9, id: 'aaaaaa', pn: 10, ct: 3, tier_upgraded: 1 });
-    try { await P.load('giftpage.js'); await write(P); assert.equal(byClass(sheetOf(P), 'clevel')[0].textContent, '메인 타워 주인공이 됐어요! 금색 배지가 달렸어요.', 'no minute free: never "올라가요"'); } finally { P.done(); }
+    try { await P.load('giftpage.js'); await write(P); assert.equal(byClass(sheetOf(P), 'clevel')[0].textContent, '메인 타워 주인공이 됐어요! 금색 배지가 달렸어요.', 'no minute free: never "올라가요"'); assert.equal(byClass(sheetOf(P), 'cline').length, 0, 'the progress line would say the same words again (phone check 2026-11-29)'); } finally { P.done(); }
     P = paperPage(view({ pn: 4, ct: 2 }), { ok: true, n: 5, id: 'aaaaaa', pn: 4, ct: 2, tier_upgraded: 0 });
     try {
       await P.load('giftpage.js'); await write(P);
