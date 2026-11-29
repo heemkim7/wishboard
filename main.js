@@ -2,8 +2,11 @@
 import { errlogCtx } from './errlog.js?v=202611291014'; // first: its error listeners are on before any other module runs
 import { Net, CDN, guestToken } from './net.js?v=202611291014';
 import { humanCall } from './net.js?v=202611291014'; // the coin rewards' human check while Turnstile is on (docs/bot-protection.md)
-import { createTimesSquare, STARTER_COLORS } from './timesSquare3d.js?v=202611291014';
-import { speciesId } from './ts3d/avatars.js?v=202611291014';
+// The 3D plaza (timesSquare3d.js, three.js, the city) is not imported here: loadPlaza asks for it when the visitor taps 3D 광장 들어가기,
+// or at once when the address or the last visit needs it (landingrules.js plazaAtOnce). The landing never loads it (2026-11-29).
+import { STARTER_COLORS, speciesId } from './ts3d/avatarinfo.js?v=202611291014';
+import { deviceFacts, phoneLike, plazaTier } from './ts3d/quality.js?v=202611291014';
+import { plazaAtOnce, plazaAuto, PLAZA_SEEN_KEY, FIRST_FRAME_MS, FIRST_FRAME_DESK_MS } from './landingrules.js?v=202611291014';
 import { equip, unequip, loadShop, loadProfile, profileSpecies, saveColor, saveNick, saveSpecies, setSpecies } from './profile.js?v=202611291014';
 import { starSpot, insideLoop } from './ts3d/layout.js?v=202611291014';
 import { createUI } from './ui.js?v=202611291014';
@@ -86,6 +89,16 @@ let bootData = null, bootHere = null, deepWish = null, deepDay = '';
 // ?season=<key> only previews a theme's look in this browser ('none' for no theme); it sends and stores nothing.
 const SEASON_PREVIEW = seasonPreview(location.search);
 const seasonNow = (ops) => seasonFor(kstDay(), SEASON_PREVIEW ?? ops?.theme);
+// The 3D plaza at once (landingrules.js plazaAtOnce): why, or '' for the light landing, where it loads only on 3D 광장 들어가기.
+// PLAZA_AUTO: a board, a wish or a gift board named in the address (/discover's 3D에서 보기, a shared link) goes straight into the plaza,
+// with no landing card and no tap (index.html html.deeplink from the first paint; ui.js boot.auto enters once the plaza is made).
+const PLAZA_WHY = plazaAtOnce({ search: location.search, hash: location.hash, seen: Number(recall(PLAZA_SEEN_KEY)) || 0, isSlot: (s) => !!slotOf(s) });
+const PLAZA_AUTO = plazaAuto(location.search, (s) => !!slotOf(s));
+document.documentElement.classList.toggle('deeplink', !!PLAZA_AUTO);
+if (PLAZA_WHY === 'ask') dropDeep(['plaza']); // ?plaza=1 (the landing's link without scripts) is used once
+// Phones and in-app browsers run the light path (ts3d/quality.js): the tier is decided here, before the plaza module is asked for.
+const DEVICE = deviceFacts();
+const PHONE = phoneLike(DEVICE) || isInAppWebView(DEVICE.ua);
 // First screen: only what the server reported. A count that is missing or zero is left out, and with no answer the box is hidden.
 function paintBootLive(data, here) {
   bootData = data;
@@ -108,11 +121,8 @@ function paintBootLive(data, here) {
     stat.hidden = true;
     return;
   }
-  box.hidden = false;
   king.hidden = false;
   stat.hidden = false;
-  const boards = data.billboards.filter((b) => slotOf(b.slot_id));
-  const open = boards.filter((b) => !b.holder_id && !auctionClosed(b.slot_id, nowMs())).length;
   // Small counts read as an empty plaza, so each one shows only from its threshold (ftue.js PUBLIC_MIN).
   const { visitors, wishes, crowd } = crowdFacts({ visitors: data.today?.visitors, wishes: data.today?.wishes, crowd: here?.live });
   // 명당 (primerules.js): the main tower is a fan team's screen now. Who is on it, else today's leading team, else how it is earned.
@@ -123,12 +133,14 @@ function paintBootLive(data, here) {
       ? `오늘 가장 많이 응원받는 팀: ${chars(lead.name, 16)} · ${Math.max(0, Math.floor(Number(lead.n) || 0)).toLocaleString('ko-KR')}명`
       : '';
   king.hidden = !king.textContent; // no team on the tower and none leading: no line (the rule of how a team gets there is not for the door)
+  // The landing (2026-11-29) sells the gift, not empty screens: no count of free places (or "none left") on the door; only what people did.
   stat.textContent = [
-    open ? `지금 걸 수 있는 빈 자리 ${open}곳` : '지금은 빈 자리가 없어요',
     visitors ? `오늘 다녀간 사람 ${visitors.toLocaleString('ko-KR')}명` : '',
     wishes && wishLine.kind !== 'count' ? `오늘 걸린 소원 ${wishes.toLocaleString('ko-KR')}개` : '',
     crowd ? `지금 광장 ${crowd}명` : '',
   ].filter(Boolean).join(' · ');
+  stat.hidden = !stat.textContent;
+  box.hidden = king.hidden && stat.hidden && !wishLine.text && !season?.boot;
 }
 // Server clock minus this clock (live.js clock.off) from the boot /rt/world Date header (clockSkew; 0 when unknown or noisy). Not over the
 // 점등식 gate's own measurement (clock.kept, gift.js gateFor): the ceremony, the 9 pm show and the dance then read one clock.
@@ -206,6 +218,10 @@ const gfx = (() => {
   } catch { return { glow: 0.45, exposure: 0.95, quality: 'auto' }; }
 })();
 const saveGfx = () => keep(GFX_KEY, JSON.stringify(gfx));
+// The plaza's tier (the settings sheet's choice counts on a desktop only) and the landing's look with it: html.lowfx (D1, index.html) is
+// on before the plaza exists, so the boot card looks the same with or without it.
+const TIER = plazaTier({ ...DEVICE, saved: gfx.quality, phone: PHONE });
+document.documentElement.classList.toggle('lowfx', TIER === 'low');
 const headlines = [];
 let world = null;
 let entered = false, queuePos = 0, walletGen = 0, shower = null;
@@ -381,6 +397,7 @@ const ui = createUI(document.getElementById('ui'), {
   recap: () => net.recap(), // last week's row of the retired spend league for the Monday card (recap.js): no new rows are written
   interact: () => world?.interact(),
   enter: (p) => enter(p),
+  plaza: (why) => loadPlaza(why), // the landing's 3D 광장 들어가기 (and 다시 시도 after a failed download)
   wishData: () => state.wish,
   loadWishes: (id) => loadWishes(id),
   postWish: (text) => postWish(text),
@@ -460,6 +477,7 @@ const ui = createUI(document.getElementById('ui'), {
   setGlow(v) { gfx.glow = v; world?.setGlow(v); saveGfx(); },
   setExposure(v) { gfx.exposure = v; world?.setExposure(v); saveGfx(); },
   setQuality(q) { gfx.quality = q; saveGfx(); },
+  lightOnly: () => PHONE && !DEVICE.q, // the settings sheet's 그래픽 품질 is a desktop's choice (ts3d/quality.js plazaTier)
   support: (payload) => supportSend(payload),
 });
 
@@ -527,14 +545,81 @@ net.kakaoKey().catch(() => {}).then(async () => {
   starterListSettled = true;
 });
 
-world = createTimesSquare(document.getElementById('view'), {
+// ---- the 3D plaza, on demand (2026-11-29) ------------------------------------------------------------------------------
+// The landing never loads three.js or makes a WebGL context. loadPlaza does, once: on 3D 광장 들어가기 (ui.js boot), a notification clicked
+// on the landing (onPushClick), or at once for PLAZA_WHY (below). The world is null until then: everything that talks to it before entering
+// asks world?. and syncWorld hands it the state that came meanwhile. No WebGL, a failed download, or (a phone or an in-app browser) no
+// first frame within FIRST_FRAME_MS: the boot card shows the 2D way forward (ui.js plazaFail), and the 'slow' one goes when the frame comes.
+let plazaJob = null, plazaFrame = false, plazaWatch = 0, lastGifts;
+const DEEP_GB = (() => { try { const g = new URLSearchParams(location.search).get('gb') || ''; return GIFT_ID.test(g) ? g : ''; } catch { return ''; } })();
+function hasWebGL() {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext(); // only a test: the plaza makes its own
+    return true;
+  } catch { return false; }
+}
+// What the 2D way forward can name: the gift board, wish or board the address was opening (shown on the card, with its own page).
+const failInfo = () => ({ inApp: isInAppWebView(DEVICE.ua), android: isAndroid(DEVICE.ua), gb: DEEP_GB, wish: deepWish, focus: FOCUS ? slotName(FOCUS) : '', deep: PLAZA_AUTO });
+function loadPlaza(why) {
+  if (plazaJob) return plazaJob;
+  ui.boot.want(why);
+  if (!hasWebGL()) { ui.boot.fail('webgl', failInfo()); return (plazaJob = Promise.resolve(null)); }
+  plazaJob = import('./timesSquare3d.js?v=202611291014').then((T) => makeWorld(T), (err) => {
+    console.error('[plaza]', err);
+    plazaJob = null; // 다시 시도 asks again
+    ui.boot.fail('load', failInfo());
+    return null;
+  });
+  return plazaJob;
+}
+function plazaDrawn() { plazaFrame = true; clearTimeout(plazaWatch); ui.boot.unfail?.('slow'); }
+// The state that arrived before the world existed (the boot /rt/world, the cached plaza, the wish board): handed over once it is made.
+function syncWorld() {
+  if (!world) return;
+  world.updateWorld?.(state);
+  world.setAds?.(paidAds(lastAds, net.payOn));
+  if (giftUi) giftUi.apply(lastGifts); else world.setGifts?.(lastGifts);
+  world.setPrime?.(state.prime);
+  if (typeof state.roof === 'string') world.setRoof?.(state.roof);
+  world.setTower?.(state.tower);
+  seasonKeyNow = '';
+  paintWish();
+  markMine();
+  crownSig = '';
+  paintCrown();
+}
+function makeWorld(T) {
+  try { world = createWorld(T); } catch (err) {
+    console.error('[plaza]', err); // WebGL refused at the last moment (a lost or blocked context)
+    world = null;
+    ui.boot.fail('webgl', failInfo());
+    return null;
+  }
+  window.G.world = world;
+  errlogCtx({ tier: String(world?.quality || '') });
+  // D1 (2026-11-28): the 'low' graphics tier (ts3d/quality.js: every phone, small screen and in-app browser) draws the HUD, sheets and toasts
+  // solid, with no live blur over the 3D view (index.html html.lowfx).
+  document.documentElement.classList.toggle('lowfx', world?.quality === 'low');
+  giftUi = mountGift({ world, ui, whenBuilt, introDone: () => introDone(), budgetDown: () => !!net.budgetHard, netDown: () => !!net.gateDown, towerAdd: (e) => towerPush(e) }); // 선물 전광판: the 🎁 button, ?gb= links (and the 점등식), the 15-second video (gift.js)
+  syncWorld();
+  plazaWatch = setTimeout(() => { if (!plazaFrame) ui.boot.fail('slow', failInfo()); }, PHONE ? FIRST_FRAME_MS : FIRST_FRAME_DESK_MS);
+  ui.boot.made();
+  if (PLAZA_AUTO) ui.boot.auto(); // a board, wish or gift board in the address: in at once, the arrival (hooks.arrive) lands on it
+  return world;
+}
+const createWorld = (T) => T.createTimesSquare(document.getElementById('view'), {
   net,
   name: state.nick,
   color: state.color,
   species: state.species,
   glow: gfx.glow,
   exposure: gfx.exposure,
-  quality: gfx.quality === 'auto' ? undefined : gfx.quality,
+  quality: TIER,
+  phone: PHONE,
+  onFirstFrame: () => plazaDrawn(),
   start: savedPlace(),
   actorId: () => net.id,
   onProgress: (p) => ui.boot.progress(p),
@@ -616,13 +701,9 @@ world = createTimesSquare(document.getElementById('view'), {
     ui.note(`하차 완료 · ${ev.riders || 1}명 · 연속 ${fareStreak}명`, 'ok', null, { key: 'taxi-drop' });
   },
 });
-window.G.world = world;
 window.G.ui = ui;
-errlogCtx({ tier: String(world?.quality || '') });
-// D1 (2026-11-28): the 'low' graphics tier (timesSquare3d.js detectQuality: every phone and small screen) draws the HUD, sheets and toasts
-// solid, with no live blur over the 3D view (index.html html.lowfx).
-document.documentElement.classList.toggle('lowfx', world?.quality === 'low');
-giftUi = mountGift({ world, ui, whenBuilt, introDone: () => introDone(), budgetDown: () => !!net.budgetHard, netDown: () => !!net.gateDown, towerAdd: (e) => towerPush(e) }); // 선물 전광판: the 🎁 button, ?gb= links (and the 점등식), the 15-second video (gift.js)
+// The address or the last visit needs the plaza at once (landingrules.js plazaAtOnce); on a plain first visit it waits for the tap.
+if (PLAZA_WHY) loadPlaza(PLAZA_WHY);
 
 // ---- 환영 전광판: the newcomer's first seconds --------------------------------------------------------------------------
 // Once the arrival intro has landed (or a sheet a link opened has closed), a newcomer who came without a link sees their own nickname on a free
@@ -972,7 +1053,7 @@ async function relight(slot) {
       row.expires_at = data.lit_until;
     }
     if (data.lit_days != null) row.lit_days = data.lit_days;
-    world.updateBillboardTexture(slot, row, false);
+    world?.updateBillboardTexture(slot, row, false);
     ui.setWorld(state);
   }
   // The server still answers `scored` (the day's first relight); nothing on screen shows it any more, so it is not counted here.
@@ -991,7 +1072,7 @@ function celebrateClaim(slot, wizard) {
     ui.graduate?.();
     ui.setQuietBlock(true);
   }
-  if (world.focusSlot(slot, { celebrate: true })) focusedSlot = String(slot || '');
+  if (world?.focusSlot(slot, { celebrate: true })) focusedSlot = String(slot || '');
   if (!wizard) return;
   const ms = lockCelebration(5000);
   setTimeout(() => ui.setQuietBlock(false), ms);
@@ -1015,7 +1096,7 @@ async function claim(payload) {
     if (payload?.mode !== 'edit') { res.data.photo_id = null; res.data.photo_status = null; }
     upsert(state.billboards, 'slot_id', res.data);
     haptic(30); // claimed (U5 haptics: behind the sound setting)
-    world.updateBillboardTexture(res.data.slot_id || payload.slot_id, res.data, true);
+    world?.updateBillboardTexture(res.data.slot_id || payload.slot_id, res.data, true);
     const paid = Math.floor(Number(payload?.bid)) || 0;
     if (net.id && paid > 0) {
       const row = state.ranks.find((r) => r.actor_id === net.id);
@@ -1063,7 +1144,7 @@ async function submitPhoto(payload) {
   const res = await net.submitBillboardPhoto({ ...payload, nickname: state.nick });
   if (res?.data) {
     upsert(state.billboards, 'slot_id', res.data);
-    world.updateBillboardTexture(res.data.slot_id || payload.slot_id, res.data, false);
+    world?.updateBillboardTexture(res.data.slot_id || payload.slot_id, res.data, false);
     photoRemember(res.data);
   }
   settle(res);
@@ -1112,7 +1193,7 @@ async function buy(payload) {
   const res = await net.buyPlot({ ...payload, nickname: state.nick });
   if (res?.data) {
     upsert(state.plots, 'plot_id', res.data);
-    world.applyPlot(res.data, true);
+    world?.applyPlot(res.data, true);
   }
   settle(res);
   if (res?.ok !== false && res?.data) ui.promptLink?.('own');
@@ -1201,12 +1282,14 @@ function applyPlaza(remote) {
     if (state.notes[row.slot_id]) row.notes = state.notes[row.slot_id];
   }
   ui.setWorld(state);
-  world.updateWorld(state);
+  // Before the plaza is loaded (the landing) the world is null: the state waits here and syncWorld hands it over.
+  world?.updateWorld(state);
   lastAds = remote.ads;
-  world.setAds?.(paidAds(remote.ads, net.payOn)); // 광고 화면 (adsale.js adWorld checks it; a missing key is off and empty). No house ad unless PAY_ON (overlay.js paidAds)
-  if (giftUi) giftUi.apply(remote.gifts); else world.setGifts?.(remote.gifts); // 선물 전광판 up now (a missing key is none)
+  lastGifts = remote.gifts;
+  world?.setAds?.(paidAds(remote.ads, net.payOn)); // 광고 화면 (adsale.js adWorld checks it; a missing key is off and empty). No house ad unless PAY_ON (overlay.js paidAds)
+  if (giftUi) giftUi.apply(remote.gifts); else world?.setGifts?.(remote.gifts); // 선물 전광판 up now (a missing key is none)
   ui.giftsIn?.(); // 오늘 할 일's cheer row: a gift board on a screen is something to cheer too
-  world.setPrime?.(state.prime);
+  world?.setPrime?.(state.prime);
   applyTower(remote.tower); // 메인 타워 축하 1분 (a missing key is none)
   markMine();
   paintCrown();
@@ -1700,7 +1783,7 @@ net.on('ad', (m) => {
   const row = state.billboards.find((b) => b.slot_id === m.slot);
   if (row) { row.views = m.views; row.clicks = m.clicks; }
   else state.billboards.push({ slot_id: m.slot, views: m.views, clicks: m.clicks });
-  world.updateBillboardTexture(m.slot, { views: m.views, clicks: m.clicks }, false);
+  world?.updateBillboardTexture(m.slot, { views: m.views, clicks: m.clicks }, false);
   ui.setWorld(state);
   if (m.kind === 'views' && row?.holder_id && row.holder_id === net.id && m.by !== net.id) ui.note('방금 다른 유저의 택시가 내 전광판 앞에 손님을 내려줬습니다! (누적 노출 +1)', 'ok');
 });
@@ -1748,7 +1831,7 @@ net.onWorldUpdate((ev) => {
   if (ev?.kind === 'PLOT' && ev.data) upsert(state.plots, 'plot_id', ev.data);
   ui.setWorld(state);
   if (ev?.kind === 'BILLBOARD') markMine();
-  world.updateWorld?.(state);
+  world?.updateWorld?.(state);
   if (ev?.kind === 'BILLBOARD') photoNotice();
   if (!ev?.kind || ev.replay) return;
   if (sameClaim) {
@@ -2326,8 +2409,9 @@ function applyServerProfile(m) {
   ui.refreshProfile();
 }
 async function enter({ nick, color, species }) {
-  if (entered) return;
+  if (entered || !world) return; // ui.js offers 입장 only once the plaza is made (boot.made / boot.auto)
   entered = true;
+  keep(PLAZA_SEEN_KEY, String(Date.now())); // the next visit within PLAZA_KEEP_MS loads the plaza at once (landingrules.js plazaAtOnce 'back')
   startMusic(ballShown ? 'night' : 'plaza');
   state.nick = chars(nick, 16) || state.nick;
   if (isColor(color)) state.color = color;
@@ -2411,6 +2495,7 @@ function onPushClick(url) {
   if (r.kind === 'none') return;
   clearInterval(pushWait);
   if (entered) { goPush(r); return; }
+  loadPlaza('push'); // on the landing the plaza was not loaded yet: it is what the notification points into
   const until = Date.now() + PUSH_ENTER_MS;
   pushWait = setInterval(() => {
     if (!entered) { if (Date.now() > until) clearInterval(pushWait); return; }

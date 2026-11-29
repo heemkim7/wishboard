@@ -27,7 +27,7 @@ describe('paid options are hidden unless PAY_ON', () => {
   });
   it('net.js reads PAY_ON from /rt/config; main.js applies it to the ad screens and the UI', () => {
     assert.match(net, /this\.payOn = j\?\.pay\?\.on === true;/);
-    assert.match(main, /world\.setAds\?\.\(paidAds\(remote\.ads, net\.payOn\)\)/);
+    assert.match(main, /world\??\.setAds\?\.\(paidAds\(remote\.ads, net\.payOn\)\)/);
     assert.match(main, /ui\.setPaid\?\.\(net\.payOn\); if \(lastAds !== undefined\) world\?\.setAds\?\.\(paidAds\(lastAds, net\.payOn\)\)/);
     assert.doesNotMatch(main, /world\.setAds\?\.\(remote\.ads\)/);
   });
