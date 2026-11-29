@@ -321,7 +321,7 @@
   .csheet { position: relative; width: 100%; max-width: 520px; max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
     padding: 18px 18px calc(16px + env(safe-area-inset-bottom)); border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--mat-solid); box-shadow: var(--edge), var(--shadow-2); color: var(--text); }
   .csheet .cx { position: absolute; top: 8px; right: 8px; width: 44px; padding: 0; }
-  .csheet .ctitle { margin: 2px 48px 10px 0; font-size: 18px; font-weight: 800; line-height: 1.4; outline: none; }
+  .csheet .ctitle { margin: 2px 48px 10px 0; font-size: 18px; font-weight: 800; line-height: 1.4; outline: none; text-wrap: balance; }
   .csheet .clevel { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--accent-weak); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 800; color: var(--text); }
   .csheet .clevel .ico { color: var(--accent); }
   .csheet .crowd { margin: 0 0 14px; }
@@ -340,7 +340,7 @@
   .cintro { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left)); background: rgba(13,12,11,.88); cursor: pointer; animation: cin .3s ease-out both; }
   .cintro .in { max-width: 420px; text-align: center; }
   .cintro .lamp { display: block; width: 56px; height: 56px; margin: 0 auto 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 10px var(--accent-weak); animation: clamp .9s ease-out both; }
-  .cintro .ct { margin: 0 0 20px; font-size: 22px; font-weight: 800; line-height: 1.45; letter-spacing: -0.02em; color: var(--text); }
+  .cintro .ct { margin: 0 0 20px; font-size: 22px; font-weight: 800; line-height: 1.45; letter-spacing: -0.02em; color: var(--text); text-wrap: balance; } /* balance: the closing ✨ never sits alone on a line (seen on a phone on its side) */
   .cintro .btn { width: auto; min-width: 220px; }
   @media (orientation: landscape) and (max-height: 520px) { .cintro .lamp { width: 40px; height: 40px; margin-bottom: 10px; } .cintro .ct { font-size: 19px; margin-bottom: 12px; } }
   @keyframes cin { from { opacity: 0; } to { opacity: 1; } }
