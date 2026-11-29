@@ -307,7 +307,7 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
     try {
       await P.load('giftpage.js');
       const [line, film, give] = barBtns(P);
-      assert.equal(line.textContent, '롤링페이퍼 한 줄 남기기'); assert.equal(film.disabled, true); assert.equal(film.textContent, '15초 영상 · 11월 25일에 열려요');
+      assert.equal(line.textContent, '롤링페이퍼 한 줄 남기기'); assert.equal(film.disabled, true); assert.equal(film.textContent, '15초 영상 11월 25일에 열려요');
       assert.equal(film.attrs['aria-label'], '15초 축하 영상 저장·공유 · 11월 25일 (수)에 열려요'); assert.match(give.className, /\bgold\b/);
     } finally { P.done(); }
     P = pageOf(view({ takes: false, occ: 'me' }), KST('2026-11-30T12:00:00'));

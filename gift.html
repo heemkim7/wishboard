@@ -228,6 +228,7 @@
   .actbar .in { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .actbar .btn { min-height: 48px; padding: 6px 10px; font-size: 13px; line-height: 1.25; text-align: center; }
   .actbar .btn.gold { grid-column: 1 / -1; font-size: 15px; }
+  .actbar .nw { white-space: nowrap; }
   .actbar .okmsg { grid-column: 1 / -1; margin: 0; } .actbar .okmsg:empty { display: none; }
   .actbar.off { transform: translateY(110%); visibility: hidden; }
   html.hasbar main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
@@ -239,7 +240,7 @@
   .hidden, [hidden] { display: none !important; }
   @media (min-width: 900px) { main { max-width: 980px; } .cols { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; } .cols > .sticky { position: sticky; top: 16px; } h1 { font-size: 30px; }
     .stage.sm { max-width: min(100%, calc(72vh * 9 / 16)); border-radius: var(--r-lg); }
-    .actbar .in { max-width: 980px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); } .actbar .btn.gold { grid-column: auto; } html.hasbar main { padding-bottom: 110px; } html.hasbar .stage { max-width: min(100%, calc((100vh - 220px) * 9 / 16)); } /* the action bar on a desk: one row */
+    .actbar .in { max-width: 980px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); } .actbar .btn.gold { grid-column: auto; } html.hasbar main { padding-bottom: 110px; } /* the action bar on a desk: one row (the film keeps the phone's room for it) */
     html.mkpage main { max-width: 1120px; padding-top: 20px; } .cols.mk { grid-template-columns: minmax(0, 1fr) 420px; gap: 40px; } .mk > .pvcol { position: sticky; top: 24px; } h1.mkh { font-size: 28px; margin-bottom: 14px; }
     .mk .preview { border-radius: var(--r-lg); box-shadow: var(--shadow-2); } .card.mkcard { padding: 22px 24px; }
     .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; } .stylec { flex: none; } } /* the maker on a desk: the board large on the left, the form beside it */

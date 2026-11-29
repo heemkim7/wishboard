@@ -943,8 +943,8 @@ function actBar(g, { st = null, paper = null } = {}) {
       if (inAppNow()) { say(note, IN_APP_SAVE, true); return; }
       try { st.box.scrollIntoView?.({ block: 'center' }); } catch { /* the film is on the page either way */ }
       saveVideo(g, st, film, note);
-    } }, icon('share'), '15초 축하 영상 저장·공유')
-    : h('button', { class: 'btn', type: 'button', disabled: true, 'aria-label': '15초 축하 영상 저장·공유 · ' + dayText(g.day) + '에 열려요' }, icon('film'), '15초 영상 · ' + dayText(g.day).replace(/ \(.\)$/, '') + '에 열려요');
+    } }, icon('share'), h('span', {}, '15초 축하 영상 ', h('span', { class: 'nw', text: '저장·공유' }))) // a narrow phone breaks it before 저장·공유, never inside
+    : h('button', { class: 'btn', type: 'button', disabled: true, 'aria-label': '15초 축하 영상 저장·공유 · ' + dayText(g.day) + '에 열려요' }, icon('film'), h('span', {}, '15초 영상 ', h('span', { class: 'nw', text: dayText(g.day).replace(/ \(.\)$/, '') + '에 열려요' })));
   const give = h('a', { class: 'btn gold', href: '/gift?ref=' + g.id, onclick: () => beacon(g.id, 'cta') }, icon('gift'), '나도 친구에게 무료로 전광판 선물하기');
   return h('div', { class: 'actbar', role: 'region', 'aria-label': '이 페이지에서 할 수 있는 일' }, h('div', { class: 'in' }, note, line, film, give));
 }
