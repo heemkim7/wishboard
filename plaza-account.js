@@ -64,6 +64,15 @@ export const EVENT_NAMES = Object.freeze([
   'todo_done',   // 오늘 할 일 (todo.js): kind = the row's id (attend | cheer | wish | heart | team)
   'todo_all',    // the whole list, once a day per device: streak
   'claim_start', // the 전광판 걸기 wizard opened at its first step, once per open: tier, kind (starter | claim), from (tool | goal | toast)
+  // The gift funnel (2026-11-29, FUNNEL below; the gift pages send them through funnel.js). page_landing and share_link above are two of its steps.
+  'create_start',            // the gift maker's first touch, once per page load: me, re, ref (0/1)
+  'create_complete',         // POST /rt/gift ok: occ, me, re, ref
+  'rolling_paper_submit',    // POST /rt/gift/<id>/paper ok: n (lines on the board now); tier_upgraded (0/1) once the co-op tiers send it
+  'post_sign_create_click',  // a "make one" button pressed after this tab left a line on that board: where (bar | card | me | reply)
+  'video_generate_complete', // a video finished on this device: kind (film | plaza | real)
+  'video_save_or_share',     // a finished video kept: how (share | download | longpress), kind
+  'upgrade_fake_door_click', // reserved for the upgrade card (not built yet)
+  'upgrade_waitlist_submit', // reserved for the upgrade card's waitlist (not built yet; no contact data)
 ]);
 const GUEST_SUB = /^g-[0-9a-f-]{36}$/i;
 const TICKET = /^h1\.[A-Za-z0-9_-]{20,200}\.[A-Za-z0-9_-]{20,90}$/;
@@ -391,3 +400,96 @@ export function statsFromCounts(counts) {
     account_conversions: n('auth_login_success'),
   };
 }
+
+// ---- the gift funnel (2026-11-29) ------------------------------------------------------------------------------------------------
+// Measured first, so the growth modules after it (co-op tiers, film ticker, landing copy, the upgrade card) are judged by numbers. Each
+// step is one /rt/event name (EVENT_NAMES) on the existing first-party pipe: no route and no table of its own, no contact data. The Meter
+// instance 'ev' counts them per KST day (worker.js evSum `events`, and `split` by the properties in EV_SPLIT); the operator screen's
+// 📊 퍼널 tab lays them out with FUNNEL_RATIOS. landing_view is page_landing (`/`, ui.js); share_link_click is share_link (the plaza's
+// share sheet and the gift pages' 공유하기 / 링크 복사). The gift pages send theirs through funnel.js.
+export const FUNNEL = Object.freeze([
+  ['page_landing', '랜딩'], ['create_start', '만들기 시작'], ['create_complete', '만들기 완료'], ['share_link', '링크 공유'],
+  ['rolling_paper_submit', '롤링페이퍼'], ['post_sign_create_click', '남긴 뒤 만들기'], ['video_generate_complete', '영상 완성'],
+  ['video_save_or_share', '영상 저장·공유'], ['upgrade_fake_door_click', '업그레이드 클릭'], ['upgrade_waitlist_submit', '대기 신청'],
+]);
+// [key, label, numerator, denominator]
+export const FUNNEL_RATIOS = Object.freeze([
+  ['made_per_land', '완료/랜딩', 'create_complete', 'page_landing'],
+  ['paper_per_made', '롤링페이퍼/완료', 'rolling_paper_submit', 'create_complete'],
+  ['make_per_paper', '남긴 뒤 만들기/롤링페이퍼', 'post_sign_create_click', 'rolling_paper_submit'],
+  ['kept_per_video', '저장·공유/영상', 'video_save_or_share', 'video_generate_complete'],
+  ['door_per_made', '업그레이드/완료', 'upgrade_fake_door_click', 'create_complete'],
+  ['wait_per_door', '대기 신청/업그레이드', 'upgrade_waitlist_submit', 'upgrade_fake_door_click'],
+]);
+const FUNNEL_OLD = new Set(['page_landing', 'share_link']); // counted before this round too
+// One day of the operator's daily stats readout -> { day, known, counts: { name: n | null }, ratios: { key: percent (one decimal) | null } }. known: the
+// day was summed by code that keeps `split` (this round's), so its 0 is a 0; an older day's new steps are unknown (null). A ratio is null
+// when either side is unknown or its denominator is 0. It is not capped at 100: a maker who came in on a board page never saw `/`.
+export function funnelDay(d) {
+  const ev = d && d.events && typeof d.events === 'object' ? d.events : {}, known = !!(d && d.split && typeof d.split === 'object');
+  const n = (k) => { const v = Math.floor(Number(ev[k])); return Number.isFinite(v) && v > 0 ? v : 0; };
+  const counts = {}; for (const [k] of FUNNEL) counts[k] = known || FUNNEL_OLD.has(k) ? n(k) : null;
+  const ratios = {}; for (const [key, , a, b] of FUNNEL_RATIOS) ratios[key] = counts[a] == null || !counts[b] ? null : Math.round((counts[a] / counts[b]) * 1000) / 10;
+  return { day: String(d?.day || ''), known, counts, ratios };
+}
+// The properties a day's count is split by (worker.js evSum `split`: { 'page_landing.src': { kakao: 3, direct: 9 } }). SPLIT_MAX values a
+// day per name.prop; any value past them is counted as SPLIT_OTHER. Values were already cut to 40 characters by the Worker (evProps).
+export const EV_SPLIT = Object.freeze({ page_landing: ['src', 'inapp', 'utm'], share_link: ['kind', 'where', 'via', 'how'], create_complete: ['occ', 'me'], video_generate_complete: ['kind'], video_save_or_share: ['how', 'kind'], post_sign_create_click: ['where'] });
+export const SPLIT_MAX = 20, SPLIT_OTHER = '(기타)';
+export function splitAdd(split, name, p) {
+  const keys = Object.prototype.hasOwnProperty.call(EV_SPLIT, name) ? EV_SPLIT[name] : null; if (!keys || !p || !split) return split;
+  let o; try { o = typeof p === 'string' ? JSON.parse(p) : p; } catch { return split; }
+  if (!o || typeof o !== 'object') return split;
+  for (const k of keys) {
+    const v = o[k]; if (typeof v !== 'string' && !(typeof v === 'number' && Number.isFinite(v))) continue;
+    const id = name + '.' + k, box = split[id] || (split[id] = {});
+    let val = String(v).slice(0, 40); if (!val || val === '__proto__' || (!Object.prototype.hasOwnProperty.call(box, val) && Object.keys(box).length >= SPLIT_MAX)) val = SPLIT_OTHER;
+    box[val] = (Number(box[val]) || 0) + 1;
+  }
+  return split;
+}
+// Which app's own browser a page is in (the landing's inapp): the apps isInAppWebView and realrules.js inAppBrowser know; 'other' for one
+// isInAppWebView knows by a mark not named here, 'none' outside them. Threads first: its app is Instagram's and may say so.
+export function inAppKind(ua) {
+  const s = String(ua || '');
+  if (/Barcelona|Threads/i.test(s)) return 'threads';
+  if (/KAKAOTALK/i.test(s)) return 'kakao';
+  if (/Instagram/i.test(s)) return 'instagram';
+  if (/NAVER\(inapp/i.test(s)) return 'naver';
+  if (/Twitter/i.test(s)) return 'x';
+  if (/FBAN|FB_IAB|FBAV/i.test(s)) return 'facebook';
+  if (/Line\//i.test(s)) return 'line';
+  if (/DaumApps/i.test(s)) return 'daum';
+  if (/everytimeApp/i.test(s)) return 'everytime';
+  return isInAppWebView(s) ? 'other' : 'none';
+}
+// Where a landing came from (page_landing src), one of a fixed set: 'utm' (with utm: the utm_source, lower case, 24 characters at most),
+// a link of the site's own by its key (inv, wish, board ?focus=, gift ?gb=, team, ref), else the referrer's site by kind (kakao, instagram,
+// naver, x, threads, facebook, youtube, daum, google, search, self: this site, web: any other), else 'direct'. Never the address itself.
+const LAND_LINKS = [['inv', 'inv'], ['wish', 'wish'], ['focus', 'board'], ['gb', 'gift'], ['team', 'team'], ['tribe', 'team'], ['ref', 'ref']];
+const REF_SITES = [[/(^|\.)(kakao\.com|kakao\.co\.kr|kakaocdn\.net)$/, 'kakao'], [/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)naver\.(com|me)$/, 'naver'],
+  [/^t\.co$|(^|\.)(x\.com|twitter\.com)$/, 'x'], [/(^|\.)threads\.(net|com)$/, 'threads'], [/(^|\.)(facebook\.com|fb\.com|fb\.me)$/, 'facebook'],
+  [/(^|\.)youtube\.com$|^youtu\.be$/, 'youtube'], [/(^|\.)daum\.net$/, 'daum'], [/(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/, 'google'], [/(^|\.)(bing\.com|duckduckgo\.com|search\.yahoo\.com|ecosia\.org)$/, 'search']];
+export const LAND_SRC = Object.freeze(['utm', ...new Set(LAND_LINKS.map((x) => x[1])), ...REF_SITES.map((x) => x[1]), 'self', 'web', 'direct']);
+export const utmSlug = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9_.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24);
+export function landingFacts(search, referrer, ua, host = '') {
+  let q; try { q = new URLSearchParams(String(search || '').replace(/^\?/, '')); } catch { q = new URLSearchParams(); }
+  const out = { src: 'direct', inapp: inAppKind(ua) }, utm = utmSlug(q.get('utm_source'));
+  if (utm) return { ...out, src: 'utm', utm };
+  for (const [k, kind] of LAND_LINKS) if (q.get(k)) return { ...out, src: kind };
+  let h = ''; try { h = referrer ? new URL(String(referrer)).hostname.toLowerCase() : ''; } catch { h = ''; }
+  if (!h) return out;
+  if (host && h === String(host).toLowerCase().replace(/:\d+$/, '')) return { ...out, src: 'self' };
+  for (const [re, kind] of REF_SITES) if (re.test(h)) return { ...out, src: kind };
+  return { ...out, src: 'web' };
+}
+// rolling_paper_submit's properties from the POST /rt/gift/<id>/paper answer: n, the board's line count now. tier_upgraded is the co-op
+// tiers' slot (growth module 1, not built yet): 1 or 0 once that answer carries `tier_upgraded`, left out until then.
+export function paperProps(r) {
+  const o = {}, n = Math.floor(Number(r?.n));
+  if (Number.isFinite(n) && n >= 0) o.n = n;
+  if (r && r.tier_upgraded != null) o.tier_upgraded = r.tier_upgraded ? 1 : 0;
+  return o;
+}
+// video_save_or_share's how from giftfilm.js saveBlob ('shared' | 'saved' | 'cancel'): '' for a cancel, when nothing was kept.
+export const keptHow = (r) => (r === 'shared' ? 'share' : r === 'saved' ? 'download' : '');

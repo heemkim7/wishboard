@@ -1,6 +1,7 @@
-// admin.html: 오류 · 문의함 · 점검 · 로그인 기록 (launch plan 상1, 상2, 상4). Rendered into #opsRoot; every request rides the operator's login
+// admin.html: 오류 · 문의함 · 점검 · 로그인 기록 (launch plan 상1, 상2, 상4) · 퍼널 (the gift funnel, 2026-11-29). Rendered into #opsRoot; every request rides the operator's login
 // cookie (same origin, worker.js admGate), and a 401 sends the tab back to the login page. Everything from the server is set as text, never as HTML.
 import { SUPPORT_KINDS, kstWhen, MAINT_DEFAULT } from './opsrules.js';
+import { FUNNEL, FUNNEL_RATIOS, funnelDay } from './plaza-account.js';
 
 const root = document.getElementById('opsRoot');
 const KIND = Object.fromEntries(SUPPORT_KINDS);
@@ -22,7 +23,7 @@ async function api(path, init = {}) {
 }
 const when = (ms) => (ms ? kstWhen(ms) : '—');
 
-const TABS = [['errors', '🧯 오류'], ['support', '📮 문의함'], ['maint', '🚧 점검'], ['logins', '🔑 로그인 기록']];
+const TABS = [['errors', '🧯 오류'], ['support', '📮 문의함'], ['maint', '🚧 점검'], ['logins', '🔑 로그인 기록'], ['funnel', '📊 퍼널']];
 let tab = 'errors', supStatus = 'open';
 const tabs = el('div', { class: 'tabs' }), msg = el('div', { class: 'msg' }), body = el('div', { class: 'hits' });
 const say = (t, err) => { msg.textContent = t || ''; msg.className = err ? 'msg err' : 'msg'; };
@@ -112,9 +113,29 @@ async function loadLogins() {
     el('h3', { text: '실패' }), ...(fails.length ? fails.map(row) : [el('div', { class: 'empty', text: '실패한 로그인이 없어요' })]));
 }
 
+// 퍼널 (plaza-account.js FUNNEL, funnelDay): the same GET /rt/admin/stats the 📈 지표 table reads (its days' `events` counts and `split`),
+// per KST day, newest first. Only on opening the tab and on 새로고침: the read sums today's raw events. '—' is unknown: a day summed before
+// this count began, or a ratio with nothing under it. Counts are presses, not people; the operator's own device and the e2e tool are left out.
+const pct = (v) => (v == null ? '—' : v + '%');
+const num = (v) => (v == null ? '—' : String(v));
+const SPLIT_SHOW = [['page_landing.src', '들어온 곳'], ['page_landing.inapp', '앱 안 브라우저'], ['page_landing.utm', 'utm_source'], ['share_link.where', '공유한 곳'], ['video_save_or_share.how', '영상 저장 방법']];
+async function loadFunnel() {
+  const d = await api('/rt/admin/stats?days=14');
+  const days = (Array.isArray(d.days) ? d.days : []).map((x) => ({ ...funnelDay(x), split: x.split && typeof x.split === 'object' ? x.split : null }));
+  say(days.length ? `최근 ${days.length}일 (한국 날짜)` : '아직 기록된 이벤트가 없어요.');
+  const head = el('tr', null, el('th', { text: '날짜' }), ...FUNNEL.map(([, label]) => el('th', { text: label })), ...FUNNEL_RATIOS.map(([, label]) => el('th', { text: label })));
+  const rows = days.map((x) => el('tr', null, el('td', { text: x.day }), ...FUNNEL.map(([k]) => el('td', { text: num(x.counts[k]) })), ...FUNNEL_RATIOS.map(([k]) => el('td', { text: pct(x.ratios[k]) }))));
+  const top = days.find((x) => x.split);
+  const splits = top ? SPLIT_SHOW.map(([k, label]) => { const box = top.split[k]; if (!box) return null; const parts = Object.entries(box).sort((a, b) => b[1] - a[1]).map(([v, n]) => v + ' ' + n); return parts.length ? el('p', { class: 'sub', text: label + ': ' + parts.join(' · ') }) : null; }).filter(Boolean) : [];
+  body.replaceChildren(el('div', { class: 'bar' }, el('button', { type: 'button', text: '새로고침', onclick: () => load() })),
+    el('p', { class: 'sub', text: '선물 퍼널: 하루(한국 시간)에 눌린 횟수입니다. 사람 수가 아니고, 운영자 기기와 시험 도구의 접속은 빼고, 하루 서버 사용량이 한도에 닿은 동안은 세지 않습니다. 랜딩은 첫 화면(/)을 연 수라, 받은 전광판에서 바로 만든 사람이 있으면 완료/랜딩이 100%를 넘을 수 있습니다. 업그레이드와 대기 신청은 아직 그 화면이 없어 0입니다. —는 이 집계를 시작하기 전의 날이거나 나눌 값이 0인 비율입니다.' }),
+    el('div', { class: 'scroll' }, el('table', null, head, ...rows)),
+    ...(top ? [el('h3', { text: top.day + ' 나눠 보기' }), ...(splits.length ? splits : [el('div', { class: 'empty', text: '나눠 볼 기록이 없어요' })])] : []));
+}
+
 async function load() {
   say('불러오는 중…');
-  try { await (tab === 'errors' ? loadErrors() : tab === 'support' ? loadSupport() : tab === 'logins' ? loadLogins() : loadMaint()); } catch (e) { say(e.message, true); }
+  try { await (tab === 'errors' ? loadErrors() : tab === 'support' ? loadSupport() : tab === 'logins' ? loadLogins() : tab === 'funnel' ? loadFunnel() : loadMaint()); } catch (e) { say(e.message, true); }
 }
 renderTabs();
 load();

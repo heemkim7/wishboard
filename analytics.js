@@ -1,10 +1,14 @@
-import { EVENT_NAMES, GT_LS, SESSION_LS } from './plaza-account.js';
+import { EVENT_NAMES, GT_LS, SESSION_LS, landingFacts } from './plaza-account.js';
 
 // Each major event goes to POST /rt/event with a session id (this tab) and, when one exists, the account's token:
 // the Supabase session when signed in, else the guest token. The Worker derives the account from the token and stores
 // the event for the admin readout (visitors, new and returning, day-1/7/30 return, session length, funnel).
 // Nothing here asks for a token. page_landing fires before net.js has one, so events wait up to 3 s for it, then go out without.
 const MAJOR = new Set(EVENT_NAMES);
+// page_landing's src and inapp (plaza-account.js landingFacts): the address as it was when this module first ran, before main.js takes the
+// link keys out of the address bar. A kind and a utm_source only, never the address or the referrer itself.
+const LAND0 = (() => { try { return [location.search, document.referrer, navigator.userAgent, location.host]; } catch { return ['', '', '', '']; } })();
+export const landingProps = () => landingFacts(...LAND0);
 const mem = {};
 function ss(key, value) {
   try {

@@ -7,7 +7,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { BALANCE, slotName, josa, SLOT_IDS, PAY, PLAY, BONUS_KINDS, ballOpen, floorOf, stickerNext, chainBoost, buildingOf, cheerCount, STARTER_DEFAULT, starterList, EQUIP_MAX, OWNED_MAX, shopItem } from './balance.js';
 import { nextBallUntil } from './live.js';
-import { CHEER_PHRASES, EVENT_NAMES, allowedLink, blockedText, parseGuestHandover, statsFromCounts, publicSite, brandDomain, SITE_DEFAULT, SITE_PAGES, OG_IMAGE } from './plaza-account.js';
+import { CHEER_PHRASES, EVENT_NAMES, splitAdd, allowedLink, blockedText, parseGuestHandover, statsFromCounts, publicSite, brandDomain, SITE_DEFAULT, SITE_PAGES, OG_IMAGE } from './plaza-account.js';
 import { renderCardPng } from './cardpng.js';
 import { WISH, WISH_ERR, cleanWish, cleanNick, wishFault, wishNickFault, staffNick, ipNet, rankWishes, winsDay, boardMix, wishShareText, wishDay as kstDay } from './wish.js';
 import { ghostPacket } from './ts3d/walkers.js';
@@ -512,8 +512,9 @@ export class Meter extends DurableObject {
   // funnel = [landing, enter, first coin, claim] over visitors plus account-less sessions; funnel_new = the same over accounts first seen that day.
   // start_accounts / claim_accounts: accounts that opened the 전광판 걸기 wizard (claim_start) / published a board (board_claim) that day;
   // act_new: accounts first seen that day that did at least one EV_ACT.
-  evSum(day, lo, hi) { const q = this.ctx.storage.sql, S = new Map(), events = {};
-    for (const r of q.exec('select t, sid, uid, k, p from evt where id >= ? and id < ?', lo, hi).toArray()) { const k = String(r.k); events[k] = (events[k] || 0) + 1; if (!r.sid) continue;
+  // split: the gift funnel's counts by a few properties (plaza-account.js EV_SPLIT, splitAdd), e.g. split['page_landing.src'].kakao.
+  evSum(day, lo, hi) { const q = this.ctx.storage.sql, S = new Map(), events = {}, split = {};
+    for (const r of q.exec('select t, sid, uid, k, p from evt where id >= ? and id < ?', lo, hi).toArray()) { const k = String(r.k); events[k] = (events[k] || 0) + 1; if (r.p) splitAdd(split, k, String(r.p)); if (!r.sid) continue;
       let s = S.get(r.sid); if (!s) S.set(r.sid, s = { uid: '', t0: Number(r.t), t1: 0, dur: 0, f: 0, g: 0, share: 0, claim: 0, focus: 0, start: 0, act: 0 }); if (r.uid) s.uid = String(r.uid); s.t1 = Number(r.t); s.f |= EV_STEP[k] || 0; s.g |= EV_GROW[k] || 0;
       if (k === 'share_send') s.share = 1; else if (k === 'board_claim') s.claim = 1; else if (k === 'focus_enter') s.focus = 1; else if (k === 'claim_start') s.start = 1;
       if (EV_ACT.has(k)) s.act = 1;
@@ -529,7 +530,7 @@ export class Meter extends DurableObject {
     for (const [id, f] of who) { step(f, fAll); const d0 = q.exec('select d0 from seen where uid = ?', id).toArray()[0]?.d0;
       if (!d0 || d0 >= day) { fresh.push(id); step(f, fNew); if (focusIds.has(id)) focus_new++; if (actIds.has(id)) act_new++; } else back.push(Math.round((Date.parse(day) - Date.parse(d0)) / 864e5)); }
     lens.sort((a, b) => a - b); const len_avg = lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : 0, len_med = lens.length ? lens[lens.length >> 1] : 0;
-    return { fresh, back, sum: { visitors: who.size, new: fresh.length, returning: back.length, anon, sessions: S.size, len_avg, len_med, funnel: fAll, funnel_new: fNew, grow, events, share_accounts: shareIds.size, claim_accounts: claimIds.size, focus_new, start_accounts: startIds.size, act_new } }; }
+    return { fresh, back, sum: { visitors: who.size, new: fresh.length, returning: back.length, anon, sessions: S.size, len_avg, len_med, funnel: fAll, funnel_new: fNew, grow, events, split, share_accounts: shareIds.size, claim_accounts: claimIds.size, focus_new, start_accounts: startIds.size, act_new } }; }
   evFold(today) { const q = this.ctx.storage.sql;
     for (const m of q.exec('select day, id0 from mark where day < ? and day not in (select day from daily) order by day', today).toArray()) this.ctx.storage.transactionSync(() => {
       const hi = q.exec('select min(id0) hi from mark where day > ?', m.day).one().hi ?? Number.MAX_SAFE_INTEGER, { fresh, back, sum } = this.evSum(String(m.day), m.id0, hi);

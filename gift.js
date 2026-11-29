@@ -11,6 +11,7 @@ import { nowMs, clock, skewOf } from './live.js';
 import { GIFT_SANS, fitSize, cardReady } from './giftart.js?v=202611291248';
 import { recordCanvas, canRecord, saveBlob, fileName, within, FILM_READY_MS } from './giftfilm.js?v=202611291248';
 import { doToken } from './net.js?v=202611291248';
+import { videoMade, videoKept } from './funnel.js?v=202611291248'; // the funnel's video steps (plaza-account.js FUNNEL)
 
 const CSS = `
 #kts-gift-frame{position:fixed;inset:0;z-index:2147482000;background:rgba(0,0,0,.6);display:flex;align-items:stretch;justify-content:center;outline:none}
@@ -311,6 +312,7 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
   }
   // The result: play it back, save it, and put it on the recipient page when the Worker keeps videos.
   function done(g, blob, d) {
+    videoMade('plaza'); // funnel: video_generate_complete
     const url = URL.createObjectURL(blob);
     const wrap = document.createElement('div'); wrap.id = 'kts-gift-done';
     const box = document.createElement('div'); box.className = 'box';
@@ -319,7 +321,7 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
     const info = document.createElement('p'); info.textContent = (blob.type.includes('mp4') ? 'MP4' : 'WebM') + ' · ' + (blob.size / 1048576).toFixed(1) + 'MB · 세로 9:16';
     const up = document.createElement('p');
     const save = document.createElement('button'); save.className = 'b gold'; save.type = 'button'; save.textContent = '영상 저장';
-    save.addEventListener('click', async () => { const how = await saveBlob(blob, fileName(g, blob)); if (how !== 'cancel') up.textContent = up.textContent || '저장했어요.'; });
+    save.addEventListener('click', async () => { const how = await saveBlob(blob, fileName(g, blob)); videoKept(how, 'plaza'); if (how !== 'cancel') up.textContent = up.textContent || '저장했어요.'; });
     const page = document.createElement('a'); page.className = 'b'; page.href = '/g/' + g.id; page.textContent = '받는 사람 페이지 보기';
     const close = document.createElement('button'); close.className = 'b'; close.type = 'button'; close.textContent = '광장으로 돌아가기';
     close.addEventListener('click', () => { wrap.remove(); URL.revokeObjectURL(url); });

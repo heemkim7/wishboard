@@ -51,7 +51,7 @@ describe('방문 통계 보내지 않기', () => {
   });
   it('the settings sheet has the switch, and GPC shows it ticked and fixed', () => {
     const ui = read('ui.js'), f = between(ui, '  function statsField() {', '\n  }\n');
-    assert.match(ui, /import \{ trackEvent, statsOff, statsGpc, setStatsOff \} from '\.\/analytics\.js\?v=\d+';/);
+    assert.match(ui, /import \{ trackEvent, statsOff, statsGpc, setStatsOff, landingProps \} from '\.\/analytics\.js\?v=\d+';/); // landingProps: page_landing's src and inapp (2026-11-29)
     assert.match(f, /checked: statsOff\(\), disabled: gpc/); assert.match(f, /'방문 통계 보내지 않기'/); assert.match(f, /setStatsOff\(box\.checked\)/);
     assert.match(between(ui, '  function openSettings() {', '\n  // 회원 탈퇴'), /\n\s+statsField\(\),\n/);
   });

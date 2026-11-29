@@ -16,7 +16,7 @@ import { cardUrl, vipShareLink, composeWishShot, kakaoFeed, kakaoSend, loadKakao
 import { inviteView } from './invite.js';
 import { TILE, ROAD, AREA } from './ts3d/nyc.js?v=202611291248';
 import { EMOTES, REACTIONS, AVATAR_COLORS, AVATAR_COLOR_NAMES, SPECIES } from './ts3d/avatarinfo.js?v=202611291248'; // no three.js: the landing loads ui.js before the plaza
-import { trackEvent, statsOff, statsGpc, setStatsOff } from './analytics.js?v=202611291248';
+import { trackEvent, statsOff, statsGpc, setStatsOff, landingProps } from './analytics.js?v=202611291248';
 import { CHEER_PHRASES, SITE, accountLabel, allowedLink, blockedText, linkedActor, slotTier, freshBoards, otherShare, adActions } from './plaza-account.js';
 import { codeStart, codeStep, codeView, otpField } from './mailcode.js?v=202611291248';
 import { policyDoc } from './legal.js?v=202611291248';
@@ -4868,7 +4868,7 @@ export function createUI(root, hooks) {
   }
   if (!window.__ktsLand && !new URLSearchParams(location.search).get('policy')) {
     window.__ktsLand = 1;
-    trackEvent('page_landing');
+    trackEvent('page_landing', landingProps()); // src, inapp (and utm): where this visit came from, by kind (plaza-account.js landingFacts)
   }
 
   function wrapPaper(g, text, x, y, maxW, lineH) {

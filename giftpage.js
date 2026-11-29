@@ -11,6 +11,7 @@ import { isInAppWebView } from './plaza-account.js'; // the Worker bundles it: n
 import { SOFT } from './boards/headline.js?v=202611291248';
 import { soonBlock } from './soon.js?v=202611291248'; // 출시 예정: the four coming features and their interest button (owner pages only)
 import { ENABLE_COMING_SOON } from './soonrules.js'; // 2026-11-29: the one switch of the landing and /discover; the owner page follows it too
+import { makerTouch, madeBoard, paperSent, makeAfterSign, linkShared, videoMade, videoKept } from './funnel.js?v=202611291248'; // the funnel's /rt/event steps (plaza-account.js FUNNEL)
 
 const $app = document.getElementById('app');
 // Opened over the plaza (gift.js, ?in=1 in a frame): links into the plaza tell the plaza instead of loading a second one in the frame.
@@ -174,6 +175,7 @@ function stage(g, opts = {}) {
     v.muted = true; api.video = v;
     v.addEventListener('ended', end);
     v.addEventListener('playing', () => bk('play'), { once: true });
+    v.addEventListener('contextmenu', () => videoKept('longpress', 'plaza'), { once: true }); // funnel: the in-app browsers' way to keep it
     v.addEventListener('error', () => { v.remove(); api.video = null; box.prepend(cv); if (opts.auto) { film.play(); bk('film'); } else film.still(); }, { once: true });
     box.append(v, play);
     api.replay = () => { api.ended = false; v.currentTime = 0; v.play().catch(() => { play.hidden = false; }); };
@@ -198,7 +200,7 @@ async function saveVideo(g, st, btn, note) {
     if (st.video) {
       say(note, '영상을 받는 중…', true);
       const r = await fetch('/rt/gift/' + g.id + '/video'); if (!r.ok) throw new Error('get');
-      const b = await r.blob(); const how = await saveBlob(b, fileName(g, b));
+      const b = await r.blob(); const how = await saveBlob(b, fileName(g, b)); videoKept(how, 'plaza');
       beacon(g.id, 'save'); say(note, how === 'cancel' ? '' : '영상을 저장했어요.', true); return;
     }
     if (!canRecord()) { say(note, '이 브라우저에서는 영상을 만들 수 없어요. 화면 녹화로 저장해 주세요.'); return; }
@@ -216,7 +218,7 @@ async function saveVideo(g, st, btn, note) {
     const blob = ctl.signal.aborted ? null : await recordCanvas(st.canvas, FILM_MS + 150, { signal: ctl.signal }); document.removeEventListener('visibilitychange', onHide);
     clearInterval(tick); tick = 0; tag.remove(); stop.remove(); btn.replaceChildren(...face);
     if (!blob) { say(note, stopped ? '영상 만들기를 멈췄어요. 저장한 파일은 없어요.' : ctl.signal.aborted ? '다른 화면으로 가면 영상 만들기가 멈춰요. 이 화면을 켜 둔 채로 다시 해 주세요.' : '영상을 만들지 못했어요. 다시 해 주세요.', stopped); return; }
-    const how = await saveBlob(blob, fileName(g, blob));
+    videoMade('film'); const how = await saveBlob(blob, fileName(g, blob)); videoKept(how, 'film');
     beacon(g.id, 'save'); say(note, how === 'cancel' ? '' : '영상을 저장했어요. 스토리에 바로 올릴 수 있는 세로 영상이에요.', true);
   } catch { say(note, '영상을 저장하지 못했어요. 다시 해 주세요.'); }
   finally { if (tick) clearInterval(tick); tag?.remove(); stop?.remove(); if (face.length && !face.every((n) => n.parentNode === btn || n.parent === btn)) btn.replaceChildren(...face); btn.disabled = false; }
@@ -265,8 +267,8 @@ let SENDING = false;
 async function sendLink(id, { title, text, url }, note, ev, box = null) {
   if (SENDING) return; SENDING = true;
   try {
-    try { if (navigator.share) { await navigator.share({ title, text, url }); beacon(id, ev); return; } } catch (e) { if (e?.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(text + ' ' + url); beacon(id, ev); say(note, '링크를 복사했어요. 카카오톡에 붙여 넣어 보내세요.', true); }
+    try { if (navigator.share) { await navigator.share({ title, text, url }); beacon(id, ev); linkShared(id, ev === 'share' ? 'owner' : 'recipient', 'native'); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text + ' ' + url); beacon(id, ev); linkShared(id, ev === 'share' ? 'owner' : 'recipient', 'copy'); say(note, '링크를 복사했어요. 카카오톡에 붙여 넣어 보내세요.', true); }
     catch { if (box) { box.hidden = false; pickAll(box); } say(note, '아래 주소를 길게 눌러 복사해 주세요.'); }
   } finally { SENDING = false; }
 }
@@ -501,6 +503,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
       return;
     }
     addMine(r.id);
+    madeBoard({ occ: f.occ, me: ME, re: !!re, ref: !!ref }); // funnel: create_complete
     // The steps' entries go first (back to the maker's first entry), so back from the board's page is the maker once, then off the page.
     const d = ours() ? Number(history.state.d) || 0 : 0;
     if (d > 0) await new Promise((res) => { let t = 0; const on = () => { window.removeEventListener('popstate', on); clearTimeout(t); res(); }; leaving = true; window.addEventListener('popstate', on); t = setTimeout(on, 600); try { history.go(-d); } catch { on(); } });
@@ -517,6 +520,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
   head, steps[1], steps[2], steps[3],
   sendErr, nextBtn, h('div', { class: 'mkfoot' }, fine, rules), h('div', { class: 'nav' }, back, next, send));
   paintOcc(); paintDay(); repaint();
+  makerTouch(form, { me: ME, re: !!re, ref: !!(re || keptRef(ls.get('kts_gref'), Date.now())) }); // funnel: create_start, once per page load
   // 어디에 걸리나 (the owner, 2026-11-28: "무료로 걸면 어디 걸리는 건지 와닿지 않는다"): the preview is the board on the virtual street, and
   // the line under it says where and how long, in the code's numbers (giftrules.js GIFT.hours, GIFT_SCREENS: the street and lot screens).
   const pv = h('div', { class: 'pv' }, cv, h('p', { class: 'place' }, icon('pin'), PLACE_LINE));
@@ -617,7 +621,7 @@ function owner(g, { fresh = false, mine: extra = null, media = false, signNudge 
   const linkBox = h('div', { class: 'link', text: url });
   const shareCard = card(h('h2', {}, icon('link'), '링크 보내기'),
     h('div', { class: 'row' }, h('button', { class: 'btn gold', type: 'button', onclick: () => sendOr(() => share(g, url, note, extra?.at)) }, icon('share'), '공유하기'),
-      h('button', { class: 'btn', type: 'button', onclick: () => sendOr(async () => { try { await navigator.clipboard.writeText(url); say(note, '링크를 복사했어요.', true); } catch { say(note, '아래 주소를 길게 눌러 복사해 주세요.'); } }) }, '링크 복사')),
+      h('button', { class: 'btn', type: 'button', onclick: () => sendOr(async () => { try { await navigator.clipboard.writeText(url); linkShared(g.id, 'owner', 'copy'); say(note, '링크를 복사했어요.', true); } catch { say(note, '아래 주소를 길게 눌러 복사해 주세요.'); } }) }, '링크 복사')),
     vfirst ? nudge : null, linkBox, note,
     // 2026-11-29 (하2): the day said once, without brackets in brackets, and never a midnight already gone (a board hung for today).
     h('p', { class: 'fine', text: (ME ? '친구들에게 보내 응원 메시지를 모아 보세요. ' : '친구들에게 먼저 보내 메시지를 모으고, 그날 ' + g.to + '님에게 보내세요. ') + (g.lk && now() < dayStart(g.day) ? '메시지는 ' + dayText(g.day) + ' 0시에 함께 열려요.' : '메시지는 남기는 대로 바로 보여요.') }));
@@ -909,7 +913,7 @@ function visit(g, { preview = false, swap = null } = {}) {
   live(where, () => { const p = phase(), t = now(); return p === 'live' ? `지금 ${screenName(g.scr)}에 걸려 있어요 · ${countdown(g.b - t)} 남음` : p === 'day' ? `${hourText(new Date(g.a + 9 * 36e5).getUTCHours())}에 광장에 걸려요 · ${countdown(g.a - t)} 남음` : windowText(g.a, g.b) + ' 광장에 걸렸어요'; });
   // 답장 전광판: the first button (not in the owner's own preview). It opens the maker here, filled in from this board.
   const reply = preview ? null : h('button', { class: 'btn pink', type: 'button', onclick: () => {
-    beacon(g.id, 'reply'); ls.set('kts_gref', JSON.stringify({ id: g.id, at: Date.now() })); // kept like ?ref=: a board made later still counts as led here
+    beacon(g.id, 'reply'); makeAfterSign(g.id, 'reply'); ls.set('kts_gref', JSON.stringify({ id: g.id, at: Date.now() })); // kept like ?ref=: a board made later still counts as led here
     // 내 전광판: a cheer for that person (replyDraft: 응원, the name), an ordinary board led from here, not a reply
     if (ME) { history.pushState(null, '', '/gift?ref=' + g.id); maker(replyDraft(g)); return; }
     history.pushState({ re: g.id }, '', '/gift'); maker({ ...replyDraft(g), re: g.id }); // the state: back and forward come to the reply again (route)
@@ -1022,7 +1026,7 @@ function actBar(g, { st = null, paper = null } = {}) {
       saveVideo(g, st, film, note);
     } }, icon('share'), h('span', {}, lw('15초 축하 '), '영상 ', h('span', { class: 'nw', text: '저장·공유' }))) // a narrow phone breaks it before 저장·공유, never inside
     : h('button', { class: 'btn', type: 'button', disabled: true, 'aria-label': '15초 축하 영상 저장·공유 · ' + dayText(g.day) + '에 열려요' }, icon('film'), h('span', {}, lw('15초 '), '영상 ', dayText(g.day).replace(/ \(.\)$/, '') + '에 열려요'));
-  const give = h('a', { class: 'btn gold', href: '/gift?ref=' + g.id, onclick: () => beacon(g.id, 'cta') }, icon('gift'), h('span', {}, '나도 ', lw('친구에게 '), '무료로 ', lw('전광판 '), '선물하기'));
+  const give = h('a', { class: 'btn gold', href: '/gift?ref=' + g.id, onclick: () => { beacon(g.id, 'cta'); makeAfterSign(g.id, 'bar'); } }, icon('gift'), h('span', {}, '나도 ', lw('친구에게 '), '무료로 ', lw('전광판 '), '선물하기'));
   return h('div', { class: 'actbar', role: 'region', 'aria-label': '이 페이지에서 할 수 있는 일' }, h('div', { class: 'in' }, note, line, film, give));
 }
 // ---- 실사 축하 영상 (realvideo.js) -----------------------------------------------------------------------------------------------
@@ -1165,14 +1169,14 @@ function realBody(g) {
       return;
     }
     made = { blob: out.blob, url: URL.createObjectURL(out.blob), name: realFileName(g, scene, out.type) };
-    beacon(g.id, 'real_made'); refresh();
+    beacon(g.id, 'real_made'); videoMade('real'); refresh();
     const file = (() => { try { return new File([made.blob], made.name, { type: made.blob.type }); } catch { return null; } })();
     const canShare = (() => { try { return !!(file && navigator.canShare?.({ files: [file] })); } catch { return false; } })();
     const saveB = h('button', { class: 'btn', type: 'button', onclick: () => {
-      try { downloadBlob(made.blob, made.name); beacon(g.id, 'real_save'); say(note, '영상 파일을 내려받았어요. 다운로드 폴더(아이폰은 파일 앱)에서 찾아 보세요.', true); } catch { say(note, '영상을 저장하지 못했어요. 다시 해 주세요.'); }
+      try { downloadBlob(made.blob, made.name); beacon(g.id, 'real_save'); videoKept('download', 'real'); say(note, '영상 파일을 내려받았어요. 다운로드 폴더(아이폰은 파일 앱)에서 찾아 보세요.', true); } catch { say(note, '영상을 저장하지 못했어요. 다시 해 주세요.'); }
     } }, icon('download'), '영상 파일 저장');
     const shareB = canShare ? h('button', { class: 'btn', type: 'button', onclick: async () => {
-      try { await navigator.share({ files: [file], title: g.to + '님을 위한 축하 영상' }); beacon(g.id, 'real_share'); say(note, '영상을 보냈어요.', true); } catch (err) { if (err?.name !== 'AbortError') say(note, '공유하지 못했어요. 저장한 뒤 보내 주세요.'); }
+      try { await navigator.share({ files: [file], title: g.to + '님을 위한 축하 영상' }); beacon(g.id, 'real_share'); videoKept('share', 'real'); say(note, '영상을 보냈어요.', true); } catch (err) { if (err?.name !== 'AbortError') say(note, '공유하지 못했어요. 저장한 뒤 보내 주세요.'); }
     } }, icon('share'), '영상 공유') : null;
     result.replaceChildren(h('div', { class: 'stage sm', style: 'margin-top:10px' }, h('video', { src: made.url, controls: true, playsinline: true, preload: 'metadata', 'aria-label': g.to + '님을 위한 실사 축하 영상' })),
       h('div', { class: 'row', style: 'margin-top:10px' }, saveB, shareB));
@@ -1196,8 +1200,8 @@ function cerCard(g, why = '') {
   const invite = async () => {
     say(line, CER_TEXT.early, true);
     const inv = cerInvite(g, location.origin + '/g/' + g.id, start); if (!inv) return;
-    try { if (navigator.share) { await navigator.share(inv); return; } } catch (e) { if (e?.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(inv.text + ' ' + inv.url); say(line, CER_TEXT.early + ' 초대 문구를 복사했어요. 카카오톡에 붙여 넣어 보내세요.', true); } catch { /* the line stays */ }
+    try { if (navigator.share) { await navigator.share(inv); linkShared(g.id, 'cer', 'native'); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(inv.text + ' ' + inv.url); linkShared(g.id, 'cer', 'copy'); say(line, CER_TEXT.early + ' 초대 문구를 복사했어요. 카카오톡에 붙여 넣어 보내세요.', true); } catch { /* the line stays */ }
   };
   const make = (b) => {
     if (b.act !== 'go') return h('button', { class: 'btn gold', type: 'button', onclick: () => (b.act === 'early' ? invite() : say(line, CER_TEXT.busy)) });
@@ -1341,8 +1345,8 @@ function towerCard(g) {
 }
 function cta(g) {
   return card(h('h2', {}, icon('gift'), '나도 누군가에게'), h('p', { class: 'sub', text: '친구의 생일, 합격, 기념일에 뉴욕 타임스퀘어 가상 광장의 전광판을 ' + spanText(GIFT.hours) + ' 무료로 걸어 줄 수 있어요. 내 이름이나 다짐을 걸 수도 있어요.' }),
-    h('a', { class: 'btn', href: '/gift?ref=' + g.id, onclick: () => beacon(g.id, 'cta') }, '나도 걸어 주기'),
-    h('a', { class: 'linkbtn', href: '/gift?me=1&ref=' + g.id, style: 'display:block;text-align:center;margin-top:8px', onclick: () => beacon(g.id, 'cta') }, '내 전광판 만들기'));
+    h('a', { class: 'btn', href: '/gift?ref=' + g.id, onclick: () => { beacon(g.id, 'cta'); makeAfterSign(g.id, 'card'); } }, '나도 걸어 주기'),
+    h('a', { class: 'linkbtn', href: '/gift?me=1&ref=' + g.id, style: 'display:block;text-align:center;margin-top:8px', onclick: () => { beacon(g.id, 'cta'); makeAfterSign(g.id, 'me'); } }, '내 전광판 만들기'));
 }
 // 롤링페이퍼: the lines (once open) or the lock, and the form while the board takes lines. A new guest is minted only on sending.
 // 내 전광판: the same 롤링페이퍼 under the name 응원 메시지. sent: called after a line was left (the account nudge).
@@ -1372,6 +1376,7 @@ function paperCard(g, sent = null) {
     const r = await post('/rt/gift/' + g.id + '/paper', { nick: v.v.nick, txt: v.v.txt }, { mint: true, action: 'gmsg' });
     btn.disabled = false;
     if (!r.ok) { say(msg, r.error || '남기지 못했어요.'); return; }
+    paperSent(g.id, r); // funnel: rolling_paper_submit (n; tier_upgraded once the answer has it)
     g.n = r.n; if (g.open) g.paper = [...(g.paper || []), { id: r.id, nick: v.v.nick, txt: v.v.txt }];
     txt.value = ''; cnt.textContent = '0/' + GIFT.paper.txtMax; paint();
     say(msg, g.open ? '남겼어요!' : '남겼어요! ' + dayText(g.day) + '에 다른 친구들의 메시지와 함께 열려요.', true);
