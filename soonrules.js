@@ -19,6 +19,10 @@ export const SOON_HEAD = '준비 중인 기능';
 export const SOON_INTRO = '준비 중인 기능이에요. 관심을 눌러 주시면 무엇부터 만들지 정하는 데 써요.';
 export const SOON_FREE = '지금 되는 전광판 만들기와 공유, 축하 영상은 그대로 무료예요.';
 export const SOON_LINK = '준비 중인 기능';
+// Whether visitors see the coming-soon cards and links at all (2026-11-29, an outside review: do not show features that are not there yet).
+// The one switch for every page: /discover's block (discoverpage.js), and the boot card's link and the plaza's sheet where those read it.
+// Off: nothing coming-soon is shown to a visitor. /soon, the admin block, soon.js and the counting stay as they are, ready to come back.
+export const ENABLE_COMING_SOON = false;
 
 // id: the counters' key (never change one that has counts); icon: uiicons.js; name and line: what the card says.
 export const SOON = Object.freeze([

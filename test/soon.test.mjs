@@ -231,7 +231,7 @@ describe('where the cards are (the pages\' source)', () => {
     const html = src('index.html'), boot = /<div id="boot"[\s\S]*?\n<\/div>\n/.exec(html)[0];
     assert.equal(/soon-card|관심 있어요/.test(boot), false);
     assert.match(src('discover.html'), /<meta name="robots" content="noindex" \/>/);
-    assert.match(src('discoverpage.js'), /const SOON_BOX = soonBlock\(\{ src: 'soon', id: 'soon' \}\);/);
+    assert.match(src('discoverpage.js'), /const SOON_BOX = ENABLE_COMING_SOON \? soonBlock\(\{ src: 'soon', id: 'soon' \}\) : null;/, 'behind the one switch (soonrules.js, off since 2026-11-29)');
     const ui = src('ui.js');
     assert.match(ui, /h\('button', \{ class: 'linkbtn proof-soon', type: 'button', text: '준비 중인 기능 보기', onclick: \(\) => openSoon\(\) \}\)/);
     assert.match(ui, /function openSoon\(\) \{ openSheet\(\['wish', '준비 중인 기능'\], null, \(host\) => \{ host\.append\(soonBlock\(\{ src: 'plaza', heading: false \}\)\); \}, true\); \}/);

@@ -11,6 +11,7 @@
 import { OCCASIONS, GIFT_THEMES, CER_TEXT, toLine, isMe } from './giftrules.js';
 import { ICONS } from './uiicons.js?v=202611291014';
 import { drawCard, cardReady, onBoards, loadBoard } from './boards/index.js?v=202611291014';
+import { paintScene } from './giftscene.js?v=202611291014';
 export { cardReady, onBoards, loadBoard };
 
 export const GIFT_SANS = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
@@ -134,42 +135,11 @@ export function paintLed(canvas, g = {}, opts = {}) {
   c.restore();
 }
 
-// 어디에 걸리나 (giftpage.js: the maker's live preview, the owner page's head): the board as one screen on the virtual street, laid in
-// perspective on the right-hand wall over a capture of the 3D plaza's street at night (icons/street.jpg, og.jpg's ground and the boot
-// card's on a wide screen). img: that picture once it has loaded, or null (then a black street of its own, the board in the same place, so nothing jumps).
-// The quad is a fraction of the canvas: x0..x1, the far (left) edge's top and bottom, the near (right) edge's. The board's own drawing
-// (paintGift) is laid on it in strips with a perspective-correct step, so the far side is the narrower one.
-export const STREET_QUAD = Object.freeze({ x0: 0.3, x1: 0.985, l: Object.freeze([0.15, 0.76]), r: Object.freeze([0.05, 0.87]) });
-let BOARD_CV = null;
-export function paintStreet(canvas, g = {}, img = null, opts = {}) {
-  const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height, Q = STREET_QUAD;
-  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
-  if (img && img.width) { // cover, a little lower than the middle (the street's vanishing point stays in sight)
-    const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
-    c.drawImage(img, (W - w) / 2, (H - h) * 0.45, w, h);
-    c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, 0, W, H);
-  } else { // a black street of its own: a few dark towers, so nothing jumps when the picture comes
-    c.fillStyle = '#000000'; c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 5; i++) { c.fillStyle = ['#141414', '#1c1c1c', '#121212', '#202020', '#161616'][i]; c.fillRect(W * (0.02 + i * 0.05), H * (0.18 + i * 0.07), W * 0.045, H * (0.32 - i * 0.04)); }
-  }
-  // the board, drawn once at its own size, then laid on the wall
-  if (typeof document !== 'undefined' && document.createElement) {
-    if (!BOARD_CV) { BOARD_CV = document.createElement('canvas'); BOARD_CV.width = 1024; BOARD_CV.height = 576; }
-    paintGift(BOARD_CV, g, opts);
-    const X0 = Q.x0 * W, X1 = Q.x1 * W, lt = Q.l[0] * H, lb = Q.l[1] * H, rt = Q.r[0] * H, rb = Q.r[1] * H, hl = lb - lt, hr = rb - rt;
-    c.beginPath(); c.moveTo(X0, lt); c.lineTo(X1, rt); c.lineTo(X1, rb); c.lineTo(X0, lb); c.closePath(); c.fillStyle = '#000000'; c.fill();
-    const N = 96, sw = BOARD_CV.width / N, at = (u) => (u * hr) / ((1 - u) * hl + u * hr); // screen fraction of board fraction u
-    for (let i = 0; i < N; i++) {
-      const t0 = at(i / N), t1 = at((i + 1) / N), tm = (t0 + t1) / 2;
-      const x = X0 + (X1 - X0) * t0, w = (X1 - X0) * (t1 - t0) + 0.8, top = lt + (rt - lt) * tm, bot = lb + (rb - lb) * tm;
-      c.drawImage(BOARD_CV, i * sw, 0, sw, BOARD_CV.height, x, top, w, bot - top);
-    }
-    c.beginPath(); c.moveTo(X0, lt); c.lineTo(X1, rt); c.lineTo(X1, rb); c.lineTo(X0, lb); c.closePath();
-    c.lineWidth = Math.max(3, 9 * (W / 1024)); c.strokeStyle = '#000000'; c.stroke();
-    c.lineWidth = Math.max(1, 2 * (W / 1024)); c.strokeStyle = 'rgba(255,255,255,0.22)'; c.stroke();
-  }
-  c.restore();
-}
+// 어디에 걸리나 (giftpage.js: the maker's live preview, the board page's head): the board as a billboard high on a tower in a night square
+// like Times Square (giftscene.js, 2026-11-29; it used to be laid slanted on a photo of the 3D street, which read as broken). The board is
+// paintGift's card in its style (or the LED board until the style has come), set front-facing and whole. img is kept in the signature for
+// old callers and not read (icons/street.jpg stays for the boot card).
+export function paintStreet(canvas, g = {}, img = null, opts = {}) { paintScene(canvas, (cv) => paintGift(cv, g, opts)); }
 
 // 환영 전광판 (ts3d/screens.js pinWelcome): the newcomer's own name on a plaza screen, drawn on their device only. name is cut to 12 code
 // points here; line is the fixed words under it (ftue.js WELCOME.line). The gift board's ground, labels and fonts, in the 밤하늘 theme.
