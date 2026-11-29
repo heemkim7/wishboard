@@ -112,9 +112,9 @@ describe('the main tower minute on the plaza', () => {
   it('a release (an empty list) gives the faces back at once', () => withClock(at('14:30') + 1000, async () => {
     const { boards, words } = await boardsFor();
     boards.setTower([entry(at('14:30'))]);
-    assert.match(words('MAIN_TOP'), /To\. 민지/);
+    assert.match(words('MAIN_TOP'), /민지야, +생일 축하해!/); // the gift card's big line (boards/headline.js)
     assert.equal(boards.setTower([]), true);
-    assert.doesNotMatch(words('MAIN_TOP'), /To\. 민지/);
+    assert.doesNotMatch(words('MAIN_TOP'), /민지야,/);
     assert.equal(boards.towerSlot('abcd1234'), '');
   }));
 });

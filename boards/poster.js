@@ -1,11 +1,11 @@
 // 선물 전광판, direction C (타임스퀘어 광고 캠페인 포스터): a gift board drawn as a billboard campaign made for one friend, the way fans
-// buy a birthday ad. Words in the left column (masthead, the day's Latin headline, To. and the name huge, the message, from, the
+// buy a birthday ad. Words in the left column (masthead, the day's Latin headline, the big line "지민아, 생일 축하해!" huge (2026-11-29, boards/headline.js), the message, from, the
 // "이 광고는 … 선물했습니다" credit), the day's art on the right. Canvas 2D only (paths and fillText; no images, no DOM, no imports) and
 // deterministic, so the same call can paint the plaza texture (1024 x 576), the film's frames and the 1200 x 630 link card.
 //   drawBoard(canvas, g = { occ, to, msg, from, n, av, day? }, opts = { share, brand, date? })
 // The ground and the art (with its halftone and paper grain) are drawn once per day and size into an offscreen canvas and reused, so a
-// redraw on each keystroke only sets the words (clearBoardCache drops it). Fonts: Noto Serif KR (the name), Gothic A1 (message and small
-// print), Playfair Display (Latin headline, To./by/from, numerals), all SIL OFL. Load them first (boardFontsReady); the stacks fall back to
+// redraw on each keystroke only sets the words (clearBoardCache drops it). Fonts: Noto Serif KR (the big line), Gothic A1 (message and small
+// print), Playfair Display (Latin headline, from, numerals), all SIL OFL. Load them first (boardFontsReady); the stacks fall back to
 // the system's Korean serif and sans.
 
 export const FONT = Object.freeze({
@@ -60,31 +60,6 @@ function tracked(c, text, x, y, tr, align = 'left') {
   return w;
 }
 const trackedW = (c, text, tr) => chars(text).reduce((a, ch) => a + c.measureText(ch).width, 0) + tr * Math.max(0, chars(text).length - 1);
-
-// Lines that fit maxW (words whole when they can be), at most `max`, the last cut with an ellipsis.
-function wrap(text, maxW, measure, max) {
-  const out = []; let cur = '';
-  for (const ch of chars(text)) {
-    const t = cur + ch;
-    if (cur && measure(t) > maxW) {
-      const sp = cur.lastIndexOf(' ');
-      if (sp > 0 && ch !== ' ') { out.push(cur.slice(0, sp)); cur = cur.slice(sp + 1) + ch; } else { out.push(cur.trimEnd()); cur = ch === ' ' ? '' : ch; }
-    } else cur = t;
-  }
-  if (cur) out.push(cur);
-  if (out.length <= max) return { lines: out, cut: false };
-  const keep = out.slice(0, max); let last = chars(keep[max - 1]);
-  while (last.length && measure(last.join('') + '…') > maxW) last.pop();
-  keep[max - 1] = last.join('').trimEnd() + '…';
-  return { lines: keep, cut: true };
-}
-// A name in two lines: at the space nearest the middle, else in the middle of its letters.
-function splitName(s) {
-  const cs = chars(s), mid = cs.length / 2; let best = -1;
-  cs.forEach((ch, i) => { if (ch === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i; });
-  if (best > 0) return [cs.slice(0, best).join(''), cs.slice(best + 1).join('')];
-  const h = Math.ceil(mid); return [cs.slice(0, h).join(''), cs.slice(h).join('')];
-}
 
 // ---------- shared print texture ----------
 // Fine paper grain over the whole board: tiny light and dark specks, seeded so a board always looks the same.
@@ -675,33 +650,9 @@ export function drawBoard(canvas, g = {}, opts = {}) {
     c.fillText(f === from ? f : f + '…', x0 + fw, fromY);
   }
 
-  // message: one or two lines, set just above the from line
-  const msgBottom = from || (me && n) ? fromY - 50 * k : H - 92 * k;
-  let ms = 31 * k, wr;
-  for (;;) { setFont(c, 700, ms, FONT.sans); wr = wrap(msg, colW, (t) => c.measureText(t).width, 2); if (!wr.cut || ms <= 21 * k) break; ms -= 1.5 * k; }
-  if (wr.lines.length === 1) { ms = Math.min(34 * k, fitSize(c, msg, colW, 34 * k, ms, (s) => setFont(c, 700, s, FONT.sans))); setFont(c, 700, ms, FONT.sans); }
-  const lh = ms * 1.42, msgTop = msgBottom - (wr.lines.length - 1) * lh - ms * 0.78;
-  c.fillStyle = P.t; wr.lines.forEach((l, i) => c.fillText(l, x0, msgBottom - (wr.lines.length - 1 - i) * lh));
-
-  // To. (by) and the name: the biggest thing on the board, in the space between the headline and the message
-  const areaTop = headY + 26 * k, areaBot = msgTop - 30 * k, toLabelH = 44 * k, nameH = areaBot - areaTop - toLabelH;
-  const widthAt = (s, t) => { setFont(c, 900, s, FONT.serif); return c.measureText(t).width; };
-  let lines = [to], ns = Math.min(168 * k, nameH / 0.95);
-  const w0 = widthAt(ns, to); if (w0 > colW) ns = Math.max(60 * k, Math.floor((ns * colW) / w0)); // width is linear in size
-  while (ns > 60 * k && widthAt(ns, to) > colW) ns -= 1 * k;
-  if (widthAt(ns, to) > colW || ns < 92 * k) { // two lines read better than a tiny one
-    const two = splitName(to); let s2 = Math.min(150 * k, nameH / (0.95 + 1.04));
-    const w2 = Math.max(widthAt(s2, two[0]), widthAt(s2, two[1])); if (w2 > colW) s2 = Math.floor((s2 * colW) / w2);
-    while (s2 > 30 * k && Math.max(widthAt(s2, two[0]), widthAt(s2, two[1])) > colW) s2 -= 1 * k;
-    if (s2 > ns) { lines = two; ns = s2; }
-  }
-  setFont(c, 900, ns, FONT.serif);
-  const mt = c.measureText(lines[0]), asc = mt.actualBoundingBoxAscent || ns * 0.82;
-  const blockH = toLabelH + asc + (lines.length - 1) * ns * 1.04 + ns * 0.08;
-  const by0 = areaTop + Math.max(0, (areaBot - areaTop - blockH) / 2);
-  setFont(c, 700, 30 * k, FONT.latin, true); c.fillStyle = P.t; c.fillText(me ? 'by' : 'To.', x0, by0 + 26 * k);
-  setFont(c, 900, ns, FONT.serif); c.fillStyle = P.n;
-  lines.forEach((l, i) => c.fillText(l, x0 - ns * 0.04, by0 + toLabelH + asc + i * ns * 1.04));
+  // the big line (2026-11-29, boards/headline.js) in the display serif, the call in the accent where it reads on the ground; the
+  // sender's line under it, set just above the from line (g.lone: none)
+  bigWords(c, P, opts.lay || LAY0, String(g.head || '') || to, Array.isArray(g.ha) ? g.ha : [0, 0], g.lone ? '' : msg, k, x0, x1, headY, from || (me && n) ? fromY - 50 * k : H - 92 * k);
 
   if (opts.share || opts.brand) { // the plaza's name under the art
     setFont(c, 700, 13 * k, FONT.sans); c.fillStyle = P.t; c.globalAlpha = 0.85;
@@ -710,7 +661,31 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   c.restore();
 }
 
-function fitSize(c, text, maxW, size, min, set) { let s = size; for (; s > min; s -= 1) { set(s); if (c.measureText(text).width <= maxW) return s; } return min; }
+// The big line and the sender's line, between the headline (headY) and msgBottom. lay: the line breaker boards/index.js hands over
+// (LAY0: one line, when the module is called on its own).
+const LAY0 = { fitText: (t, w100, maxW, maxH, lh, smax, smin) => ({ lines: [{ t, i: 0, j: chars(t).length }], size: Math.max(smin, Math.min(smax, (maxW * 100) / Math.max(1, w100(t)), maxH / lh)) }), runs: (l) => [[l.t, false]] };
+const lum = (h) => { const v = parseInt(String(h).slice(1, 7), 16); return [v >> 16, (v >> 8) & 255, v & 255].map((u) => { u /= 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; }).reduce((a, u, i) => a + u * [0.2126, 0.7152, 0.0722][i], 0); };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+function bigWords(c, P, lay, head, [ha, hb], second, k, x0, x1, headY, msgBottom) {
+  const colW = x1 - x0, w100 = (w, fam) => (t) => { setFont(c, w, 100, fam); return c.measureText(t).width; };
+  const areaTop = headY + 30 * k; let areaBot = msgBottom + 6 * k;
+  if (second) {
+    const sec = lay.fitText(second, w100(700, FONT.sans), colW, 2 * 34 * k * 1.42, 1.42, 34 * k, 21 * k, 2), ms = sec.size, lh = ms * 1.42;
+    setFont(c, 700, ms, FONT.sans); c.fillStyle = P.t;
+    sec.lines.forEach((l, i) => c.fillText(l.t, x0, msgBottom - (sec.lines.length - 1 - i) * lh));
+    areaBot = msgBottom - (sec.lines.length - 1) * lh - ms * 0.78 - 30 * k;
+  }
+  const big = lay.fitText(head, w100(900, FONT.serif), colW, areaBot - areaTop, 1.08, 150 * k, 28 * k, 3);
+  const hs = big.size, lh = hs * 1.08;
+  const call = contrast(P.a, P.g) >= 3 ? P.a : P.x && contrast(P.x, P.g) >= 3 ? P.x : P.n; // the accent only where it reads
+  let y = areaTop + Math.max(0, (areaBot - areaTop - big.lines.length * lh) / 2);
+  setFont(c, 900, hs, FONT.serif);
+  for (const line of big.lines) {
+    let x = x0 - hs * 0.03; const base = y + hs * 0.9;
+    for (const [t, acc] of lay.runs(line, ha, hb)) { c.fillStyle = acc ? call : P.n; c.fillText(t, x, base); x += c.measureText(t).width; }
+    y += lh;
+  }
+}
 function fitTracked(c, text, x, y, tr, maxW, w, size, min, fam) {
   let s = size; setFont(c, w, s, fam);
   while (trackedW(c, text, tr) > maxW && s > min) { s -= 0.5; setFont(c, w, s, fam); }

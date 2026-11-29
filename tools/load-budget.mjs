@@ -49,7 +49,7 @@ export const RULES = [
   // 카드 스타일 (boards/index.js): a gift board's style module (import() by name) and its font sheets come the first time a gift board is
   // drawn (the gift pages; in the plaza only while a gift board is up on a screen), never at boot. Counted here: the three style modules
   // and the sheets; the woff2 slices a board then asks for depend on its words (a few tens of KB a family for a short board).
-  [/^assets\/fonts\/$/, 'later', (root) => [...fs.readdirSync(path.join(root, 'boards')).filter((f) => f.endsWith('.js') && f !== 'index.js').map((f) => 'boards/' + f),
+  [/^assets\/fonts\/$/, 'later', (root) => [...fs.readdirSync(path.join(root, 'boards')).filter((f) => f.endsWith('.js') && f !== 'index.js' && f !== 'headline.js').map((f) => 'boards/' + f), // index.js and its headline.js: at boot (giftart.js)
     ...fs.readdirSync(path.join(root, 'assets/fonts')).map((d) => 'assets/fonts/' + d + '/font.css').filter((f) => fs.existsSync(path.join(root, f)))]],
 ];
 

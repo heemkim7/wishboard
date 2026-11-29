@@ -4,7 +4,9 @@
 // 576 high and as wide as the canvas's aspect asks (1024 for the board, ~1097 for the link card); the scene keeps to the right, the words
 // to the left, and the words never cross into the scene (they shrink, then wrap to two lines, then end with an ellipsis).
 //   drawBoard(canvas, { occ: 'bday' | 'pass' | 'thanks' | 'love', to, msg, from }, { brand: true on the link card })
-// Fonts: Jua (the name, labels, From) and Gowun Dodum (the message), both SIL OFL. Load them before painting (boardFontsReady).
+// The words (2026-11-29, boards/headline.js): the big line "지민아, 생일 축하해!", the sender's line under it, From. The day's label is
+// the big line's own words now, so it is not drawn (PALETTES label stays for the font slices).
+// Fonts: Jua (the big line, From) and Gowun Dodum (the message), both SIL OFL. Load them before painting (boardFontsReady).
 
 export const NAME_FONT = '"Jua", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 export const MSG_FONT = '"Gowun Dodum", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -714,109 +716,36 @@ export function drawFriend(c, kind, x, y, s, o) { friend(c, kind, x, y, s, o); }
 export const PROPS = { envelope: (P) => envelope(P) };
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Words. fit(text, font, max, min, maxW): the biggest size that fits.
-function fit(c, text, fam, max, min, maxW) {
-  let s = Math.round(max);
-  for (; s > min; s -= 2) { c.font = `${s}px ${fam}`; if (c.measureText(text).width <= maxW) return s; }
-  return Math.round(min);
-}
-function wrap(text, maxW, measure, lines) {
-  const out = []; let cur = '';
-  for (const ch of arr(text)) {
-    const t = cur + ch;
-    if (cur && measure(t) > maxW) {
-      const sp = cur.lastIndexOf(' ');
-      if (sp > 0 && ch !== ' ') { out.push(cur.slice(0, sp)); cur = cur.slice(sp + 1) + ch; } else { out.push(cur); cur = ch === ' ' ? '' : ch; }
-    } else cur = t;
-  }
-  if (cur) out.push(cur);
-  if (out.length <= lines) return out;
-  const keep = out.slice(0, lines); let last = arr(keep[lines - 1]);
-  while (last.length && measure(last.join('') + '…') > maxW) last.pop();
-  keep[lines - 1] = last.join('').trimEnd() + '…';
-  return keep;
-}
-// Two lines broken at the space that makes the longer line shortest (a break after , ! ? . counts a little shorter). null if none fits.
-function balanced(text, maxW, measure) {
-  const a = arr(text); let best = null, bw = Infinity;
-  a.forEach((ch, i) => {
-    if (ch !== ' ') return;
-    const l = a.slice(0, i).join('').trim(), r = a.slice(i + 1).join('').trim();
-    if (!l || !r) return;
-    const wl = measure(l), wr = measure(r); if (wl > maxW || wr > maxW) return;
-    const w = Math.max(wl, wr) * (/[,!?.~]$/.test(l) ? 0.9 : 1);
-    if (w < bw) { bw = w; best = [l, r]; }
-  });
-  return best;
-}
-// The name split in two at the place that makes the longer half shortest (a space when there is one).
-function splitName(c, name, pre = 'To. ') {
-  const a = arr(name); let best = [name, ''], bw = Infinity;
-  for (let i = 1; i < a.length; i++) {
-    const l = a.slice(0, i).join('').trim(), r = a.slice(i).join('').trim();
-    let w = Math.max(c.measureText(pre + l).width, c.measureText(r).width);
-    if (a[i - 1] === ' ' || a[i] === ' ') w *= 0.7; // a space is the best place
-    else if (/[A-Za-z0-9]/.test(a[i - 1]) && /[A-Za-z0-9]/.test(a[i])) w *= 1.6; // never inside a Latin word if it can be helped
-    if (w < bw) { bw = w; best = [l, r]; }
-  }
-  return best;
-}
-
-// me: a board of one's own reads "by name" and has no From line.
-function words(c, P, g, x0, x1, top, bottom, me) {
+// Words (2026-11-29, boards/headline.js): the big line is the name called with the day's words (g.head, the call in the accent: g.ha),
+// the sender's line under it (g.msg; empty: the day's own soft line; g.lone: none), From small at the foot of the block. lay: the
+// line breaker boards/index.js hands over (LAY0, one line, when the module is called on its own).
+const LAY0 = { fitText: (t, w100, maxW, maxH, lh, smax, smin) => ({ lines: [{ t, i: 0, j: arr(t).length }], size: Math.max(smin, Math.min(smax, (maxW * 100) / Math.max(1, w100(t)), maxH / lh)) }), runs: (l) => [[l.t, false]] };
+function words(c, P, g, lay, x0, x1, top, bottom, me) {
   const maxW = x1 - x0, to = arr(g.to).slice(0, 12).join('').trim() || (me ? '나' : '당신'), from = me ? '' : arr(g.from).slice(0, 12).join('').trim();
-  const pre = me ? 'by' : 'To.';
-  const msg = String(g.msg || '').trim() || P.hint; // an empty message shows the day's own line
-  // the name: "To." small in the accent, the name big. One line from 132 down to 88, else two lines.
-  const toW = (s) => { c.font = `${Math.round(s * 0.42)}px ${NAME_FONT}`; const w = c.measureText(pre + ' ').width; c.font = `${s}px ${NAME_FONT}`; return w; };
-  let ns = 132, nameLines;
-  for (; ns >= 88; ns -= 4) { const w = toW(ns) + c.measureText(to).width; if (w <= maxW) break; }
-  if (ns >= 88) nameLines = [to];
-  else {
-    c.font = `100px ${NAME_FONT}`; const [l, r] = splitName(c, to, pre + ' ');
-    for (ns = 100; ns > 44; ns -= 2) { const w = Math.max(toW(ns) + c.measureText(l).width, c.measureText(r).width); if (w <= maxW) break; }
-    nameLines = [l, r];
-  }
-  // the message: one line from 44 down to 38 px, else two lines balanced at a space (40 .. 32), else cut with an ellipsis
-  let ms = 44, mLines = [];
-  if (msg) {
-    for (; ms > 38; ms -= 2) { c.font = `${ms}px ${MSG_FONT}`; if (c.measureText(msg).width <= maxW) break; }
-    c.font = `${ms}px ${MSG_FONT}`;
-    if (c.measureText(msg).width > maxW) {
-      mLines = null;
-      for (ms = 40; ms >= 32 && !mLines; ms -= 2) { c.font = `${ms}px ${MSG_FONT}`; mLines = balanced(msg, maxW, (t) => c.measureText(t).width); }
-      if (mLines) ms += 2;
-      else { // up to 40 characters still fit whole: three lines, 34 .. 28 px, the ellipsis only past that
-        for (ms = 34; ms >= 28; ms -= 2) { c.font = `${ms}px ${MSG_FONT}`; mLines = wrap(msg, maxW, (t) => c.measureText(t).width, 99); if (mLines.length <= 3) break; }
-        ms = Math.max(ms, 28); c.font = `${ms}px ${MSG_FONT}`; mLines = wrap(msg, maxW, (t) => c.measureText(t).width, 3);
-      }
-    } else mLines = [msg];
-  }
-  const labelS = 28, fromS = 36; let gapA = 20, gapB = 22, gapC = 28;
-  const nameLH = ns * 1.08, msgLH = ms * 1.36;
-  const hName = nameLines.length * nameLH, hMsg = mLines.length * msgLH;
-  let total = labelS + gapA + hName + (mLines.length ? gapB + hMsg : 0) + (from ? gapC + fromS : 0);
-  if (total > bottom - top) { const f = Math.max(0.3, 1 - (total - (bottom - top)) / (gapA + gapB + gapC)); gapA *= f; gapB *= f; gapC *= f; total = bottom - top; }
+  const head = String(g.head || '') || to, [ha, hb] = Array.isArray(g.ha) ? g.ha : [0, 0];
+  const second = g.lone ? '' : String(g.msg || '').trim() || P.hint;
+  const fromS = 36, gF = 24, gM = 18;
+  const w100 = (fam) => (t) => { c.font = `100px ${fam}`; return c.measureText(t).width; };
+  let avail = bottom - top - (from ? fromS + gF : 0), sec = null;
+  // the second line: Gowun Dodum 40 .. 26, up to three lines, at most a third of the room
+  if (second) { sec = lay.fitText(second, w100(MSG_FONT), maxW, Math.min(avail * 0.34, 3 * 40 * 1.3), 1.3, 40, 26, 3); avail -= sec.lines.length * Math.floor(sec.size) * 1.3 + gM; }
+  const big = lay.fitText(head, w100(NAME_FONT), maxW, avail, 1.12, 112, 30, 3);
+  const hs = Math.floor(big.size), hLH = hs * 1.12, ss = sec ? Math.floor(sec.size) : 0, sLH = ss * 1.3;
+  const total = big.lines.length * hLH + (sec ? gM + sec.lines.length * sLH : 0) + (from ? gF + fromS : 0);
   let y = top + Math.max(0, (bottom - top - total) / 2);
   c.textAlign = 'left'; c.textBaseline = 'middle';
-  // label: a short rule and the day's words
-  c.font = `${labelS}px ${NAME_FONT}`; c.fillStyle = P.acc;
-  c.fillText(P.label, x0, y + labelS / 2 + 1);
-  const lw = c.measureText(P.label).width;
-  c.beginPath(); c.moveTo(x0 + lw + 14, y + labelS / 2); c.lineTo(Math.min(x1, x0 + lw + 90), y + labelS / 2); c.lineWidth = 3; c.lineCap = 'round'; c.strokeStyle = P.acc; c.stroke();
-  y += labelS + gapA;
-  nameLines.forEach((line, i) => {
-    let x = x0; const cy = y + nameLH / 2 + ns * 0.04;
-    if (i === 0) { c.font = `${Math.round(ns * 0.42)}px ${NAME_FONT}`; c.fillStyle = P.acc; c.fillText(pre, x, cy + ns * 0.16); x += c.measureText(pre + ' ').width; }
-    c.font = `${ns}px ${NAME_FONT}`; c.fillStyle = P.ink; c.fillText(line, x, cy);
-    y += nameLH;
-  });
-  if (mLines.length) {
-    y += gapB; c.font = `${ms}px ${MSG_FONT}`; c.fillStyle = P.msg;
-    mLines.forEach((l) => { c.fillText(l, x0, y + msgLH / 2); y += msgLH; });
+  c.font = `${hs}px ${NAME_FONT}`;
+  for (const line of big.lines) {
+    let x = x0; const cy = y + hLH / 2 + hs * 0.03;
+    for (const [t, acc] of lay.runs(line, ha, hb)) { c.fillStyle = acc ? P.acc : P.ink; c.fillText(t, x, cy); x += c.measureText(t).width; }
+    y += hLH;
+  }
+  if (sec) {
+    y += gM; c.font = `${ss}px ${MSG_FONT}`; c.fillStyle = P.msg;
+    for (const l of sec.lines) { c.fillText(l.t, x0, y + sLH / 2); y += sLH; }
   }
   if (from) {
-    y += gapC; c.font = `${fromS}px ${NAME_FONT}`;
+    y += gF; c.font = `${fromS}px ${NAME_FONT}`;
     heartPath(c, x0 + 12, y + fromS / 2 - 11, 24); c.fillStyle = P.acc; c.fill();
     c.fillStyle = P.ink; const t = 'From. ' + from, fw = maxW - 36;
     let s = fromS; while (s > 24 && (c.font = `${s}px ${NAME_FONT}`, c.measureText(t).width > fw)) s -= 2;
@@ -845,7 +774,7 @@ export function drawBoard(canvas, g = {}, opts = {}) {
   // the card's edge: a frame line inside the board
   c.beginPath(); c.roundRect(14, 14, D - 28, 548, 22); c.lineWidth = 3; c.strokeStyle = P.line || shade(P.bg, -0.22); c.stroke();
   const x0 = 64, x1 = box.x0 - 26;
-  words(c, P, g, x0, x1, occ === 'bday' ? 104 : 56, n ? 518 : 528, me);
+  words(c, P, g, opts.lay || LAY0, x0, x1, occ === 'bday' ? 96 : 52, n ? 518 : 528, me);
   // the maker's mark, small, bottom left, and the count of friends' messages after it
   c.font = `18px ${NAME_FONT}`; c.fillStyle = P.mark || shade(P.bg, -0.38); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   const mark = opts.share || opts.brand ? 'WISH BOARD · 뉴욕 타임스퀘어 가상 광장' : 'WISH BOARD';

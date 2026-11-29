@@ -14,10 +14,11 @@ import { cineCancels } from '../camrig.js';
 
 register(new URL('./nine-three-hook.mjs', import.meta.url)); // 'three' -> the vendored build, so ts3d/screens.js loads in Node
 // 카드 스타일 (2026-11-28): a gift board on a plaza screen is drawn in its card style (the default 친구들 here: the boards below have none)
-// once that style's module has come; here it has come before any screen paints, so the words are its words ('To.' and the name apart).
+// once that style's module has come; here it has come before any screen paints, so the words are its words (the big line's call, "민지야,",
+// its own run in the accent: boards/headline.js, 2026-11-29).
 // The LED board (paintLed) is still the ground of the welcome and teaser cards and what shows while a style is on its way.
 await loadBoard('friends');
-const named = (ws, name) => ws.includes('To.') && ws.includes(name); // the 친구들 card: 'To.' small, the name big
+const named = (ws, name) => ws.some((w) => w.startsWith(name) && w.endsWith(',')); // the 친구들 card: "민지야, 생일 축하해!" big, the call its own run
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 // The text of a function from its first line to the line that closes it at the same indent.
 function body(src, head) {
