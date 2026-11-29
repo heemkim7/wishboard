@@ -7,6 +7,9 @@ export const SESSION_LS = 'maeul_auth'; // supabase-js session storage key (net.
 // pages and link previews it builds, and rewrites the static pages when the var is not this default (worker.js sitePage). In a browser SITE
 // is the page's own origin, so a domain of its own later needs no code change; with no DOM (tests, tools) it is the default.
 export const SITE_DEFAULT = 'https://studio.wishboard.workers.dev';
+// The static pages that carry SITE_DEFAULT; worker.js sitePage rewrites them when PUBLIC_SITE_URL says another address, and they reach
+// the Worker only once wrangler.jsonc run_worker_first lists them (test/site-url.test.mjs).
+export const SITE_PAGES = Object.freeze(['/', '/index.html', '/gift', '/gift.html', '/discover', '/discover.html', '/ads', '/ads.html', '/robots.txt', '/sitemap.xml']);
 export const OG_IMAGE = '/og.jpg?v=5'; // the link-preview picture (tools/build-og.mjs); the static pages carry the same ?v= (test/site-url.test.mjs)
 /** An http(s) origin from a URL-ish string ('' when it is none). */
 export function siteOrigin(v) {

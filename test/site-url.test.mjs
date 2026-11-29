@@ -69,9 +69,9 @@ describe('wrangler.jsonc and the static pages', () => {
   it('while the vars are the default the static pages never reach the Worker; once they are not, run_worker_first must list SITE_PAGES', () => {
     const w = wrangler(), first = w.assets.run_worker_first, moved = W.siteMoved(w.vars);
     assert.ok(first.includes('/admin*'), 'the operator screen\'s gate stays');
-    if (moved) for (const p of W.SITE_PAGES) assert.ok(first.includes(p), p + ' must reach the Worker to carry ' + w.vars.PUBLIC_SITE_URL);
-    else for (const p of W.SITE_PAGES) assert.equal(first.includes(p), false, p + ': no Worker call per page view while nothing needs rewriting');
-    assert.equal(W.SITE_PAGES.some((p) => p.startsWith('/admin') || p.startsWith('/rt/')), false);
+    if (moved) for (const p of A.SITE_PAGES) assert.ok(first.includes(p), p + ' must reach the Worker to carry ' + w.vars.PUBLIC_SITE_URL);
+    else for (const p of A.SITE_PAGES) assert.equal(first.includes(p), false, p + ': no Worker call per page view while nothing needs rewriting');
+    assert.equal(A.SITE_PAGES.some((p) => p.startsWith('/admin') || p.startsWith('/rt/')), false);
     assert.equal(W.siteMoved({ PUBLIC_SITE_URL: SITE_DEFAULT, BRAND_DISPLAY_DOMAIN: '' }), false);
     assert.equal(W.siteMoved({}), false);
     assert.equal(W.siteMoved({ PUBLIC_SITE_URL: 'https://wishboard.example' }), true);

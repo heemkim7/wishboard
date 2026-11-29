@@ -7,7 +7,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { BALANCE, slotName, josa, SLOT_IDS, PAY, PLAY, BONUS_KINDS, ballOpen, floorOf, stickerNext, chainBoost, buildingOf, cheerCount, STARTER_DEFAULT, starterList, EQUIP_MAX, OWNED_MAX, shopItem } from './balance.js';
 import { nextBallUntil } from './live.js';
-import { CHEER_PHRASES, EVENT_NAMES, allowedLink, blockedText, parseGuestHandover, statsFromCounts, publicSite, brandDomain, SITE_DEFAULT, OG_IMAGE } from './plaza-account.js';
+import { CHEER_PHRASES, EVENT_NAMES, allowedLink, blockedText, parseGuestHandover, statsFromCounts, publicSite, brandDomain, SITE_DEFAULT, SITE_PAGES, OG_IMAGE } from './plaza-account.js';
 import { renderCardPng } from './cardpng.js';
 import { WISH, WISH_ERR, cleanWish, cleanNick, wishFault, wishNickFault, staffNick, ipNet, rankWishes, winsDay, boardMix, wishShareText, wishDay as kstDay } from './wish.js';
 import { ghostPacket } from './ts3d/walkers.js';
@@ -1768,7 +1768,7 @@ export class Room extends DurableObject {
 // paths are static assets that never reach the Worker. Moving the domain therefore also adds SITE_PAGES to run_worker_first in
 // wrangler.jsonc (test/site-url.test.mjs fails until both are there). The pages are small; they are rewritten whole, the ETag dropped
 // (a cached copy from before the move must not come back as a 304), the asset layer's cache-control kept. /admin* is not among them.
-export const SITE_PAGES = Object.freeze(['/', '/index.html', '/gift', '/gift.html', '/discover', '/discover.html', '/ads', '/ads.html', '/robots.txt', '/sitemap.xml']);
+// (SITE_PAGES lives in plaza-account.js: workerd takes every named export of this module for an entrypoint, so only functions here.)
 const SITE_PATHS = new Set(SITE_PAGES);
 export const siteMoved = env => publicSite(env) !== SITE_DEFAULT || brandDomain(env) !== new URL(SITE_DEFAULT).host;
 export async function sitePage(env, req, res) {
