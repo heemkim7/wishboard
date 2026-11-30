@@ -237,7 +237,7 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
     try {
       await P.load('giftpage.js');
       assert.ok(P.btn(/^공유하기$/), 'the owner\'s page'); assert.equal(barOf(P), undefined, 'the owner keeps its own actions');
-      await P.press(P.btn(/받는 사람에게 보이는 화면/));
+      await P.press(P.btn(/받는 사람이 열어 볼 화면 미리 보기/));
       assert.ok(barOf(P), 'the owner\'s preview shows the bar as the recipient sees it');
     } finally { P.done(); }
   });
@@ -321,8 +321,8 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
       assert.equal(P.heads()[0], '답장이 도착했어요');
       const see = P.btn(/답장 보기/);
       assert.equal(see.tag, 'a'); assert.equal(see.href, '/g/rrrrrrrr');
-      assert.deepEqual(P.heads().slice(1, 4), ['링크 보내기', '축하 영상', '둘러보기와 카드'], 'the rest as it is now (2026-11-28)');
-      await P.press(P.btn(/받는 사람에게 보이는 화면/));
+      assert.deepEqual(P.heads().slice(1, 4), ['링크 보내기', '타임스퀘어 실사 영상 (선택)', '둘러보기와 카드'], 'the rest as it is now (2026-11-28)');
+      await P.press(P.btn(/받는 사람이 열어 볼 화면 미리 보기/));
       assert.equal(P.btn(/답장|고마워 전광판/), null, 'the preview is the owner looking: nothing to answer');
       assert.ok(P.btn(/영상 저장/), 'the preview shows the buttons at once');
     } finally { P.done(); }
@@ -476,7 +476,7 @@ describe('the owner page leads with the real video only when the Worker stores v
     let P = own({ media: true });
     try {
       await P.load('giftpage.js');
-      assert.deepEqual(P.heads(), ['링크 보내기', '축하 영상', '둘러보기와 카드', '지금까지', '받는 사람 페이지에 광장 영상 올리기', ...(ENABLE_COMING_SOON ? ['준비 중인 기능'] : [])]); // 출시 예정 (soon.js): last under 더 보기, while soonrules.js has it on
+      assert.deepEqual(P.heads(), ['링크 보내기', '타임스퀘어 실사 영상 (선택)', '둘러보기와 카드', '지금까지', '받는 사람 페이지에 광장 영상 올리기', ...(ENABLE_COMING_SOON ? ['준비 중인 기능'] : [])]); // 출시 예정 (soon.js): last under 더 보기, while soonrules.js has it on
       const rec = P.btn(/광장에서 영상 찍기/);
       assert.equal(rec.textContent, '광장에서 영상 찍기 · 약 25초'); assert.equal(rec.className, 'btn'); assert.equal(rec.href, REC);
       assert.equal(P.btn(/^공유하기$/).className, 'btn gold', 'one gold button');
@@ -502,13 +502,13 @@ describe('the owner page leads with the real video only when the Worker stores v
       await P.press(P.btn(/^그냥 보내기$/)); assert.deepEqual(P.copied, [URL_]);
     } finally { P.done(); }
     P = own({ media: true, re: 'rrrrrrrr' });
-    try { await P.load('giftpage.js'); assert.deepEqual(P.heads().slice(0, 3), ['답장이 도착했어요', '링크 보내기', '축하 영상']); } finally { P.done(); }
+    try { await P.load('giftpage.js'); assert.deepEqual(P.heads().slice(0, 3), ['답장이 도착했어요', '링크 보내기', '타임스퀘어 실사 영상 (선택)']); } finally { P.done(); }
   });
   it('without a video store, with a video already there, or after the window: no nudge, the share at once; the recording only where it can be stored', async () => {
     const same = async (P, upload) => {
       try {
         await P.load('giftpage.js');
-        assert.deepEqual(P.heads(), ['링크 보내기', '축하 영상', '둘러보기와 카드', '지금까지', ...(upload ? ['받는 사람 페이지에 광장 영상 올리기'] : []), ...(ENABLE_COMING_SOON ? ['준비 중인 기능'] : [])]);
+        assert.deepEqual(P.heads(), ['링크 보내기', '타임스퀘어 실사 영상 (선택)', '둘러보기와 카드', '지금까지', ...(upload ? ['받는 사람 페이지에 광장 영상 올리기'] : []), ...(ENABLE_COMING_SOON ? ['준비 중인 기능'] : [])]);
         assert.equal(!!P.btn(/광장에서 영상 찍기/), upload);
         assert.equal(P.btn(/^공유하기$/).className, 'btn gold');
         await P.press(P.btn(/^공유하기$/));
@@ -531,8 +531,8 @@ describe('the owner page: 🎬 실사 축하 영상', () => {
   const g = view();
   const own = (rec) => pageOf(g, KST('2026-11-25T19:00:00'), { rec, store: { masil_gt: GUEST(), kts_gmine: JSON.stringify([g.id]) },
     respond: (u) => (u === '/rt/gift/' + g.id ? { ok: true, gift: g, own: true, mine: { kids: 0, vd: 0, at: 1, lk: 1 }, media: false } : u.endsWith('/index.json') ? { v: 1, plates: [{ id: '03', name: '비 내리는 밤', mp4Bytes: 7, jsonBytes: 9, jpgBytes: 5 }] } : null) });
-  const cardOf = (P) => P.all('section').find((n) => n.kids.some((k) => k.tag === 'h2' && k.textContent === '축하 영상'));
-  const open = async (P) => { await P.load('giftpage.js'); assert.equal(P.btn(/^축하 영상 만들기$/).attrs['aria-expanded'], 'false'); assert.equal(P.sent.some((s) => s.url.startsWith('/assets/plates/')), false, 'nothing fetched before the entry is opened'); await P.press(P.btn(/^축하 영상 만들기$/)); };
+  const cardOf = (P) => P.all('section').find((n) => n.kids.some((k) => k.tag === 'h2' && k.textContent === '타임스퀘어 실사 영상 (선택)'));
+  const open = async (P) => { await P.load('giftpage.js'); assert.equal(P.btn(/^실사 영상 만들기$/).attrs['aria-expanded'], 'false'); assert.equal(P.sent.some((s) => s.url.startsWith('/assets/plates/')), false, 'nothing fetched before the entry is opened'); await P.press(P.btn(/^실사 영상 만들기$/)); };
   it('one entry: where the real video cannot be made (no recording) it opens the drawn 15-second film with a line why; no scenes are fetched', async () => {
     const P = own(false);
     try {
@@ -894,7 +894,7 @@ describe('점등식: a ceremony board stays hidden until the lighting (G6)', () 
     try {
       await P.load('giftpage.js');
       assert.ok(P.all('canvas').some((n) => /\bscene\b/.test(n.className)), 'the owner\'s board on the street'); assert.ok(P.heads().includes('링크 보내기'));
-      await P.press(P.btn(/받는 사람에게 보이는 화면/));
+      await P.press(P.btn(/받는 사람이 열어 볼 화면 미리 보기/));
       assert.deepEqual(P.heads('h1'), ['민지님을 위한 선물 전광판']); assert.equal(stageOf(P), null, 'what a recipient sees now');
       assert.ok(P.btn(/내 관리 화면으로/));
     } finally { P.done(); }
@@ -1265,14 +1265,14 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
       assert.equal(P.all('div').some((n) => /^stage/.test(n.className)), false, 'no film on the first screen: the video entry opens it');
       assert.equal(share.kids[1].className, 'crowd', '협동 승격 (2026-11-29): the progress between the title and its 공유하기');
       assert.deepEqual(share.kids[2].kids.map((n) => [n.tag, n.textContent, n.className]), [['button', '공유하기', 'btn gold'], ['button', '링크 복사', 'btn']], 'the buttons come right under the progress');
-      assert.deepEqual(P.controls().filter((n) => n.className !== 'brand' && !/\btoplink\b/.test(n.className)).slice(0, 4).map((n) => n.textContent), ['3D 광장에서 내 전광판 보기', '공유하기', '링크 복사', '축하 영상 만들기'], 'the three things first');
+      assert.deepEqual(P.controls().filter((n) => n.className !== 'brand' && !/\btoplink\b/.test(n.className)).slice(0, 4).map((n) => n.textContent), ['3D 광장에서 내 전광판 보기', '공유하기', '링크 복사', '받는 사람이 열어 볼 화면 미리 보기'], 'the three things first');
       const words = share.kids.filter((n) => n.tag === 'p' && n.className === 'fine').map((n) => n.textContent);
-      assert.deepEqual(words, ['친구들에게 먼저 보내 메시지를 모으고, 그날 ' + (title === '걸었어요' ? '수아' : '민지') + '님에게 보내세요. 메시지는 남기는 대로 바로 보여요.'], 'how to use the link: kept, small, under the buttons (2026-11-29: on its day the midnight is gone)');
-      assert.deepEqual(P.heads(), ['링크 보내기', '축하 영상', '둘러보기와 카드', '지금까지', ...(ENABLE_COMING_SOON ? ['준비 중인 기능'] : [])]); // 출시 예정: the last thing under 더 보기 on a later visit (only while it is on)
+      assert.deepEqual(words, ['공유하면 받는 사람은 위 그림이 아니라, 전광판과 15초 영상이 있는 이 페이지를 열어요.', '친구들에게 먼저 보내 메시지를 모으고, 그날 ' + (title === '걸었어요' ? '수아' : '민지') + '님에게 보내세요. 메시지는 남기는 대로 바로 보여요.'], 'how to use the link: kept, small, under the buttons (2026-11-29: on its day the midnight is gone)');
+      assert.deepEqual(P.heads(), ['링크 보내기', '타임스퀘어 실사 영상 (선택)', '둘러보기와 카드', '지금까지', ...(ENABLE_COMING_SOON ? ['준비 중인 기능'] : [])]); // 출시 예정: the last thing under 더 보기 on a later visit (only while it is on)
       assert.equal(P.says(/원$|결제|열리면 알림|워터마크|무료 버전/), false, 'nothing paid while checkout is off');
       assert.equal(P.sent.some((s) => s.url.endsWith('/interest')), false, 'and none of its counts');
       const more = P.all('details').find((n) => n.className === 'more'); assert.equal(more.kids[0].textContent, '더 보기');
-      assert.ok(P.btn(/받는 사람에게 보이는 화면/, more) && P.btn(/카드 이미지 저장/, more) && P.btn(/둘러보기에 보이기/, more));
+      assert.equal(P.btn(/받는 사람이 열어 볼 화면 미리 보기/, more), null, '2026-11-30: out of 더 보기, under 공유하기'); assert.ok(P.btn(/카드 이미지 저장/, more) && P.btn(/둘러보기에 보이기/, more));
     };
     let P = own();
     try { await P.load('giftpage.js'); check(P, '민지님을 위한 선물 전광판'); } finally { P.done(); }
@@ -1310,7 +1310,7 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
     try { await P.load('giftpage.js'); sweep(P, 'the maker'); } finally { P.done(); }
     P = pageOf(g, AT, { rec: true, store: { masil_gt: GUEST(), kts_gmine: JSON.stringify([g.id]) }, respond: (u) => (u === '/rt/gift/' + g.id ? { ok: true, gift: g, own: true, mine: { kids: 0, vd: 0, at: 1, lk: 1 }, media: true } : u === '/rt/config' ? { pay: { on: true } } : u.endsWith('/interest') ? { ok: true } : null) });
     try {
-      await P.load('giftpage.js'); await P.press(P.btn(/^공유하기$/)); await P.press(P.btn(/^축하 영상 만들기$/));
+      await P.load('giftpage.js'); await P.press(P.btn(/^공유하기$/)); await P.press(P.btn(/^실사 영상 만들기$/));
       for (let i = 0; i < 400 && !P.all('button').some((n) => n.className === 'tier'); i++) await P.settle();
       await P.press(P.all('button').find((n) => n.className === 'tier' && /축하 영상 세트/.test(n.textContent)));
       assert.ok(P.btn(/그냥 보내기/) && P.btn(/열리면 알림 받기/) && P.btn(/무료로 둘게요/), 'the nudge and the notice box are up');
@@ -1511,7 +1511,7 @@ describe('the recipient page passes itself on and takes a heart; the maker count
       await P.load('giftpage.js');
       const stats = P.all('div').find((n) => n.className === 'stats');
       assert.deepEqual(stats.kids.map((n) => n.textContent), ['0열어 본 사람', '0친구 메시지', '12하트', '0이어서 걸린 전광판'], 'the owner sees the count');
-      await P.press(P.btn(/받는 사람에게 보이는 화면/));
+      await P.press(P.btn(/받는 사람이 열어 볼 화면 미리 보기/));
       assert.equal(P.btn(/^공유하기$/), null);
       assert.equal(heartOf(P).disabled, true); assert.equal(heartOf(P).textContent, '하트 12');
       await P.press(heartOf(P)); assert.equal(P.sent.some((s) => s.url.endsWith('/heart')), false, 'the owner looking does not heart');
@@ -1638,7 +1638,7 @@ describe('메인 타워 축하 1분 on the gift pages', () => {
     try {
       await P.load('giftpage.js');
       const hs = P.heads();
-      assert.equal(hs.indexOf('메인 타워에 올리기'), hs.indexOf('축하 영상') + 1, 'the first card under 더 보기 (2026-11-28)');
+      assert.equal(hs.indexOf('메인 타워에 올리기'), hs.indexOf('타임스퀘어 실사 영상 (선택)') + 1, 'the first card under 더 보기 (2026-11-28)');
     } finally { P.done(); }
   });
   it('an account: the points button; before the migration it says 준비 중; sold out says so', async () => {

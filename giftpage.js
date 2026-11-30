@@ -682,6 +682,10 @@ function owner(g, { fresh = false, mine: extra = null, media = false, signNudge 
   const shareCard = card(h('h2', {}, icon('link'), '링크 보내기'),
     h('div', { class: 'row' }, h('button', { class: 'btn gold', type: 'button', onclick: () => sendOr(() => share(g, url, note, extra?.at)) }, icon('share'), '공유하기'),
       h('button', { class: 'btn', type: 'button', onclick: () => sendOr(async () => { try { await navigator.clipboard.writeText(url); linkShared(g.id, 'owner', 'copy'); say(note, '링크를 복사했어요.', true); } catch { say(note, '아래 주소를 길게 눌러 복사해 주세요.'); } }) }, '링크 복사')),
+    // 2026-11-30 (the owner: the maker sent the link without seeing what the recipient opens, and A/B/C were mixed up): the recipient's page is one tap
+    // from the share buttons, said in words, no longer inside 더 보기.
+    h('button', { class: 'btn', type: 'button', onclick: () => visit(g, { preview: true }) }, icon('eye'), '받는 사람이 열어 볼 화면 미리 보기'),
+    h('p', { class: 'fine', text: '공유하면 받는 사람은 위 그림이 아니라, 전광판과 15초 영상이 있는 이 페이지를 열어요.' }),
     vfirst ? nudge : null, linkBox, note,
     // 2026-11-29 (하2): the day said once, without brackets in brackets, and never a midnight already gone (a board hung for today).
     h('p', { class: 'fine', text: (ME ? '친구들에게 보내 응원 메시지를 모아 보세요. ' : '친구들에게 먼저 보내 메시지를 모으고, 그날 ' + g.to + '님에게 보내세요. ') + (g.lk && now() < dayStart(g.day) ? '메시지는 ' + dayText(g.day) + ' 0시에 함께 열려요.' : '메시지는 남기는 대로 바로 보여요.') }));
@@ -691,7 +695,7 @@ function owner(g, { fresh = false, mine: extra = null, media = false, signNudge 
     const r = await post('/rt/gift/' + g.id + '/delete', {});
     if (r.ok) { dropMine(g.id); history.replaceState(null, '', '/gift'); maker(); } else say(note, r.error || '지우지 못했어요.');
   });
-  const head = h('div', {}, h('h1', {}, icon(fresh ? 'checkCircle' : O.icon), fresh ? '걸었어요' : boardTitle(g)), nudged, ...whereBlock(g, { owner: true }));
+  const head = h('div', {}, h('h1', {}, icon(fresh ? 'checkCircle' : O.icon), fresh ? '걸었어요' : boardTitle(g)), nudged, ...whereBlock(g, { owner: true }), h('p', { class: 'fine', text: '위 그림은 3D 광장에 걸리는 모습이에요. 링크를 받은 사람이 여는 화면은 아래 ‘링크 보내기’에서 미리 볼 수 있어요.' }));
   // 답장 전광판: the first board hung in answer to this one (only the owner's read carries it, while that board can be opened).
   const replyCard = extra?.re && GIFT_ID.test(String(extra.re)) ? card(h('h2', {}, icon('envelope'), '답장이 도착했어요'),
     h('p', { class: 'sub', text: '이 전광판의 링크를 연 사람이 답장 전광판을 걸었어요.' }),
@@ -703,7 +707,7 @@ function owner(g, { fresh = false, mine: extra = null, media = false, signNudge 
     card(h('h2', {}, icon('chart'), '지금까지'), stats, friendsLine(extra?.friends), h('p', { class: 'fine', text: '같은 기기는 한 번으로 세요.' })),
     media && g.phase !== 'after' && canRecord() ? card(h('h2', {}, icon('camera'), '받는 사람 페이지에 광장 영상 올리기'), recLink('btn', [icon('camera'), '광장에서 영상 찍기 · 약 25초']),
       h('p', { class: 'fine', text: g.vid ? '찍은 영상이 받는 사람 페이지에 올라가 있어요. 다시 찍으면 바뀌어요(3번까지).' : '광장에서 이 전광판 앞의 폭죽과 환호를 찍어 받는 사람 페이지에 올려요. 그날이 지나고 7일 뒤에 지워져요.' })) : null,
-    card(h('button', { class: 'btn', type: 'button', onclick: () => visit(g, { preview: true }) }, icon('eye'), '받는 사람에게 보이는 화면'), h('div', { style: 'text-align:center;margin-top:8px' }, del)),
+    card(h('div', { style: 'text-align:center' }, del)),
     ENABLE_COMING_SOON && !fresh ? soonBlock({ src: 'more' }) : null);
   // 출시 예정 (soon.js): right after a board was hung, under everything the owner does now (never in the making steps, never on the
   // recipient's page); on a later visit only inside 더 보기, above. Both only while soonrules.js ENABLE_COMING_SOON is on (2026-11-29, the
@@ -740,12 +744,12 @@ function whereBlock(g, { owner: own = false } = {}) {
 function videoCard(g) {
   const panel = h('div', { class: 'vpanel', hidden: true });
   let built = false;
-  const btn = h('button', { class: 'btn', type: 'button', 'aria-expanded': 'false' }, icon('film'), '축하 영상 만들기');
+  const btn = h('button', { class: 'btn', type: 'button', 'aria-expanded': 'false' }, icon('film'), '실사 영상 만들기');
   btn.addEventListener('click', () => {
     if (!built) { built = true; panel.append(...videoBody(g)); }
     panel.hidden = !panel.hidden; btn.setAttribute('aria-expanded', String(!panel.hidden));
   });
-  return card(h('h2', {}, icon('film'), '축하 영상'), btn, panel);
+  return card(h('h2', {}, icon('film'), '타임스퀘어 실사 영상 (선택)'), h('p', { class: 'fine', style: 'margin-top:0', text: '받는 사람 페이지의 기본 15초 영상과는 따로, 실제 타임스퀘어 장면에 이름과 메시지를 넣은 영상을 만들어 저장하고 공유해요. 만들지 않아도 선물은 그대로 열려요.' }), btn, panel);
 }
 // What the entry opens: the real video's scene picker, or the drawn film (realReason / inAppBrowser decide).
 function videoBody(g) {
@@ -1465,7 +1469,7 @@ function paperCard(g, sent = null) {
 // over the 링크 보내기 card's 공유하기), the recipient's small one (crowdMini, under the 롤링페이퍼 title, never above the film), the first-open
 // intro (crowdIntro) and the sheet after a line (paperDone). Colours and sizes: gift.html's 협동 승격 sheet.
 const CROWD_STEPS = Object.freeze([
-  Object.freeze({ t: 1, n: 1, name: '전광판과 15초 축하 영상' }), // works alone: the board and the basic film need nobody else
+  Object.freeze({ t: 1, n: 1, name: '받는 사람 페이지의 전광판과 15초 영상' }), // works alone: the board and the basic film need nobody else
   Object.freeze({ t: 2, n: CROWD.t2, name: '불꽃놀이 연출과 친구 이름 합본 15초 영상' }),
   Object.freeze({ t: 3, n: CROWD.t3, name: '메인 타워 1분 (빈자리가 있으면)과 금색 배지' }),
 ]);

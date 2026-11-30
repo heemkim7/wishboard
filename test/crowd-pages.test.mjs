@@ -43,7 +43,7 @@ describe('the owner\'s progress', () => {
       assert.equal(byClass(c, 'cline')[0].textContent, '친구 2명만 더 참여하면 불꽃놀이 연출과 친구 이름 합본 15초 영상이 열려요!');
       const steps = byClass(c, 'cstep');
       assert.deepEqual(steps.map((n) => [n.className, n.kids[0].attrs['data-icon'] || n.kids[0].className, byClass(n, 'cst')[0].textContent]).map((x) => [x[0], x[2]]), [['cstep on', '열림'], ['cstep off', '잠김'], ['cstep off', '잠김']]);
-      assert.match(byClass(steps[0], 'cname')[0].textContent, /^혼자서도 · 전광판과 15초 축하 영상$/, 'tier 1 works alone');
+      assert.match(byClass(steps[0], 'cname')[0].textContent, /^혼자서도 · 받는 사람 페이지의 전광판과 15초 영상$/, 'tier 1 works alone');
       assert.match(byClass(steps[1], 'cname')[0].textContent, new RegExp('^' + CROWD.t2 + '명 · 불꽃놀이'));
       assert.match(byClass(steps[2], 'cname')[0].textContent, new RegExp('^' + CROWD.t3 + '명 · 메인 타워 1분 \\(빈자리가 있으면\\)'));
       assert.equal(walk(c).filter((n) => n.tag === 'button' || n.tag === 'a').length, 0, 'no button of its own: the card\'s 공유하기 is the one');
@@ -141,7 +141,7 @@ describe('the intro on the first open', () => {
     P = owner(view({ pn: 2 }));
     try {
       await P.load('giftpage.js');
-      await P.press(P.btn(/받는 사람에게 보이는 화면/));
+      await P.press(P.btn(/받는 사람이 열어 볼 화면 미리 보기/));
       assert.equal(introOf(P), null, 'the owner looking at the preview');
       assert.equal('kts_gintro' in P.store, false);
     } finally { P.done(); }
@@ -216,7 +216,7 @@ describe('the sheet after a line', () => {
     const g = view({ pn: 2 });
     const P = owner(g, MINE, { respond: (u, opt) => (u === '/rt/gift/' + g.id && !opt.method ? { ok: true, own: true, gift: g, mine: MINE, media: false } : u.endsWith('/paper') ? { ok: true, n: 1, id: 'aaaaaa', pn: 2, ct: 1, tier_upgraded: 0 } : null) });
     try {
-      await P.load('giftpage.js'); await P.press(P.btn(/받는 사람에게 보이는 화면/));
+      await P.load('giftpage.js'); await P.press(P.btn(/받는 사람이 열어 볼 화면 미리 보기/));
       const t = P.all('textarea')[0]; t.value = '축하'; await P.submit();
       assert.equal(sheetOf(P), null);
     } finally { P.done(); }
