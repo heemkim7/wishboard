@@ -146,7 +146,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   /* touch-action: manipulation on the root: a pinch still zooms the page (sheets, the HUD), a double tap never does. The 3D
      canvas, the stick and the big map keep touch-action: none, so their own gestures are theirs. */
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); touch-action: manipulation; color-scheme: light; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); color-scheme: light; touch-action: manipulation; }
   body { overflow: hidden; overscroll-behavior: none; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; font-weight: 500; }
   input, textarea, select { user-select: text; -webkit-user-select: text; }
   textarea { font-family: inherit; }
