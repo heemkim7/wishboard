@@ -48,3 +48,14 @@ describe('2026-11-30 owner requests (source)', () => {
     assert.match(read('main.js'), /get\('write'\) === 'wish'/);
   });
 });
+
+describe('2026-11-30 film: brighter street, the card art\'s friends cheer (source)', () => {
+  const gf = read('giftfilm.js');
+  it('the crowd is drawn with boards/friends.js drawFriend once loaded, the blobs only before', () => {
+    assert.match(gf, /loadBoard\('friends'\)/); assert.match(gf, /fm\.drawFriend\(g, KINDS\[m\.sp\]/);
+    assert.match(gf, /if \(fm\?\.drawFriend\) \{ drawFriends\(g, fm, crowd, t, W, H, rise\); return; \}/);
+  });
+  it('the night is no longer black: a lit sky, lighter buildings, every building wears screens', () => {
+    assert.doesNotMatch(gf, /sky\.addColorStop\(0, '#000000'\)/); assert.match(gf, /tint: 0\.17 \+ r\(\) \* 0\.12/); assert.match(gf, /const nb = 1 \+ /);
+  });
+});

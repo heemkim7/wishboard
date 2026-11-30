@@ -10,6 +10,7 @@
 import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, brandHost, brandWord, brandHostText, paintWash } from './giftrules.js';
 import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202611302218';
 import { crowdLook, paintNeonRect } from './crowdart.js?v=202611302218';
+import { loadBoard } from './boards/index.js?v=202611302218';
 import { filmHeadline, tickerOf, tickerBox, tickerIn, fitTicker, tickerRuns } from './filmrules.js?v=202611302218';
 
 export const FILM_MS = 15000;
@@ -33,10 +34,10 @@ function buildScene(seed) {
     while (z < Z_END - 24) {
       const d = 9 + r() * 14, h = 22 + r() * 70, w = 8 + r() * 10;
       const boards = [];
-      const nb = r() < 0.75 ? 1 + (r() < 0.4 ? 1 : 0) : 0;
-      for (let i = 0; i < nb; i++) { const bz = z + 1 + r() * Math.max(1, d - 7), bh = 4 + r() * 7, by = 5 + r() * Math.max(2, h - bh - 8); boards.push({ z0: bz, z1: bz + 3.5 + r() * 3.5, y0: by, y1: by + bh, c: NEON[(r() * NEON.length) | 0], c2: NEON[(r() * NEON.length) | 0], ph: r() * 6 }); }
-      const win = []; for (let i = 0; i < 40; i++) win.push(r() < 0.42);
-      side.push({ s, z0: z, z1: z + d, h, w, tint: 0.07 + r() * 0.06, boards, win });
+      const nb = 1 + (r() < 0.7 ? 1 : 0) + (r() < 0.35 ? 1 : 0); // Times Square: every building wears screens
+      for (let i = 0; i < nb; i++) { const bz = z + 1 + r() * Math.max(1, d - 7), bh = 7 + r() * 9, by = 5 + r() * Math.max(2, h - bh - 8); boards.push({ z0: bz, z1: bz + 5 + r() * 5, y0: by, y1: by + bh, c: NEON[(r() * NEON.length) | 0], c2: NEON[(r() * NEON.length) | 0], ph: r() * 6 }); }
+      const win = []; for (let i = 0; i < 40; i++) win.push(r() < 0.66);
+      side.push({ s, z0: z, z1: z + d, h, w, tint: 0.17 + r() * 0.12, boards, win });
       z += d + 1.5 + r() * 3;
     }
   }
@@ -83,6 +84,7 @@ export function createFilm(canvas, gift, opts = {}) {
   const board = document.createElement('canvas'); board.width = 1024; board.height = 576;
   paintGift(board, gift);
   // its card style and fonts, once they are here (the frames copy this canvas); ready() lets a recording wait for it
+  let friendsMod = null; loadBoard('friends').then((m) => { friendsMod = m; }, () => {}); // the card art's own mouse, cat and bear for the cheering crowd (blobs until it is here)
   const styled = cardReady(gift).then(() => { paintGift(board, gift); return true; }, () => false);
   const O = OCCASIONS[gift?.occ] || OCCASIONS.bday;
   // The bar's lines are read again at every play (a line left on the page meanwhile is in the next play and the next recording). now: the
@@ -101,20 +103,20 @@ export function createFilm(canvas, gift, opts = {}) {
     const P = (x, y, z) => { const dz = Math.max(0.5, z - C.z); return [cx + f * (x - C.x) / dz, hy - f * (y - C.y) / dz, f / dz]; };
     // Sky, stars, the far skyline.
     // 2026-11-28 (A. LED 전광판): the night is black, no purple in it; the colour is the screens'.
-    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#000000'); sky.addColorStop(0.42, '#08090c'); sky.addColorStop(0.62, '#121317'); sky.addColorStop(1, '#000000');
+    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#05070e'); sky.addColorStop(0.3, '#10172a'); sky.addColorStop(0.5, '#3a2a2c'); sky.addColorStop(0.62, '#241c24'); sky.addColorStop(1, '#0a0a10'); // the city's glow over the street, not a black hole
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
     for (const s of scene.stars) { g.globalAlpha = 0.35 + 0.35 * Math.sin(t * 2 + s.p); g.fillStyle = '#fff'; g.fillRect(s.x * W, s.y * H, s.s, s.s); }
     g.globalAlpha = 1;
     const sk = hy - H * 0.02;
-    for (const b of scene.sky) { g.fillStyle = `rgb(${14 + b.c * 10},${14 + b.c * 10},${16 + b.c * 12})`; g.fillRect(b.x * W - b.w * W / 2, sk - b.h * H, b.w * W, b.h * H + 2); }
+    for (const b of scene.sky) { g.fillStyle = `rgb(${30 + b.c * 16},${32 + b.c * 16},${44 + b.c * 20})`; g.fillRect(b.x * W - b.w * W / 2, sk - b.h * H, b.w * W, b.h * H + 2); }
     // The street floor and its lane lines, wet with the neon.
-    const fl = g.createLinearGradient(0, hy, 0, H); fl.addColorStop(0, '#141416'); fl.addColorStop(1, '#030303'); g.fillStyle = fl; g.fillRect(0, hy, W, H - hy);
-    g.strokeStyle = 'rgba(255,207,90,0.5)'; g.lineWidth = 2;
+    const fl = g.createLinearGradient(0, hy, 0, H); fl.addColorStop(0, '#34302e'); fl.addColorStop(1, '#0c0c10'); g.fillStyle = fl; g.fillRect(0, hy, W, H - hy);
+    g.strokeStyle = 'rgba(255,207,90,0.75)'; g.lineWidth = 2;
     for (let z = Math.ceil((C.z + 2) / 8) * 8; z < Z_END; z += 8) { const [x0, y0] = P(0, 0, z), [x1, y1] = P(0, 0, z + 3.5); if (y0 > H) continue; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
     // The end building and its board.
     { const [x0, y0] = P(-40, 92, Z_END), [x1, y1] = P(40, 0, Z_END);
-      g.fillStyle = '#0e0e10'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
-      g.fillStyle = '#ffd68c'; for (const w of scene.endWin) { const p = P(w.x, w.y, Z_END - 0.05), s = Math.max(1, p[2] * 0.8); g.globalAlpha = w.a * 0.8; g.fillRect(p[0] - s / 2, p[1] - s * 1.3, s, s * 1.3); } g.globalAlpha = 1;
+      { const eg = g.createLinearGradient(0, y0, 0, y1); eg.addColorStop(0, '#2a2c3c'); eg.addColorStop(1, '#1a1a22'); g.fillStyle = eg; } g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      g.fillStyle = '#ffe2a8'; for (const w of scene.endWin) { const p = P(w.x, w.y, Z_END - 0.05), s = Math.max(1, p[2] * 0.8); g.globalAlpha = Math.min(1, w.a * 1.1); g.fillRect(p[0] - s / 2, p[1] - s * 1.3, s, s * 1.3); } g.globalAlpha = 1;
       const [bx0, by0, sc] = P(-BOARD.w / 2, BOARD.y + BOARD.h / 2, Z_END - 0.2), [bx1, by1] = P(BOARD.w / 2, BOARD.y - BOARD.h / 2, Z_END - 0.2);
       for (let i = 0; i < 6; i++) { const [px0, py0] = P(-34 + i * 11.5, 60, Z_END - 0.1), [px1, py1] = P(-27 + i * 11.5, 40, Z_END - 0.1); if (i === 2 || i === 3) continue; g.fillStyle = NEON[i % NEON.length]; g.globalAlpha = 0.55 + 0.25 * Math.sin(t * 3 + i); g.fillRect(px0, py0, px1 - px0, py1 - py0); }
       g.globalAlpha = 1;
@@ -129,10 +131,10 @@ export function createFilm(canvas, gift, opts = {}) {
       const z0 = Math.max(b.z0, C.z + 0.6), xs = b.s * HALF, xo = b.s * (HALF + b.w);
       const a = P(xs, 0, z0), bb = P(xs, b.h, z0), c = P(xs, b.h, b.z1), d = P(xs, 0, b.z1);
       const shade = Math.round(255 * b.tint);
-      g.fillStyle = `rgb(${shade + 4},${shade + 4},${shade + 8})`;
+      g.fillStyle = `rgb(${shade + 8},${shade + 6},${shade + 16})`;
       g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(bb[0], bb[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); g.fill();
       // windows: 4 columns along the face, a row every 3.6 m
-      g.fillStyle = 'rgba(255,214,140,0.75)';
+      g.fillStyle = 'rgba(255,224,160,0.9)';
       let k = 0;
       for (let i = 0; i < 4; i++) {
         const wz = b.z0 + (i + 0.5) * (b.z1 - b.z0) / 4; if (wz < C.z + 0.8) continue;
@@ -142,7 +144,7 @@ export function createFilm(canvas, gift, opts = {}) {
         if (n.z1 < C.z + 0.8) continue;
         const q0 = P(xs * 0.995, n.y0, Math.max(n.z0, C.z + 0.8)), q1 = P(xs * 0.995, n.y1, Math.max(n.z0, C.z + 0.8)), q2 = P(xs * 0.995, n.y1, n.z1), q3 = P(xs * 0.995, n.y0, n.z1);
         const gr = g.createLinearGradient(q0[0], q1[1], q2[0], q3[1]); gr.addColorStop(0, n.c); gr.addColorStop(1, n.c2);
-        g.globalAlpha = 0.72 + 0.28 * Math.sin(t * 3.1 + n.ph); g.fillStyle = gr;
+        g.globalAlpha = 0.88 + 0.12 * Math.sin(t * 3.1 + n.ph); g.fillStyle = gr;
         g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.lineTo(q2[0], q2[1]); g.lineTo(q3[0], q3[1]); g.closePath(); g.fill();
         g.globalAlpha = 1;
       }
@@ -168,7 +170,7 @@ export function createFilm(canvas, gift, opts = {}) {
       const y = -20 + age * p.sp * H, x = p.x * W + Math.sin(age * 3 + p.ph) * p.sw * W; if (y > H) continue;
       g.save(); g.translate(x, y); g.rotate(age * p.rs); g.fillStyle = p.c; g.fillRect(-6 * p.w, -3, 12 * p.w, 6); g.restore();
     }
-    drawCrowd(g, scene.crowd, t, W, H);
+    drawCrowd(g, scene.crowd, t, W, H, friendsMod);
     if (tick.mark) paintWash(g, W, H, tick.word); // faint copies of the name, behind the words (not on a clean board)
     // Words: the opening line, then the day's words; the bar of lines and the watermark on the free film (giftrules.js filmMark: not on a
     // board whose 축하 영상 세트 or 메인 타워 주인공 order is published, its view's clean).
@@ -281,9 +283,21 @@ export function paintTicker(c, W, H, t, s) {
 }
 
 // The crowd along the bottom: hooded mice, cats and bears that bob and throw their arms up (front row bigger, in front).
-function drawCrowd(g, crowd, t, W, H) {
+const KINDS = ['mouse', 'cat', 'bear'];
+// The crowd with the card art's friends (boards/friends.js drawFriend: the hoodie, the sleeves, the face): paws up and waving, hopping.
+function drawFriends(g, fm, crowd, t, W, H, rise) {
+  for (const row of [1, 0]) for (const m of crowd) {
+    if (m.row !== row) continue;
+    const h = W * (row ? 0.23 : 0.28), sc = h / 250, x = m.x * W;
+    const foot = H * (row ? 0.972 : 0.995) + h * (1 - rise) * 1.1, hop = Math.abs(Math.sin(t * m.f + m.ph)) * 20;
+    const w = Math.sin(t * m.f * 1.3 + m.ph) * 16;
+    fm.drawFriend(g, KINDS[m.sp] || 'mouse', x, foot, sc, { hood: m.hood, arms: [[-84, -214 + w], [84, -214 - w]], eyes: 'happy', mouth: 'open', tilt: Math.sin(t * m.f + m.ph) * 0.08, lift: hop });
+  }
+}
+function drawCrowd(g, crowd, t, W, H, fm = null) {
   const rise = ease(clamp01((t - 8.2) / 1.2));
   if (rise <= 0) return;
+  if (fm?.drawFriend) { drawFriends(g, fm, crowd, t, W, H, rise); return; }
   for (const row of [1, 0]) for (const m of crowd) {
     if (m.row !== row) continue;
     const s = W * (row ? 0.105 : 0.13), x = m.x * W, base = H + s * 0.15 - rise * (row ? s * 2.05 : s * 1.75);
