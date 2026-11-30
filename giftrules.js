@@ -569,8 +569,9 @@ export function brandBox(W, H) {
   return { size, padX, top, bottom, cx: W / 2, cy: (top + bottom) / 2 };
 }
 // A few faint copies of the name across the picture (behind the film's words). Not the old plate or pill.
-export const BRAND_WASH = Object.freeze({ alpha: 0.055, n: 6 });
-const WASH_AT = [[0.2, 0.18], [0.74, 0.16], [0.16, 0.46], [0.78, 0.5], [0.24, 0.78], [0.7, 0.8]];
+// 2026-11-30 (the owner: too many): two copies, not six.
+export const BRAND_WASH = Object.freeze({ alpha: 0.055, n: 2 });
+const WASH_AT = [[0.78, 0.5], [0.24, 0.78]];
 export function paintWash(g, W, H, word = brandWord()) {
   const size = Math.max(16, Math.round(Math.min(W, H) * 0.055));
   g.save();

@@ -4691,8 +4691,10 @@ export function createUI(root, hooks) {
   function bootWant() {
     if (!bootEl || entered || bootWanted) return;
     bootWanted = true;
+    // 2026-11-30 (the owner: the enter button was missing and then appeared, which moved the screen): the 3D link stays where it is, as
+    // 광장 로딩 중… that cannot be tapped again; bootReady puts the enter button in this same place.
     const link = document.getElementById('boot3d');
-    if (link) link.hidden = true;
+    if (link) { link.classList.add('loading'); link.setAttribute('aria-disabled', 'true'); const lab = link.querySelector('.lab'); if (lab) lab.textContent = '광장 로딩 중…'; }
     if (bootBar?.parentElement) bootBar.parentElement.hidden = false;
     if (bootMsg) { bootMsg.hidden = false; bootMsg.textContent = BOOT_OPENING; }
   }

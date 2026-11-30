@@ -91,8 +91,8 @@ describe('the films without the watermark', () => {
     const film = read('giftfilm.js'), plaza = read('gift.js'), real = read('realvideo.js');
     // 2026-11-29: the free mark is 'Wish Board · <host>' (giftrules.js paintBrand, giftrules.js brandHost: the wb-brand meta, else location.host), only where filmMark says so
     // 2026-11-29 (module 2): the drawn film's and the plaza video's mark is the channel plate of the bar of lines (giftfilm.js paintTicker)
-    assert.match(film, /mark: opts\.watermark !== false && filmMark\(gift\)/); assert.doesNotMatch(film, /무료'|· 무료/, 'no 무료 next to no paid tier (2026-11-28)'); assert.match(film, /가상 광장 · 실제 타임스퀘어와 무관/);
-    assert.match(plaza, /mark: filmMark\(g\), host: brandHost\(\)/); assert.match(plaza, /paintTicker\(c, W, H, tr, lines\);/); assert.match(plaza, /가상 광장 · 실제 타임스퀘어와 무관/);
+    assert.match(film, /mark: opts\.watermark !== false && filmMark\(gift\)/); assert.doesNotMatch(film, /무료'|· 무료/, 'no 무료 next to no paid tier (2026-11-28)'); assert.doesNotMatch(film, /실제 타임스퀘어와 무관/, '2026-11-30: the owner took the line off the film');
+    assert.match(plaza, /mark: filmMark\(g\), host: brandHost\(\)/); assert.match(plaza, /paintTicker\(c, W, H, tr, lines\);/); assert.doesNotMatch(plaza, /실제 타임스퀘어와 무관/);
     assert.match(real, /captionCanvas\(W \/ plate\.w, filmMark\(gift\), W, H\)/); assert.match(real, /if \(full\) paintWash\(g, W, H\)/); assert.match(real, /fillText\('AI 합성', x, y\)/);
   });
 });

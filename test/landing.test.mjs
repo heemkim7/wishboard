@@ -145,7 +145,7 @@ describe('ui.js: the boot card asks for the plaza, enters a deep link by itself,
   it('3D 광장 들어가기 asks main.js (no navigation); the bar and one line show only then', () => {
     assert.match(ui, /document\.getElementById\('boot3d'\)\?\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); hooks\.plaza\?\.\('tap'\); \}\);/);
     const want = ui.slice(ui.indexOf('function bootWant() {'), ui.indexOf('function bootMade() {'));
-    assert.match(want, /if \(link\) link\.hidden = true;/);
+    assert.match(want, /link\.classList\.add\('loading'\)/); assert.match(want, /광장 로딩 중…/); assert.doesNotMatch(want, /link\.hidden = true/); // 2026-11-30: the link stays in its place
     assert.match(want, /bootMsg\.textContent = BOOT_OPENING;/);
     assert.match(ui, /const BOOT_OPENING = '3D 광장을 여는 중…';/);
     // the enter button's fallback timer starts when the world is made, not at page load

@@ -892,6 +892,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   #boot .bootdisc, #boot .bootsoon { align-self: center; order: 2; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; font-size: 13px; font-weight: 600; color: #6d645c; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(36, 28, 22, .25); -webkit-tap-highlight-color: transparent; }
   #boot .boot3d, #boot .bootsoon { color: var(--muted); }
   #boot .boot3d, #boot .bootlinks > .enter-go { order: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 8px 14px; border-radius: var(--r); border: 1px solid rgba(36, 28, 22, .16); background: #efe6da; color: #241c16; box-shadow: none; font: 700 16px/1.25 var(--font); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  #boot .boot3d.loading { pointer-events: none; opacity: .72; } /* 광장 로딩 중…: the same box as the button that replaces it (no jump) */
   #boot .boot3d:active, #boot .bootlinks > .enter-go:active { background: #e4d8c8; color: #241c16; transition: none; }
   /* Icon and words are one centred group. A shared text column left the shorter labels short of the middle. */
   #boot .bootbtn, #boot .boot3d, #boot .bootlinks > .enter-go { display: flex; align-items: center; justify-content: center; gap: 8px; }

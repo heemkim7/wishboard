@@ -316,7 +316,6 @@ export function mountGift({ world, ui, whenBuilt, introDone, budgetDown, netDown
     }
     c.globalAlpha = 1;
     paintTicker(c, W, H, tr, lines); // the friends' lines from a second into the file, and the channel plate on a free board (never 무료: the paid tiers are hidden, 2026-11-28)
-    c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = `600 ${Math.round(W * 0.022)}px ${GIFT_SANS}`; c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillText('가상 광장 · 실제 타임스퀘어와 무관', W * 0.04, H - H * 0.022);
   }
   // The result: play it back, save it, and put it on the recipient page when the Worker keeps videos.
   function done(g, blob, d) {

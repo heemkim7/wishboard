@@ -198,10 +198,7 @@ export function createFilm(canvas, gift, opts = {}) {
       g.globalAlpha = 1;
     }
     paintTicker(g, W, H, t, tick); // the friends' lines and, on a free film, the channel plate (filmMark, decided in tickerFor)
-    if (opts.watermark !== false) { // the line that it is a virtual plaza stays on a clean film; only the free mark goes
-      g.textBaseline = 'alphabetic';
-      g.textAlign = 'left'; g.font = `600 ${Math.round(W * 0.022)}px ${GIFT_SANS}`; g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillText('가상 광장 · 실제 타임스퀘어와 무관', W * 0.04, H - H * 0.022);
-    }
+    // 2026-11-30 (the owner): the small disclaimer line at the bottom left is gone from the film; the pages keep their notice.
     // Fade in and the last half second's fade to black, so a loop or the end card does not jump.
     const fade = Math.max(1 - clamp01(t / 0.5), clamp01((t - 14.5) / 0.5) * 0.85);
     if (fade > 0) { g.fillStyle = `rgba(0,0,0,${fade})`; g.fillRect(0, 0, W, H); }
