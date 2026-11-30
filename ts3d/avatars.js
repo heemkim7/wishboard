@@ -6,14 +6,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeCanvas, paintNameTag, paintBubble, paintRingFx, TAG_THEMES, RING_FX, RING_FX_SIZE } from './art.js?v=202611301815';
-import { MODEL_URL, modelFor } from './loadplan.js?v=202611301815';
-import { GESTURES, REACTIONS, gestureWeight, pulses, ease, throwSwing, throwHop } from './gestures.js?v=202611301815';
+import { makeCanvas, paintNameTag, paintBubble, paintRingFx, TAG_THEMES, RING_FX, RING_FX_SIZE } from './art.js?v=202611301921';
+import { MODEL_URL, modelFor } from './loadplan.js?v=202611301921';
+import { GESTURES, REACTIONS, gestureWeight, pulses, ease, throwSwing, throwHop } from './gestures.js?v=202611301921';
 
 const LOOPS = new Set(['Idle', 'Walking', 'Running', 'Dance', 'Sitting', 'Standing']);
 // EMOTES, REACTIONS, the hoodie colours, SPECIES and speciesId live in avatarinfo.js (no three.js there: the landing reads them).
-export { EMOTES, REACTIONS, AVATAR_COLOR_NAMES, AVATAR_COLORS, STARTER_COLORS, SPECIES, SPECIES_MAX, speciesId } from './avatarinfo.js?v=202611301815';
-import { speciesId } from './avatarinfo.js?v=202611301815';
+export { EMOTES, REACTIONS, AVATAR_COLOR_NAMES, AVATAR_COLORS, STARTER_COLORS, SPECIES, SPECIES_MAX, speciesId } from './avatarinfo.js?v=202611301921';
+import { speciesId } from './avatarinfo.js?v=202611301921';
 // The foot ring glows (additive): a dark colour is lifted to at least 62% lightness first so the ring still shows.
 export function ringTone(color) {
   const c = new THREE.Color(color);
