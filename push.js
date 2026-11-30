@@ -26,7 +26,7 @@ export const SW_URL = '/sw.js?v=11';
 // permission question (that one waits for the person) is raced against what is left of this budget, so a tap always ends in a line.
 export const PUSH_MS = 8000;
 // The test notification sent the moment it is on, and from 설정 › 알림 › 시험 알림 보내기: the person sees with their own eyes that it works.
-export const PUSH_TEST = Object.freeze({ title: '알림이 켜졌어요', body: '이렇게 이 기기로 알려 드려요. 내 전광판 불이 꺼지기 전이나 내 소원에 하트가 오면요.', icon: '/icons/app-icon.jpg?v=5', tag: 'push-on' });
+export const PUSH_TEST = Object.freeze({ title: '알림이 켜졌어요', body: '이렇게 이 기기로 알려 드려요. 내 전광판 불이 꺼지기 전이나 내 소원에 하트가 오면요.', icon: '/icons/app-icon.jpg?v=6', tag: 'push-on' });
 
 export function installHint(env) {
   if (env?.ios && !env?.standalone) return '홈 화면에 추가한 뒤 이 버튼을 누르세요';
