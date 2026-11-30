@@ -11,9 +11,9 @@ const html = read('index.html'), boot = /<div id="boot"[\s\S]*?\n<\/div>\n/.exec
 describe('the boot card (the landing)', () => {
   it('offers 무료로 전광판 선물하기 and 내 전광판 만들기 as links in the static page, before the scripts', () => {
     const cta = /<nav class="bootcta"[\s\S]*?<\/nav>/.exec(boot)?.[0] || '';
-    // A line icon (inline SVG, the gift and wish of uiicons.js) before the words; no emoji (2026-11-28).
-    assert.match(cta, /<a class="bootbtn gift" href="\/gift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg>무료로 전광판 선물하기<\/a>/);
-    assert.match(cta, /<a class="bootbtn me" href="\/gift\?me=1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg>내 전광판 만들기<\/a>/);
+    // The same icon column on all three, so the words start on one line (2026-11-30).
+    assert.match(cta, /<a class="bootbtn gift" href="\/gift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg><span class="lab">전광판 선물하기<\/span><\/a>/);
+    assert.match(cta, /<a class="bootbtn me" href="\/gift\?me=1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg><span class="lab">내 전광판 만들기<\/span><\/a>/);
     assert.equal(/\p{Extended_Pictographic}/u.test(cta), false, 'no emoji');
     assert.match(cta, /<a class="bootdisc" href="\/discover">다른 사람들 전광판 둘러보기<\/a>/); // the owner's words (2026-11-29, growth plan module 3)
     assert.ok(html.indexOf('class="bootcta"') < html.indexOf('src="./main.js'), 'in the markup, not built by a script');
@@ -22,7 +22,7 @@ describe('the boot card (the landing)', () => {
     assert.equal(/누군가에게 선물하기|다른 사람들의 전광판/.test(boot), false, 'the old competing labels are gone');
   });
   it('the 3D plaza is a quiet link that works without scripts (?plaza=1) and is the last of the row', () => {
-    assert.match(boot, /<a class="boot3d" id="boot3d" href="\/\?plaza=1">3D 광장 들어가기<\/a>/);
+    assert.match(boot, /<a class="boot3d" id="boot3d" href="\/\?plaza=1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">[\s\S]*?<\/svg><span class="lab">3D 광장 들어가기<\/span><\/a>/);
     assert.ok(boot.indexOf('class="bootdisc"') < boot.indexOf('id="boot3d"'));
     assert.match(html, /#boot \.boot3d, #boot \.bootsoon \{ color: var\(--muted\); \}/);
   });
@@ -30,11 +30,11 @@ describe('the boot card (the landing)', () => {
   // board richer (crowdrules.js CROWD.t2) and CROWD.t3 people put it on the main tower; the free hours last.
   it('says the gift first: made with friends, what grows with them, for how long; no price or pay word', () => {
     const h1 = /<h1>([\s\S]*?)<\/h1>/.exec(boot)?.[1] || '';
-    assert.equal(h1, '친구들과 함께 타임스퀘어 전광판을 선물하세요');
+    assert.equal(h1, '친구들과 함께 타임스퀘어 전광판을 무료로 선물하세요');
     assert.ok(boot.indexOf('<h1>') < boot.indexOf('class="bootcta"'), 'the headline comes before the buttons');
     const tag = /<p class="tag">([\s\S]*?)<\/p>/.exec(boot)[1];
-    assert.equal(tag, '축하가 모일수록 전광판이 화려해지고, 10명이 모이면 메인 타워에 올라가요 (24시간 무료)');
-    assert.equal(/10초|6시간|당신|영구|소장/.test(boot), false, 'only what is true: the maker is three steps, not ten seconds; nothing kept forever');
+    assert.equal(tag, '축하가 모일수록 전광판이 화려해지고, 10명이 모이면 메인 타워에 올라가요.');
+    assert.equal(/10초|6시간|당신|영구|소장|24시간 무료/.test(boot), false, 'the landing does not sell a free trial or a forever keep');
     assert.equal(/출시 예정|관심 있어요|[0-9],[0-9]{3}원|결제|구매|유료/.test(boot), false, 'no card, price or pay word on the boot card');
   });
   it('the coming-soon entry stays out (landingrules.js ENABLE_COMING_SOON) but its link is kept for when it is on', () => {

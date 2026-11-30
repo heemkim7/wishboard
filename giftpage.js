@@ -480,13 +480,9 @@ function maker({ re: answers = '', ...prefill } = {}) {
   const prev = () => { if (ours() && Number(history.state.mk) === step) history.back(); else go(step - 1); };
   const back = h('button', { class: 'linkbtn back', type: 'button', onclick: prev }, icon('chevronLeft'), '이전');
   const next = h('button', { class: 'btn gold', type: 'button', onclick: () => ahead() }, '다음');
-  // 2026-11-29 (the owner: "선택할 때마다 스텝이 바뀌는데 이전 다음을 쉽게 누를 수 있도록 상단에 버튼을 넣는 게 좋겠는데?"): the step header is a bar,
-  // ‹ 이전 · the dots and n / 3 · 다음 ›, held at the top of the form on a phone (gift.html .stephead). Its two buttons are quiet (the one gold
-  // button stays at the foot) and do what the foot's do: the same history (prev, stepPush) and the same check (ahead). The last step has no
-  // 다음 up here: only the gold 걸기 at the foot hangs a board. A hidden button keeps its column, so the dots never move.
-  const topBack = h('button', { class: 'linkbtn sbtn sprev', type: 'button', onclick: prev }, icon('chevronLeft'), '이전');
-  const topNext = h('button', { class: 'linkbtn sbtn snext', type: 'button', onclick: () => ahead() }, '다음', icon('chevronRight'));
-  const head = h('div', { class: 'stephead' }, topBack, h('div', { class: 'stepmid' }, dots, stepNo), topNext);
+  // One pair only, at the foot. On a phone that foot stays on screen (.nav is sticky), which is what the 2026-11-29 request was for:
+  // scrolling was hiding 이전/다음. A second pair in the step bar showed the same buttons twice on a short step.
+  const head = h('div', { class: 'stephead' }, h('div', { class: 'stepmid' }, dots, stepNo));
   const sendFace = () => [icon(re ? 'envelope' : 'board'), sendLabel];
   const send = h('button', { class: 'btn gold', type: 'submit' }, sendFace());
   const sendErr = h('p', { class: 'err', role: 'alert' });
@@ -502,7 +498,7 @@ function maker({ re: answers = '', ...prefill } = {}) {
     [...(dots.children || dots.kids || [])].forEach((d, i) => { d.className = i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''; });
     stepNo.textContent = step + ' / ' + LAST;
     if (step === STYLE_STEP) { paintThumbs(); requestAnimationFrame(showPicked); } // the styles' pictures, of what was typed; the chosen one in view
-    back.hidden = topBack.hidden = step === 1; next.hidden = topNext.hidden = step === LAST; send.hidden = step !== LAST; fine.hidden = step !== LAST; rules.hidden = step !== LAST;
+    back.hidden = step === 1; next.hidden = step === LAST; send.hidden = step !== LAST; fine.hidden = step !== LAST; rules.hidden = step !== LAST;
     if (browse) browse.hidden = step !== 1;
     if (step !== LAST) { say(sendErr, ''); nextBtn.hidden = true; }
     if (focus && step === 2 && FINE) setTimeout(() => { try { toIn.focus({ preventScroll: true }); } catch { toIn.focus(); } }, 50);

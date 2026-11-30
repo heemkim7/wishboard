@@ -1212,30 +1212,30 @@ describe('the gift pages on a phone: what the page script builds (giftpage.js)',
       assert.equal(history.length, n0 + 1);
     } finally { P.done(); }
   });
-  // 2026-11-29 (the owner: "이전 다음을 쉽게 누를 수 있도록 상단에 버튼을 넣는 게 좋겠는데?"): the step header is a bar with ‹ 이전 and 다음 ›.
-  it('the step bar: ‹ 이전 · the dots and n / 3 · 다음 ›, quiet, the same check and history as the foot; no 다음 on the last step; 이전 right after a tap never goes on again', async () => {
+  // The foot is the only 이전/다음. It sticks on a phone, so a long step does not need a second pair in the progress row.
+  it('the step row is the dots only; 이전 and 다음 live at the foot, and 이전 right after a tap never goes on again', async () => {
     const P = maker();
     try {
       await P.load('giftpage.js');
       const form = P.all('form')[0], head = form.kids[0], steps = form.kids.filter((n) => n.className === 'step'), up = () => steps.findIndex((n) => !n.hidden) + 1;
-      const [prev, mid, nxt] = head.kids;
-      assert.equal(head.className, 'stephead'); assert.match(prev.className, /\bsprev\b/); assert.equal(mid.className, 'stepmid'); assert.match(nxt.className, /\bsnext\b/);
-      assert.ok(mid.kids.some((n) => n.className === 'stepno') && mid.kids.some((n) => n.className === 'dots'), 'the dots and n / 3 in the middle');
-      assert.ok([prev, nxt].every((b) => b.tag === 'button' && b.attrs.type === 'button' && !/\bgold\b/.test(b.className)), 'quiet buttons, never a submit');
-      assert.equal(prev.textContent, '이전'); assert.equal(nxt.textContent, '다음');
-      assert.equal(P.shown(prev), false, 'nothing before the first step'); assert.equal(P.shown(nxt), true);
+      assert.equal(head.className, 'stephead');
+      assert.equal(head.kids.length, 1); assert.equal(head.kids[0].className, 'stepmid');
+      assert.ok(head.kids[0].kids.some((n) => n.className === 'stepno') && head.kids[0].kids.some((n) => n.className === 'dots'));
+      assert.equal(form.kids.some((n) => /\bsprev\b|\bsnext\b/.test(n.className || '') || (n.kids || []).some((k) => /\bsprev\b|\bsnext\b/.test(k.className || ''))), false, 'no second 이전/다음 above the step');
+      const backBtn = () => P.all('button').find((n) => /^이전$/.test(n.textContent));
+      const nxt = P.btn(/^다음$/);
+      assert.equal(P.shown(backBtn()), false, 'nothing before the first step'); assert.equal(P.shown(nxt), true);
       const n0 = history.length;
-      await P.press(nxt); assert.equal(up(), 2, 'the top 다음 goes on'); assert.equal(history.length, n0 + 1, 'an entry of its own, as the foot\'s');
-      assert.equal(P.shown(prev), true);
-      await P.press(nxt); assert.equal(up(), 2, 'no name: the step stays'); assert.equal(P.says(/받는 사람 이름을 적어 주세요/), true, 'the same check');
+      await P.press(nxt); assert.equal(up(), 2, '다음 goes on'); assert.equal(history.length, n0 + 1, 'an entry of its own');
+      assert.equal(P.shown(backBtn()), true);
+      await P.press(P.btn(/^다음$/)); assert.equal(up(), 2, 'no name: the step stays'); assert.equal(P.says(/받는 사람 이름을 적어 주세요/), true);
       P.input('to').value = '수아'; for (const f of P.input('to').on.input) f();
-      await P.press(nxt); assert.equal(up(), 3);
-      assert.equal(P.shown(nxt), false, 'no 다음 up here on the last step'); assert.deepEqual(P.controls(form).filter((n) => /\bgold\b/.test(n.className)).map((n) => n.textContent), ['무료로 걸기'], 'the one gold button at the foot');
-      assert.equal(P.sent.some((s) => s.url === '/rt/gift' && s.method === 'POST'), false, 'the bar never hangs a board');
-      await P.press(prev); assert.equal(up(), 2); assert.equal(history.index, n0, '‹ 이전 goes back in the history'); assert.equal(P.input('to').value, '수아');
-      await P.press(prev); assert.equal(up(), 1);
-      // A day tapped, then 다음 › and ‹ 이전 within the moment: the wait from the tap is outdated, step 1 stays.
-      await P.press(P.btn(/^생일$/)); await P.press(nxt); assert.equal(up(), 2); await P.press(prev); assert.equal(up(), 1);
+      await P.press(P.btn(/^다음$/)); assert.equal(up(), 3);
+      assert.equal(P.btn(/^다음$/), null, 'the last step has 걸기, not another 다음'); assert.deepEqual(P.controls(form).filter((n) => /\bgold\b/.test(n.className)).map((n) => n.textContent), ['무료로 걸기'], 'the one gold button at the foot');
+      assert.equal(P.sent.some((s) => s.url === '/rt/gift' && s.method === 'POST'), false, 'moving steps never hangs a board');
+      await P.press(backBtn()); assert.equal(up(), 2); assert.equal(history.index, n0, '이전 goes back in the history'); assert.equal(P.input('to').value, '수아');
+      await P.press(backBtn()); assert.equal(up(), 1);
+      await P.press(P.btn(/^생일$/)); await P.press(P.btn(/^다음$/)); assert.equal(up(), 2); await P.press(backBtn()); assert.equal(up(), 1);
       await P.timers(); assert.equal(up(), 1, 'back on step 1, nothing carries on by itself');
       await P.press(P.btn(/^생일$/)); await P.timers(); assert.equal(up(), 2, 'a new tap still goes on by itself');
     } finally { P.done(); }

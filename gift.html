@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8" />
+<script>try { if (parent !== window && /[?&]in=1(?:&|$)/.test(location.search)) document.documentElement.classList.add('embed'); } catch (e) { /* a top-level page stays paper */ }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0d0c0b" />
 <!--GIFT_META--><title>선물 전광판 · Wish Board</title>
@@ -367,6 +368,17 @@
   .dok input { margin-top: 1px; }
   .dsheet .sub { margin-bottom: 12px; }
   @media (orientation: landscape) and (max-height: 520px) { .dlist { gap: 6px; } .dok { font-size: 12px; margin-bottom: 8px; } }
+</style>
+<style>
+  /* Paper for a page of its own (2026-11-30). The night tokens stay in :root. Delete this block to put /gift, /gift?me=1 and /g/<id> back on that night page.
+     html.embed (the head script, ?in=1 inside the plaza frame) does not match, so a maker opened over the plaza keeps the night tokens. */
+  html:not(.embed) { --bg: #f4efe8; --text: #241c16; --text-2: #3a322c; --muted: #6d645c; --dim: #6d645c; --surface: #fffdf9; --surface-2: #efe6da; --line: rgba(36,28,22,.12); --line-strong: rgba(36,28,22,.22); --fill: #efe6da; --mat: #fffdf9; --mat-thick: #fffdf9; --mat-bar: #f4efe8; --mat-solid: #fffdf9; --edge: inset 0 0 0 1px rgba(36,28,22,.08); --shadow-1: 0 1px 2px rgba(36,28,22,.06); --shadow-2: 0 8px 28px rgba(36,28,22,.08); --press: rgba(36,28,22,.06); --err: #9f1239; }
+  html:not(.embed) body::before { background: #f4efe8; }
+  html:not(.embed) :is(input[type=text], input[type=date], textarea, select) { background: #fff; border-color: rgba(36,28,22,.18); }
+  html:not(.embed) :is(input, textarea)::placeholder { color: #6d645c; }
+  html:not(.embed) .seg { background: #efe6da; box-shadow: inset 0 0 0 1px rgba(36,28,22,.08); }
+  html:not(.embed) .chip.seg1[aria-current=page] { background: #fff; }
+  html:not(.embed) :is(.chip, .stylec)[aria-pressed=true] { color: #9a6208; }
 </style>
 </head>
 <body>

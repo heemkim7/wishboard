@@ -68,7 +68,7 @@ describe('one constant drives the free window', () => {
     // 2026-11-29: the landing's headline and first board, in its card style (the build fails rather than bake the LED board).
     // Growth plan module 3: the made-together headline, and the ticker says value words, no screen count (test/module3.test.mjs).
     assert.match(og, /<h1>친구들과 함께<br \/><em>타임스퀘어 전광판<\/em>을<br \/>선물하세요<\/h1>/);
-    assert.match(read('index.html'), /<h1>친구들과 함께 타임스퀘어 전광판을 선물하세요<\/h1>/, 'the landing says the same');
+    assert.match(read('index.html'), /<h1>친구들과 함께 타임스퀘어 전광판을 무료로 선물하세요<\/h1>/, 'the landing says the gift is free');
     assert.match(og, /const G = HERO\[0\];/); assert.match(og, /if \(!drawCard\(document\.getElementById\('c1'\), G\)\) throw/);
     assert.equal(/class="screens"|68곳|24시간 한정/.test(og), false);
   });
@@ -80,11 +80,11 @@ describe('one constant drives the free window', () => {
       assert.equal(/[^0-9]6시간|12시간 무료|24시간 한정|한정 공개|3D 광장 둘러보기/.test(t), false, f);
       assert.equal(/(전광판|화면) ?68 ?곳|68곳/.test(t), false, f + ': the screens are GIFT_SCREENS.length');
     }
-    // the landing's static line says the constant's hours (2026-11-29, growth plan module 3: "(24시간 무료)" at its end)
-    assert.ok(read('index.html').includes('메인 타워에 올라가요 (' + spanText(GIFT.hours) + ' 무료)</p>'));
+    // the landing says making and hanging are free, without framing the 24 hours as a free trial
+    assert.ok(read('index.html').includes('메인 타워에 올라가요.</p>'));
     // /discover's way into the plaza is the landing's own words and link
     assert.match(read('discoverpage.js'), /h\('a', \{ class: 'go3d', href: '\/\?plaza=1' \}, '3D 광장 들어가기'\)/); // 2026-11-29: 44px to press (discover.html .foot .go3d)
-    assert.match(read('index.html'), /<a class="boot3d" id="boot3d" href="\/\?plaza=1">3D 광장 들어가기<\/a>/);
+    assert.match(read('index.html'), /<a class="boot3d" id="boot3d" href="\/\?plaza=1"><svg class="ico"[\s\S]*?<\/svg><span class="lab">3D 광장 들어가기<\/span><\/a>/);
   });
   it('/rt/world can carry every board the screens hold at once', () => {
     assert.ok(GIFT.liveMax >= GIFT_SCREENS.length * GIFT.perScreen, 'a board taken is a board shown');

@@ -17,14 +17,15 @@ const PICT = /\p{Extended_Pictographic}/u;
 describe('the landing (index.html #boot)', () => {
   const html = read('index.html'), boot = /<div id="boot"[\s\S]*?\n<\/div>\n/.exec(html)[0];
   it('the headline, the sub copy (true now), one gold button, the owner\'s link words', () => {
-    assert.equal(/<h1>([\s\S]*?)<\/h1>/.exec(boot)[1], '친구들과 함께 타임스퀘어 전광판을 선물하세요');
+    assert.equal(/<h1>([\s\S]*?)<\/h1>/.exec(boot)[1], '친구들과 함께 타임스퀘어 전광판을 무료로 선물하세요');
     const tag = /<p class="tag">([\s\S]*?)<\/p>/.exec(boot)[1];
-    assert.equal(tag, `축하가 모일수록 전광판이 화려해지고, ${CROWD.t3}명이 모이면 메인 타워에 올라가요 (${spanText(GIFT.hours)} 무료)`);
+    assert.equal(tag, '축하가 모일수록 전광판이 화려해지고, 10명이 모이면 메인 타워에 올라가요.');
     // two lines on a 375px phone: the card's text is 315px wide there at 15px; a Hangul syllable about 0.93em, the rest about half
-    const wide = [...tag].reduce((w, ch) => w + (/[가-힣]/.test(ch) ? 0.93 : /\s/.test(ch) ? 0.26 : 0.55) * 15, 0);
+    const plain = tag.replace(/<[^>]+>/g, '');
+    const wide = [...plain].reduce((w, ch) => w + (/[가-힣]/.test(ch) ? 0.93 : /\s/.test(ch) ? 0.26 : 0.55) * 15, 0);
     assert.ok(wide <= 2 * 315 * 0.92, 'two short lines on a 375px phone: ' + Math.round(wide) + 'px');
-    assert.match(boot, /<a class="bootbtn gift" href="\/gift">[\s\S]*?<\/svg>무료로 전광판 선물하기<\/a>/);
-    assert.match(boot, /<a class="bootbtn me" href="\/gift\?me=1">[\s\S]*?<\/svg>내 전광판 만들기<\/a>/);
+    assert.match(boot, /<a class="bootbtn gift" href="\/gift"><svg class="ico"[\s\S]*?<\/svg><span class="lab">전광판 선물하기<\/span><\/a>/);
+    assert.match(boot, /<a class="bootbtn me" href="\/gift\?me=1"><svg class="ico"[\s\S]*?<\/svg><span class="lab">내 전광판 만들기<\/span><\/a>/);
     assert.match(boot, /<a class="bootdisc" href="\/discover">다른 사람들 전광판 둘러보기<\/a>/);
     assert.equal((boot.match(/class="bootbtn gift"/g) || []).length, 1, 'one gold button');
     assert.equal(/10초|영구|소장|[0-9],[0-9]{3}원|결제|유료/.test(boot), false, 'no untrue promise, no price');

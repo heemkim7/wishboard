@@ -4771,7 +4771,7 @@ export function createUI(root, hooks) {
   let bootLabel = '', bootGo = null;
   function bootLabelSet(text) {
     bootLabel = String(text || '');
-    if (bootGo) bootGo.textContent = bootLabel || BOOT_GO;
+    if (bootGo) { const lab = bootGo.querySelector('.lab'); if (lab) lab.textContent = bootLabel || BOOT_GO; else bootGo.textContent = bootLabel || BOOT_GO; }
   }
   // The enter button comes when the world says the city is built (onReady); after BOOT_FALLBACK_MS it comes anyway, with
   // "도시를 불러오는 중…" kept on the card, and a player who enters before the city's collision is in waits with input
@@ -4798,9 +4798,14 @@ export function createUI(root, hooks) {
     }
     const known = hooks.hasSession?.();
     const nick = h('input', { class: 'input', maxLength: 16, value: hooks.nick(), placeholder: '닉네임', 'aria-label': '닉네임', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done' });
-    const go = h('button', { class: 'btn enter-go pulse', type: 'button', text: bootLabel || BOOT_GO });
+    const go = h('button', { class: 'btn enter-go pulse', type: 'button' });
+    const plazaIco = document.querySelector('#boot3d .ico');
+    if (plazaIco) go.append(plazaIco.cloneNode(true));
+    go.append(h('span', { class: 'lab', text: bootLabel || BOOT_GO }));
     const nickErr = h('p', { class: 'note', role: 'alert', hidden: true }); // on the boot card: a toast would sit under it
     bootGo = go;
+    const plazaLink = document.getElementById('boot3d');
+    if (plazaLink) plazaLink.hidden = true; /* the button in this row is the way in once the city is ready */
     const enter = () => {
       if (entered) return;
       // 네온봇N is the seeded bots' name: a typed one is refused here, a stored one is dropped for the default.
@@ -4812,9 +4817,10 @@ export function createUI(root, hooks) {
     nick.addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
     // A returning player on a new device signs in before entering; the sheet opens over this card (renderAccount shows it to a guest only).
     bootLogin = h('button', { class: 'linkbtn boot-login', type: 'button', text: '이미 계정이 있어요 · 로그인', hidden: !(accountView.ready && accountView.guest && !accountView.linked), onclick: () => openLogin() });
-    const bootFields = known ? [go, bootLogin] : [nick, nickErr, go, bootLogin];
+    const rest = known ? [bootLogin] : [nick, nickErr, bootLogin];
+    const bootFields = [go, ...rest];
     if (maintOn) { maintSaved = bootFields; bootEnter.replaceChildren(maintCard(maintOn)); }
-    else bootEnter.replaceChildren(...bootFields);
+    else { document.querySelector('#boot .bootlinks')?.prepend(go); bootEnter.replaceChildren(...rest); }
     bootEnter.hidden = false;
     if (!coarse && !maintOn) setTimeout(() => go.focus(), 60);
   }
