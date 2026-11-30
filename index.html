@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#000000" />
+<meta name="color-scheme" content="light">
 <link rel="icon" href="./icons/app-icon.jpg?v=6" type="image/jpeg" />
 <link rel="apple-touch-icon" href="./icons/app-icon.jpg?v=6" />
 <link rel="manifest" href="./manifest.webmanifest" />
@@ -145,7 +146,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   /* touch-action: manipulation on the root: a pinch still zooms the page (sheets, the HUD), a double tap never does. The 3D
      canvas, the stick and the big map keep touch-action: none, so their own gestures are theirs. */
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); touch-action: manipulation; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); touch-action: manipulation; color-scheme: light; }
   body { overflow: hidden; overscroll-behavior: none; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; font-weight: 500; }
   input, textarea, select { user-select: text; -webkit-user-select: text; }
   textarea { font-family: inherit; }
