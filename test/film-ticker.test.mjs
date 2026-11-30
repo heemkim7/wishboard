@@ -269,7 +269,7 @@ describe('the watermark words on the Worker (BRAND_WATERMARK_TEXT)', () => {
 describe('saving and sharing the film (giftpage.js saveVideo)', () => {
   const at = AFTER;
   const pageOf = (g, o = {}) => fakeDom({ path: '/g/' + g.id, data: { id: g.id, gift: g, now: at, media: o.media ?? false }, at, store: { masil_gt: GUEST() }, rec: true, ...o });
-  const barFilm = (P) => P.controls(P.all('div').find((n) => /^actbar\b/.test(n.className)))[1];
+  const barFilm = (P) => P.controls(P.all('div').find((n) => /^actbar\b/.test(n.className)))[0]; // 2026-11-30: 영상 저장 is the bar's first button
   const recorder = () => class { constructor() { this.mimeType = 'video/webm'; } start() {} stop() { this.ondataavailable?.({ data: new Blob(['x'], { type: 'video/webm' }) }); this.onstop?.(); } };
   const stageCanvas = (P) => P.all('canvas').find((n) => /^stage/.test(n.parent?.className));
   const events = (P, name) => P.sent.filter((s) => s.url === '/rt/event' && s.body?.name === name).map((s) => s.body.p);
@@ -305,27 +305,33 @@ describe('saving and sharing the film (giftpage.js saveVideo)', () => {
       assert.deepEqual(events(P, 'video_save_or_share'), [{ how: 'download', kind: 'film' }]);
     } finally { P.done(); }
   });
-  it('an app\'s own browser: the film is recorded and shown as a video to long-press next to the guide; the first long press counts once', async () => {
-    const P = pageOf(board());
+  it("in KakaoTalk the button moves the page to the phone browser (nothing recorded here); a browser with no way out keeps the guide and a video to long-press", async () => {
+    let P = pageOf(board());
     try {
       await P.load('giftpage.js');
       navigator.userAgent = 'Mozilla/5.0 KAKAOTALK 10.4.5';
       globalThis.MediaRecorder = recorder(); stageCanvas(P).captureStream = () => ({ getTracks: () => [] });
       let shared = 0; navigator.canShare = () => true; navigator.share = async () => { shared++; };
       await P.press(barFilm(P)); await run(P);
-      assert.equal(shared, 0, 'no share sheet in an app\'s browser');
+      assert.equal(shared, 0, 'no share sheet in an app browser');
+      assert.equal(P.says(/^브라우저로 옮겨 드릴게요/), true);
+      assert.deepEqual(events(P, 'video_generate_complete'), []);
+      assert.match(read('giftpage.js'), /externalRoutes\(navigator\.userAgent, location\.href\)\[0\]/);
+    } finally { P.done(); }
+    P = pageOf(board());
+    try {
+      await P.load('giftpage.js');
+      navigator.userAgent = 'Mozilla/5.0 (iPhone) Instagram 300.0'; // no automatic way out
+      globalThis.MediaRecorder = recorder(); stageCanvas(P).captureStream = () => ({ getTracks: () => [] });
+      let shared = 0; navigator.canShare = () => true; navigator.share = async () => { shared++; };
+      await P.press(barFilm(P)); await run(P);
+      assert.equal(shared, 0);
       const keep = P.all('div').find((n) => n.className === 'keepbox'); assert.ok(keep, 'the video under the film');
       const v = keep.kids[0]; assert.equal(v.tag, 'video'); assert.equal(v.attrs.controls, ''); assert.equal(v.attrs.playsinline, ''); assert.match(v.src || v.attrs.src || '', /^blob:/);
-      assert.equal(keep.kids[1].textContent, '오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장해 주세요');
-      assert.equal(P.all('div').find((n) => n.className === 'filmbox').kids.includes(keep), true, 'right with the film');
-      assert.deepEqual(events(P, 'video_generate_complete'), [{ kind: 'film' }]);
+      assert.match(keep.kids[1].textContent, /Safari\(또는 Chrome\)로 열어 다시 눌러 주세요$/);
       assert.deepEqual(events(P, 'video_save_or_share'), [], 'nothing kept yet');
-      for (const f of v.on.contextmenu || []) f(); // once: true in the browser (the fake keeps the listener: count the calls)
+      for (const f of v.on.contextmenu || []) f();
       assert.deepEqual(events(P, 'video_save_or_share'), [{ how: 'longpress', kind: 'film' }]);
-      assert.match(read('giftpage.js'), /v\.addEventListener\('contextmenu', \(\) => videoKept\('longpress', 'film'\), \{ once: true \}\);/);
-      // again: the new file takes the old one's place
-      await P.press(barFilm(P)); await run(P);
-      assert.equal(P.all('div').filter((n) => n.className === 'keepbox').length, 1);
     } finally { P.done(); }
   });
   it('a stored plaza video: kept as it is (fetched, or long-pressed in an app\'s browser); a 합본 에디션 records the drawn film instead', async () => {
@@ -336,7 +342,7 @@ describe('saving and sharing the film (giftpage.js saveVideo)', () => {
       navigator.userAgent = 'Mozilla/5.0 Instagram 300.0';
       await P.press(barFilm(P)); await run(P);
       assert.equal(P.sent.some((s) => s.url === '/rt/gift/abcd1234/video'), false, 'nothing fetched: the video on the page is the one to long-press');
-      assert.ok(P.all('p').some((n) => /keephint/.test(n.className) && /길게 눌러 저장해 주세요$/.test(n.textContent)));
+      assert.ok(P.all('p').some((n) => /keephint/.test(n.className) && /Safari\(또는 Chrome\)로 열어 다시 눌러 주세요$/.test(n.textContent)));
       assert.deepEqual(events(P, 'video_generate_complete'), []);
     } finally { P.done(); }
     P = withVideo(board());

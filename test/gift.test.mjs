@@ -201,39 +201,37 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
   // 2026-11-29 (the owner's review): the recipient page's bar at the foot, three things in this order.
   const barOf = (P) => P.all('div').find((n) => /^actbar\b/.test(n.className));
   const barBtns = (P) => P.controls(barOf(P));
-  it('the recipient page\'s bar: a line in the 롤링페이퍼, the film saved or shared, a free board of one\'s own (gold), in that order', async () => {
+  it("the recipient page bar: 영상 저장, 3D 광장에서 보기, a free board of one's own (gold), in that order (2026-11-30)", async () => {
     const P = pageOf(view(), KST('2026-11-25T19:00:00'));
     try {
       await P.load('giftpage.js');
       const bar = barOf(P); assert.ok(bar, 'the bar'); assert.equal(bar.attrs.role, 'region'); assert.equal(bar.parent, P.app, 'at the foot of the page, outside the columns');
-      assert.deepEqual(barBtns(P).map((n) => n.textContent), ['롤링페이퍼 한 줄 남기기', '15초 축하 영상 저장·공유', '나도 친구에게 무료로 전광판 선물하기']);
+      assert.deepEqual(barBtns(P).map((n) => n.textContent), ['영상 저장', '3D 광장에서 보기', '나도 선물하기']);
       const give = barBtns(P)[2]; assert.equal(give.tag, 'a'); assert.equal(give.href, '/gift?ref=abcd1234'); assert.match(give.className, /\bgold\b/);
-      // ① the cursor in the paper's line (no sign-in: the form mints a guest only on sending)
-      await P.press(barBtns(P)[0]); await P.timers();
-      assert.equal(P.doc.activeElement?.tag, 'textarea'); assert.equal(P.doc.activeElement.attrs['aria-label'], '메시지');
+      assert.equal(barBtns(P)[1].tag, 'a'); assert.equal(barBtns(P)[1].href, '/?gb=abcd1234');
       // a field with the cursor: the bar steps aside, and comes back after
-      P.doc.activeElement.matches = () => true; for (const f of P.docOn.focusin) f();
+      P.doc.activeElement = { tag: 'textarea', matches: () => true }; for (const f of P.docOn.focusin) f();
       assert.equal(bar.className, 'actbar off');
       P.doc.activeElement = null; for (const f of P.docOn.focusout) f(); await P.timers();
       assert.equal(bar.className, 'actbar');
-      // ② in an app's own browser (KakaoTalk): neither the share sheet nor a download works there, so it says how
+      // in KakaoTalk the button moves the page to the phone browser; an app browser with no way out says how
       navigator.userAgent = 'Mozilla/5.0 KAKAOTALK 10.4.5';
-      await P.press(barBtns(P)[1]);
-      assert.equal(P.says(/^오른쪽 위 메뉴 → 다른 브라우저로 열기 후 저장하거나, 영상을 길게 눌러 저장해 주세요$/), true);
-      navigator.userAgent = 'Mozilla/5.0 Instagram 300.0'; // plaza-account.js isInAppWebView's list counts too
-      await P.press(barBtns(P)[1]); assert.equal(P.says(/다른 브라우저로 열기/), true);
+      await P.press(barBtns(P)[0]);
+      assert.equal(P.says(/^브라우저로 옮겨 드릴게요/), true);
+      navigator.userAgent = 'Mozilla/5.0 (iPhone) Instagram 300.0';
+      await P.press(barBtns(P)[0]); assert.equal(P.says(/Safari\(또는 Chrome\)로 열어/), true);
     } finally { P.done(); }
   });
   it('the bar before the reveal: no film yet (it says when), the paper and the free board work; a closed paper is read, not written; none on the owner\'s page', async () => {
     let P = pageOf(view({ phase: 'before', paper: null, open: false }), KST('2026-11-22T12:00:00'));
     try {
       await P.load('giftpage.js');
-      const [line, film, give] = barBtns(P);
-      assert.equal(line.textContent, '롤링페이퍼 한 줄 남기기'); assert.equal(film.disabled, true); assert.equal(film.textContent, '15초 영상 11월 25일에 열려요');
+      const [film, give] = barBtns(P); // no 3D button before the day
+      assert.equal(film.disabled, true); assert.equal(film.textContent, '영상 11월 25일에 열려요');
       assert.equal(film.attrs['aria-label'], '15초 축하 영상 저장·공유 · 11월 25일 (수)에 열려요'); assert.match(give.className, /\bgold\b/);
     } finally { P.done(); }
     P = pageOf(view({ takes: false, occ: 'me' }), KST('2026-11-30T12:00:00'));
-    try { await P.load('giftpage.js'); assert.equal(barBtns(P)[0].textContent, '응원 메시지 보기'); } finally { P.done(); }
+    try { await P.load('giftpage.js'); assert.equal(barBtns(P)[0].textContent, '영상 저장'); } finally { P.done(); }
     P = fakeDom({ path: '/g/abcd1234', data: { id: 'abcd1234', gift: view(), now: KST('2026-11-25T19:00:00'), media: false }, at: KST('2026-11-25T19:00:00'), store: { masil_gt: GUEST(), kts_gmine: JSON.stringify(['abcd1234']) },
       respond: (url, opt) => (url === '/rt/gift/abcd1234' && !opt.method ? { ok: true, own: true, gift: view(), mine: { kids: 0, vd: 0, at: 1, lk: 1 } } : null) });
     try {
@@ -257,7 +255,7 @@ describe('the reply board (답장 전광판) and the plaza replay', () => {
       assert.equal(reply.parent.kids[0], reply, 'the first of the buttons');
       assert.deepEqual(reply.parent.kids.filter((n) => n.tag === 'button' || n.tag === 'a').map((n) => n.textContent), ['지수님에게 답장 전광판 걸기'], 'one action first (2026-11-28)');
       const more = reply.parent.kids.find((n) => n.tag === 'details'); assert.equal(more.kids[0].textContent, '더 보기');
-      assert.deepEqual(P.controls(more).map((n) => n.textContent), ['직접 가서 보기', '영상 저장', '카드 이미지 저장'], 'the rest under 더 보기');
+      assert.deepEqual(P.controls(more).map((n) => n.textContent), ['카드 이미지 저장'], 'only the card image is left under 더 보기 (2026-11-30: 3D and 영상 저장 are out)');
       await P.press(reply);
       assert.equal(P.seen(g.id, 'reply'), true, 'counted once per device and day');
       assert.equal(JSON.parse(P.store.kts_gref).id, g.id, 'kept as the ref, like ?ref=');

@@ -107,9 +107,9 @@ describe('the recipient page on a phone (상2, 중9, 상7, 중7, 하9)', () => {
     try {
       await P.load('giftpage.js');
       const bar = P.all('div').find((n) => /^actbar\b/.test(n.className)), btns = P.controls(bar);
-      assert.deepEqual(btns.map((n) => n.textContent), ['롤링페이퍼 한 줄 남기기', '15초 축하 영상 저장·공유', '나도 친구에게 무료로 전광판 선물하기']);
+      assert.deepEqual(btns.map((n) => n.textContent), ['영상 저장', '3D 광장에서 보기', '나도 선물하기']);
       const shortOf = (n) => flat({ app: n }).filter((k) => k.nodeType === 3 && !(k.parent?.className === 'lw')).map((k) => k.textContent).join('');
-      assert.deepEqual(btns.map(shortOf), ['한 줄 남기기', '영상 저장·공유', '나도 무료로 선물하기'], 'what an upright phone shows');
+      assert.deepEqual(btns.map(shortOf), ['영상 저장', '3D 보기', '나도 선물하기'], 'what an upright phone shows');
       assert.equal(btns.filter((n) => /\bgold\b/.test(n.className)).length, 1);
       assert.equal(P.root.classes.has('hasbar'), true);
       const box = P.all('div').find((n) => n.className === 'filmbox');
@@ -127,10 +127,11 @@ describe('the recipient page on a phone (상2, 중9, 상7, 중7, 하9)', () => {
     const P = pageOf(view(), KST('2026-11-25T19:00:00'), { rec: true });
     try {
       await P.load('giftpage.js');
-      const bar = P.all('div').find((n) => /^actbar\b/.test(n.className)), film = P.controls(bar)[1];
+      const bar = P.all('div').find((n) => /^actbar\b/.test(n.className)), film = P.controls(bar)[0];
       // a recorder that records until it is stopped (the 15 s wait is a timer of the fake document, never run here)
       globalThis.MediaRecorder = class { constructor() { this.mimeType = 'video/webm'; } start() {} stop() { this.onstop?.(); } };
       const cv = P.all('canvas').find((n) => /^stage/.test(n.parent?.className)); cv.captureStream = () => ({ getTracks: () => [] });
+      P.doc.hidden = true; for (const f of P.docOn.visibilitychange || []) f(); P.doc.hidden = false; await P.timers(); // the arrival take (recorded in the background) is dropped: this test is the tap's own recording
       await P.press(film);
       assert.equal(film.disabled, true); assert.match(film.textContent, /^만드는 중 \d+초$/, 'the button says how far it is');
       assert.ok(P.all('div').some((n) => n.className === 'rec' && /^● 영상 만드는 중 \d+$/.test(n.textContent)), 'and the film');
@@ -138,7 +139,7 @@ describe('the recipient page on a phone (상2, 중9, 상7, 중7, 하9)', () => {
       const box = P.all('div').find((n) => n.className === 'filmbox'); assert.equal(box.kids[1], stop, 'right after the film');
       await P.press(stop);
       assert.equal(P.btn(/^영상 만들기 취소$/), null); assert.equal(P.all('div').some((n) => n.className === 'rec'), false);
-      assert.equal(film.disabled, false); assert.equal(film.textContent, '15초 축하 영상 저장·공유', 'the button as it was');
+      assert.equal(film.disabled, false); assert.equal(film.textContent, '영상 저장', 'the button as it was');
       assert.equal(P.says(/^영상 만들기를 멈췄어요\. 저장한 파일은 없어요\.$/), true);
     } finally { P.done(); }
     const s = read('giftpage.js');
