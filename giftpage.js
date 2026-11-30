@@ -446,14 +446,19 @@ function maker({ re: answers = '', ...prefill } = {}) {
   function paintThumbs() { for (const t of thumbs) paintGift(t.c, { ...f, cs: t.k }); }
   const dayRow = h('div', { class: 'chips', role: 'group', 'aria-label': '날짜' }), atRow = h('div', { class: 'chips', role: 'group', 'aria-label': '시간' }), whenLine = h('p', { class: 'when' });
   const dateIn = h('input', { type: 'date', min: today, max: addDays(today, GIFT.aheadDays), value: f.day, hidden: true, 'aria-label': '날짜 고르기', onchange: () => { if (dateIn.value) { f.day = dateIn.value; f.at = ''; paintDay(); } } });
+  // 2026-11-30 (owner): two choices in one row, 지금 바로 and 예약 (no 내일 / 모레 chips). 예약 opens the date and the hours.
+  let rsv = f.at !== 'now' && f.at !== '' && f.at != null && f.at !== undefined;
   const paintDay = () => {
-    const days = [[today, '오늘'], [addDays(today, 1), '내일'], [addDays(today, 2), '모레']];
-    const other = !days.some(([d]) => d === f.day);
-    dayRow.replaceChildren(...days.map(([d, t]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.day === d), onclick: () => { f.day = d; f.at = ''; dateIn.hidden = true; paintDay(); } }, t)),
-      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(other), onclick: () => { dateIn.hidden = false; dateIn.focus(); try { dateIn.showPicker?.(); } catch { /* not allowed */ } } }, other ? dayText(f.day) : [icon('mission'), '다른 날']));
-    const ch = startChoices(f.day, now());
-    if (!ch.includes(f.at)) f.at = ch.includes('now') ? 'now' : ch.includes(18) ? 18 : ch[0] ?? '';
-    atRow.replaceChildren(...ch.map((a) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.at === a), onclick: () => { f.at = a; paintDay(); } }, a === 'now' ? [icon('bolt'), '지금 바로'] : hourText(a) + '부터')));
+    if (!rsv) { f.day = today; f.at = 'now'; }
+    else if (f.day === today && f.at === 'now') { f.day = addDays(today, 1); f.at = ''; }
+    dateIn.value = f.day; dateIn.hidden = !rsv;
+    dayRow.replaceChildren(
+      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!rsv), onclick: () => { rsv = false; paintDay(); } }, [icon('bolt'), '지금 바로']),
+      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(rsv), onclick: () => { rsv = true; paintDay(); try { dateIn.focus(); } catch { /* hidden */ } } }, [icon('mission'), rsv ? '예약 · ' + dayText(f.day) : '예약']));
+    const ch = startChoices(f.day, now()).filter((a) => a !== 'now');
+    if (rsv && !ch.includes(f.at)) f.at = ch.includes(18) ? 18 : ch[0] ?? '';
+    atRow.hidden = !rsv;
+    atRow.replaceChildren(...(rsv ? ch : []).map((a) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f.at === a), onclick: () => { f.at = a; paintDay(); } }, hourText(a) + '부터')));
     const w = f.at === '' ? null : windowFor(f.day, f.at, now());
     whenLine.textContent = w ? windowText(w.a, w.b) + ' · ' + spanText(GIFT.hours) : '그날은 고를 수 있는 시간이 없어요';
   };
@@ -1143,7 +1148,7 @@ function realBody(g) {
     const e = pick && REAL_GOT.get(pick.id), name = pick ? (btns.get(pick.id)?.s.name || pick.name) : '';
     if (!pick) { showBar(null); makeBtn.disabled = true; makeBtn.textContent = '장면을 먼저 골라 주세요'; return; }
     if (e?.err) { showBar(null); makeBtn.disabled = true; makeBtn.textContent = '장면을 다시 눌러 주세요'; say(note, '‘' + name + '’ 장면을 받지 못했어요. 장면을 다시 눌러 주세요.'); return; }
-    if (!e?.url) { const p = e?.pct ?? 0; showBar(p, '‘' + name + '’ 장면 받는 중' + (p >= 0 ? ' ' + p + '%' : '…')); makeBtn.disabled = true; makeBtn.textContent = '장면 받는 중…'; return; }
+    if (!e?.url) { showBar(null); /* 2026-11-30: the button says 장면 받는 중…, no second bar with a percentage */ makeBtn.disabled = true; makeBtn.textContent = '장면 받는 중…'; return; }
     showBar(null); makeBtn.disabled = false; makeBtn.replaceChildren(icon('film'), '‘' + name + '’ 장면으로 10초 영상 만들기');
   }
   function loadTool(s) {

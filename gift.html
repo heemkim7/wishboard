@@ -219,7 +219,9 @@
   .whenl { margin: 0 0 10px; }
   .preview.scene { margin: 0 0 10px; }
   .preview + .row, .preview + .stack, .preview + .btn { margin-top: 10px; }
-  .btn.go3d { background: rgba(255,176,32,.14); color: var(--accent); }
+  /* 2026-11-30 (owner): amber words on a pale button read badly; an opaque cream pill with dark brown words (about 14:1) in any scheme. */
+  .btn.go3d { background: #fff1d0; color: #3b2400; }
+  .btn.go3d:not(:disabled):active { background: #ffe3a3; }
   .vpanel { margin-top: 10px; } .vpanel .stage { margin-top: 8px; }
   html.mkpage main { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
   html.mkpage .top { padding-bottom: 4px; }

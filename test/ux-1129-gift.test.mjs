@@ -168,7 +168,8 @@ describe('/discover on a phone (중4, 하1, 하5)', () => {
   it('one gold button (선물하기); a card\'s 나도 만들기 is the amber word on a plain pill; the tabs one row that scrolls; 3D 광장 들어가기 44px', () => {
     const page = read('discoverpage.js'), s = css('discover.html');
     assert.equal((page.match(/class: 'btn gold'/g) || []).length, 1, 'only 선물하기 at the top');
-    assert.equal((page.match(/class: 'btn make1', href: it\.make/g) || []).length, 2, 'a card and a sample');
+    assert.equal((page.match(/class: 'btn make1', href: it\.make/g) || []).length, 0, '2026-11-30: no 나도 만들기 on a card or a sample; 소원 쓰기 sits at the top');
+    assert.match(page, /href: '\/\?write=wish' \}, icon\('wish'\), '소원 쓰기'/);
     assert.match(rule('.acts .btn.make1', s), /color: var\(--accent\);/);
     assert.match(rule('.tabs', s), /flex-wrap: nowrap;/); assert.match(rule('.tabs', s), /overflow-x: auto;/); assert.match(rule('.tabs', s), /margin: 0 -16px;/);
     assert.match(page, /showTab\(tabs, keepX\);/, 'a paint keeps the row where it was and the chosen tab in view');

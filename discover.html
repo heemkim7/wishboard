@@ -13,8 +13,7 @@
 <meta property="og:description" content="가상 타임스퀘어에 지금 걸린 전광판과 오늘의 소원을 둘러보세요." />
 <meta property="og:image" content="https://studio.wishboard.workers.dev/og.jpg?v=6" />
 <link rel="icon" href="/icons/app-icon.jpg?v=7" type="image/jpeg" />
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
+<!-- 2026-11-30: no web font here: Pretendard arrived late and swapped the whole page's type after it showed. The system Korean fonts show at once and stay. -->
 <style>
   /* D1 애플 머티리얼 (2026-11-28): the tokens of gift.html, ads.html and sharepage.js (test/style-tokens.test.mjs keeps them the same): a warm
      near-black page on the blurred plaza photo (/icons/street-blur.jpg), cards of a warm translucent material, rounded corners and pills,
@@ -23,7 +22,7 @@
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; color-scheme: light; }
   body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
-    font: 15px/1.55 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word; }
+    font: 15px/1.55 "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--bg) url(/icons/street-blur.jpg) 50% 40% / cover no-repeat; } /* the plaza at night, out of focus */
   main { max-width: 1040px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
   a { color: var(--accent); }

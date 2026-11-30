@@ -381,7 +381,7 @@ describe('the entry flow shows it once (main.js, ui.js: source checks)', () => {
     assert.match(arrive, /if \(welcomeNow\) \{ ui\.setTutorialLine\?\.\(WELCOME\.task\); ui\.tutorial\?\.\('start'\); \}/);
     // DEEP_LINK, run with the page's address: read at load, before the keys are taken out of it.
     const src = main.slice(main.indexOf('const DEEP_LINK = (() => {'), main.indexOf('let bootData = null'));
-    const deep = (search, FOCUS = '', WISH_ID = '') => runInNewContext(src + '\nDEEP_LINK;', { location: { search }, FOCUS, WISH_ID, GIFT_ID: /^[0-9a-z]{8}$/, URLSearchParams });
+    const deep = (search, FOCUS = '', WISH_ID = '') => runInNewContext(src + '\nDEEP_LINK;', { location: { search }, FOCUS, WISH_ID, WRITE_WISH: /[?&]write=wish\b/.test(search), GIFT_ID: /^[0-9a-z]{8}$/, URLSearchParams });
     assert.equal(deep(''), false);
     assert.equal(deep('?inv=abc123&q=high&season=xmas'), false, 'an invite, a quality or a preview key is no arrival of its own');
     assert.equal(deep('?gb=abcd1234'), true);

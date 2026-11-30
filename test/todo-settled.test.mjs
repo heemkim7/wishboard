@@ -33,3 +33,18 @@ describe('wallet and touch how-to (source)', () => {
     assert.match(ui, /settled: todoSettled\(todoSignals\(d\)\)/);
   });
 });
+
+describe('2026-11-30 owner requests (source)', () => {
+  const gp = read('giftpage.js');
+  it('the schedule is one row of two choices (지금 바로, 예약); no 내일 / 모레 chips', () => {
+    assert.doesNotMatch(gp, /\[addDays\(today, 1\), '내일'\]/);
+    assert.match(gp, /\[icon\('bolt'\), '지금 바로'\]/); assert.match(gp, /rsv \? '예약 · ' \+ dayText\(f\.day\) : '예약'/);
+  });
+  it('the format picker has no percentage bar while the scene downloads (the button says it)', () => {
+    assert.doesNotMatch(gp, /장면 받는 중' \+ \(p >= 0/); assert.match(gp, /장면 받는 중…/);
+  });
+  it('/discover loads no web font; the write-a-wish deep link exists', () => {
+    assert.doesNotMatch(read('discover.html'), /<link[^>]*jsdelivr|font: 15px\/1\.55 "Pretendard/);
+    assert.match(read('main.js'), /get\('write'\) === 'wish'/);
+  });
+});

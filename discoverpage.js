@@ -120,10 +120,10 @@ function face(it) {
 }
 function itemCard(it) {
   const note = h('p', { class: 'note', role: 'status' });
-  if (it.sample) return h('article', { class: 'item' }, face(it), h('span', { class: 'badge', text: SAMPLE_LABEL }), h('div', { class: 'acts' }, h('a', { class: 'btn make1', href: it.make }, '나도 만들기')));
+  if (it.sample) return h('article', { class: 'item' }, face(it), h('span', { class: 'badge', text: SAMPLE_LABEL }));
   return h('article', { class: 'item' }, face(it),
     h('div', { class: 'acts' }, it.heart ? heartBtn(it, note) : null, h('button', { class: 'btn', type: 'button', onclick: () => share(it, note) }, icon('share'), '공유'),
-      h('a', { class: 'btn', href: it.view }, '3D에서 보기'), h('a', { class: 'btn make1', href: it.make }, '나도 만들기')), note); // 2026-11-29: not gold (discover.html .make1)
+      h('a', { class: 'btn', href: it.view }, '3D에서 보기')), note); // 2026-11-30: no 나도 만들기 on a card, the page's top row has 선물하기, 내 전광판 and 소원 쓰기
 }
 
 // ---- the page ----
@@ -148,7 +148,7 @@ function paint() {
     h('div', { class: 'top' }, h('a', { class: 'brand', href: '/' }, 'Wish Board', h('small', { text: '모두의 전광판' })), h('span', { class: 'tag', text: '둘러보기' })),
     h('h1', { text: '지금 가상 광장에 켜진 전광판' }),
     h('p', { class: 'sub', text: '전광판과 오늘의 소원을 3D 없이 봐요. 선물 전광판은 만든 사람이 ‘둘러보기에 보이기’를 켠 것만 나와요.' }),
-    h('div', { class: 'make' }, h('a', { class: 'btn gold', href: '/gift' }, icon('gift'), '선물하기'), h('a', { class: 'btn', href: '/gift?me=1' }, icon('wish'), '내 전광판')),
+    h('div', { class: 'make' }, h('a', { class: 'btn gold', href: '/gift' }, icon('gift'), '선물하기'), h('a', { class: 'btn', href: '/gift?me=1' }, icon('wish'), '내 전광판'), h('a', { class: 'btn', href: '/?write=wish' }, icon('wish'), '소원 쓰기')),
     tabs, h('div', { id: 'panel', role: 'tabpanel', 'aria-labelledby': 'tab-' + tab }, body, samples),
     ...(SOON_BOX ? [SOON_BOX] : []), // replaceChildren would write a null out as the word
     h('p', { class: 'foot' }, '뉴욕 타임스퀘어를 본뜬 가상 광장이에요. 실제 타임스퀘어와는 관계가 없어요. 많이 반응한 순서로 보여 줄 뿐, 순위를 매기지 않아요.', h('br'), h('a', { class: 'go3d', href: '/?plaza=1' }, '3D 광장 들어가기')));

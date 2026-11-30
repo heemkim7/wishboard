@@ -1030,7 +1030,7 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
       '.tag': [tag], '.tag.live': [tagLive], '.tier': [tier, tierOn], '.tier .price': [tier, tierOn], '.tier ul': [tier, tierOn], '.tier .best': best, '.tier .hint': [tier, tierOn],
       '.note': notes, '.note b': notes, '.note .rp': notes, '.lock': [lock], '.lock b': [lock], '.link': [link], '.stats span': [stat], '.boot': [page], '.foot': [page],
       '.linkbtn.toplink': [page], '.nudge .linkbtn': [page, card], '.tier .soon': [tier, tierOn], // 2026-11-27: 둘러보기, 계정에 남겨 두기, 결제가 열리면
-      '.btn.go3d': [btn], '.chip.seg1': [page], '.chip.seg1[aria-current=page]': [page], '.nav .back': [card], '.stephead .sbtn': [card],'.place': [page], '.stepno': [card], '.where': [page], 'details.rules > summary': [card], // 2026-11-28: the maker's steps, 어디에 걸리나
+      '.btn.go3d': [colours(S.get('.btn.go3d', 'background'))[0]], '.chip.seg1': [page], '.chip.seg1[aria-current=page]': [page], '.nav .back': [card], '.stephead .sbtn': [card],'.place': [page], '.stepno': [card], '.where': [page], 'details.rules > summary': [card], // 2026-11-28: the maker's steps, 어디에 걸리나
       '.linkbtn': [page, card, ask], '.linkbtn:active': [pressed, lay(rgb(S.vars['--press']), ask)], '.note .rp:active': notes.map((n) => lay(colours(S.get('.note .rp:active', 'background'))[0], n)),
     };
     const coloured = S.rules.filter((r) => 'color' in r.decl).map((r) => r.sels.join(', '));

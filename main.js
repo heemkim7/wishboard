@@ -78,11 +78,13 @@ const WISH_ID = (() => {
   const w = new URLSearchParams(location.search).get('wish') || '';
   return WISH_RE.test(w) ? w : '';
 })();
+// ?write=wish (the 둘러보기 page's 소원 쓰기 button): enter and open the wish sheet. Read once at load.
+const WRITE_WISH = new URLSearchParams(location.search).get('write') === 'wish';
 // A link that brings its own arrival: ?focus= (a board), ?wish= (a wish), ?gb= (a gift board, gift.js), ?team= / ?tribe= (a team page,
 // openTeamLink). The newcomer's welcome board is not shown over it (ftue.js welcomeDue). Read once at load: the keys leave the address later.
 const DEEP_LINK = (() => {
   const q = new URLSearchParams(location.search);
-  return !!(FOCUS || WISH_ID || GIFT_ID.test(q.get('gb') || '') || /^[a-z0-9]{8}$/.test(q.get('team') || q.get('tribe') || ''));
+  return !!(FOCUS || WISH_ID || WRITE_WISH || GIFT_ID.test(q.get('gb') || '') || /^[a-z0-9]{8}$/.test(q.get('team') || q.get('tribe') || ''));
 })();
 let bootData = null, bootHere = null, deepWish = null, deepDay = '';
 // 계절 소원 테마 (seasons.js): the KST day's theme, with the ops calendar's theme for today (/rt/world `ops.theme`) laid over the built-in table.
@@ -1568,6 +1570,13 @@ async function landWish() {
   else { releaseWish(); linkWishDone(); }
 }
 async function afterIntro() {
+  if (WRITE_WISH && ui.openWish) {
+    try { const u = new URL(location.href); u.searchParams.delete('write'); history.replaceState(null, '', u); } catch { /* the address stays */ }
+    if (!state.wish.known) await Promise.race([wishBoot || loadWishes(), sleep(2500)]).catch(() => {});
+    wishHold = true;
+    ui.openWish({ from: 'link', onClose: releaseWish });
+    return;
+  }
   // kts_wish_skip: the wish sheet was closed without a wish earlier this session; it does not open by itself again.
   let skipped = false;
   try { skipped = sessionStorage.getItem('kts_wish_skip') === '1'; } catch { /* private mode: the card still asks */ }
