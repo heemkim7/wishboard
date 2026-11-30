@@ -304,6 +304,6 @@ describe('6. an upright phone shows the coin before the 응원 포인트 number'
   });
   it('the button is named by what it shows: 응원 포인트 201', () => {
     assert.match(ui, /'aria-label': '응원 포인트 0', title: '응원 포인트 · 정산 안내'/);
-    assert.match(ui, /idCoin\.setAttribute\('aria-label', `응원 포인트 \$\{amtEl\.textContent\}`\);/);
+    assert.match(ui, /idCoin\.setAttribute\('aria-label', walletKnown \? `응원 포인트 \$\{amtEl\.textContent\}` : '응원 포인트 불러오는 중'\);/);
   });
 });

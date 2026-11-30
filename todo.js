@@ -126,14 +126,15 @@ export function cardText(nick, streak) {
 /** The phone's goal pill, in the spec's order: (1) no board and a free slot open: the first board comes first (the goal's own words);
  *  (2) rows left: '할 일 n/N · <next>'; (3) all done: '오늘 할 일 완료 · 출석 N일' for the session it was done in (doneHere), else the goal.
  *  known: the goal line may be decided (overlay.js goalKnown); before that nothing shows. -> { kind: 'none'|'goal'|'todo'|'done', text, tag, rest }. */
-export function pillPlan({ known = false, held = 0, freeOpen = false, goal = '', list = [], doneHere = false, streak = 0 } = {}) {
+// settled (todoSettled): until every signal is in, n/N would jump as rows arrive (the team row, the cheer wait), so the pill names the next row without numbers.
+export function pillPlan({ known = false, held = 0, freeOpen = false, goal = '', list = [], doneHere = false, streak = 0, settled = true } = {}) {
   const none = { kind: 'none', text: '', tag: '', rest: '' };
   if (!known) return none;
   const g = String(goal || '');
   const asGoal = () => (g ? { kind: 'goal', text: g, tag: '', rest: g } : none);
   if (!(held > 0) && freeOpen) return asGoal();
   const p = todoProgress(list), next = todoNext(list);
-  if (next) { const rest = `${p.n}/${p.N} · ${next.name}`; return { kind: 'todo', text: `할 일 ${rest}`, tag: '할 일', rest }; }
+  if (next) { const rest = settled ? `${p.n}/${p.N} · ${next.name}` : next.name; return { kind: 'todo', text: `할 일 ${rest}`, tag: '할 일', rest }; }
   if (p.all && doneHere) { const rest = `완료 · 출석 ${Math.max(1, int(streak))}일`; return { kind: 'done', text: `오늘 할 일 ${rest}`, tag: '오늘 할 일', rest }; }
   return asGoal();
 }

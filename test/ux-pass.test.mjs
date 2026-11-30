@@ -203,7 +203,7 @@ describe('names and states a screen reader hears', () => {
     const cr = ui.slice(ui.indexOf('  function openCredits() {'), ui.indexOf('  function speciesPicker('));
     assert.match(cr, /links\(\[`라이선스 · \$\{c\.license \|\| 'license'\}`, c\.license_url \|\| c\.source\], \['원본', c\.source\]\)/);
     // the keyboard and mouse controls are not listed on a touch screen
-    assert.match(cr, /coarse \? null : h\('div', \{ class: 'callout', style: \{ marginTop: 0 \} \}, h\('b', \{ text: '조작법' \}\)/);
+    assert.match(cr, /h\('div', \{ class: 'callout', style: \{ marginTop: 0 \} \}, h\('b', \{ text: '조작법' \}\), coarse \? /);
   });
   it('map buttons have names, and 순간이동 is written out (the bolt alone is also the taxi\'s boost)', () => {
     const m = ui.slice(ui.indexOf('  function openMap('), ui.indexOf('  function statsField()'));

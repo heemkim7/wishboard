@@ -916,7 +916,7 @@ export function createUI(root, hooks) {
   // The phone pill's plan: the list as it is now, the first board first while the goal is the free street slot.
   function phonePill(goal) {
     const d = today(), g = nextGoal(), held = myBoards().length;
-    return pillPlan({ known: held > 0 || !g.undecided, held, freeOpen: !!g.free, goal, list: todoList(todoSignals(d)), doneHere: todoDoneHere && d.allDay === d.day, streak: d.streak });
+    return pillPlan({ known: held > 0 || !g.undecided, held, freeOpen: !!g.free, goal, list: todoList(todoSignals(d)), doneHere: todoDoneHere && d.allDay === d.day, streak: d.streak, settled: todoSettled(todoSignals(d)) });
   }
   // The tutorial's own step: the gift maker (the one the 🎁 button opens). main.js opens it, ends the step ('gift') and counts the tap.
   function tutorialGo() { hooks.openGift?.(); }
@@ -971,10 +971,12 @@ export function createUI(root, hooks) {
     store('kts_grad', 1);
     syncNewbie();
   }
+  // walletKnown: false until the first answer (setWallet); the 0 it starts with is not the balance, so "…" shows instead of a 0 that jumps.
+  let walletKnown = false;
   function renderWallet(bump) {
-    amtEl.textContent = money(wallet.confirmed + wallet.pending);
+    amtEl.textContent = walletKnown ? money(wallet.confirmed + wallet.pending) : '…';
     idAmt.textContent = amtEl.textContent;
-    idCoin.setAttribute('aria-label', `응원 포인트 ${amtEl.textContent}`);
+    idCoin.setAttribute('aria-label', walletKnown ? `응원 포인트 ${amtEl.textContent}` : '응원 포인트 불러오는 중');
     renderPending();
     renderGoal();
     if (bump) for (const el of [walletEl, idCoin]) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
@@ -2110,17 +2112,17 @@ export function createUI(root, hooks) {
   function todoBar(p) {
     return h('span', { class: 'todo-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(p.N), 'aria-valuenow': String(p.n), 'aria-label': `${TODO_TEXT.title} ${p.n} / ${p.N}` }, h('i', { style: { width: `${Math.round(p.frac * 100)}%` } }));
   }
-  function paintTodoCard(d, list) {
+  function paintTodoCard(d, list, settled = true) {
     const p = todoProgress(list), next = todoNext(list);
     const foot = footLine({ all: p.all, streak: d.streak, tomorrow: todoTomorrow(d) });
-    const sig = JSON.stringify([list.map((r) => [r.id, r.label, r.value, r.done, !!r.wait]), d.stamps, d.streak, foot, todoPop]); // todoPop: a paint with the pop, once (renderTodo clears it)
+    const sig = JSON.stringify([list.map((r) => [r.id, r.label, r.value, r.done, !!r.wait]), d.stamps, d.streak, foot, todoPop, settled]); // todoPop: a paint with the pop, once (renderTodo clears it)
     if (sig === todoSig) return false;
     todoSig = sig;
     const tap = (id) => { if (id === 'attend') openToday({ at: 'week' }); else guideQuest(id); };
     todoEl.classList.toggle('all', p.all);
     todoEl.replaceChildren(
       h('button', { type: 'button', class: 'todo-head', 'aria-label': `${TODO_TEXT.title} ${p.n} / ${p.N} · 열기`, onclick: (e) => { e.stopPropagation(); openToday(); } },
-        h('b', { text: TODO_TEXT.title }), h('span', { class: 'n tnum', text: `${p.n} / ${p.N}` }), todoBar(p)),
+        h('b', { text: TODO_TEXT.title }), settled ? h('span', { class: 'n tnum', text: `${p.n} / ${p.N}` }) : null, settled ? todoBar(p) : null), // before every signal is in the count would jump
       h('div', { class: 'todo-rows' }, ...list.map((r) => todoRow(r, next, tap))),
       h('div', { class: 'todo-foot' }, h('small', { text: TODO_TEXT.week }), stampCells(d), h('p', { class: 'todo-line', text: foot })),
     );
@@ -2186,7 +2188,7 @@ export function createUI(root, hooks) {
       }
     }
     if (settled && p.all && d.stamps?.[d.day] !== 2) { d.stamps = markStamp(d.stamps, d.day, 2); saveDay(d); } // done on another device too: gold, no moment
-    if (paintTodoCard(d, list)) todoSheetPaint?.(); // the open sheet is redrawn only when something on it changed
+    if (paintTodoCard(d, list, settled)) todoSheetPaint?.(); // the open sheet is redrawn only when something on it changed
     todoPop = ''; // the pop is played by the paint that shows the row done, once (a later repaint does not replay it)
     pumpTodoCard(d);
     return list;
@@ -2235,14 +2237,14 @@ export function createUI(root, hooks) {
     if (quietBlock) return;
     openSheet(['mission', TODO_TEXT.title], null, (host) => {
       const paint = () => {
-        const d = today(), list = todoList(todoSignals(d)), p = todoProgress(list), next = todoNext(list);
+        const d = today(), sg = todoSignals(d), list = todoList(sg), p = todoProgress(list), next = todoNext(list), settled = todoSettled(sg);
         const week = h('div', { class: 'todo-weekbox', tabindex: '-1' }, h('b', { text: TODO_TEXT.week }), stampCells(d));
         const tap = (id) => { if (id === 'attend') { week.scrollIntoView?.({ block: 'center' }); week.focus?.({ preventScroll: true }); return; } closeSheet(); guideQuest(id); };
         const giftOk = giftDone(d.gw, d.day);
         const goal = nextGoal();
         host.replaceChildren(
           h('p', { class: 'note todo-sub', text: TODO_TEXT.sub }),
-          h('div', { class: 'todo-prog' }, h('span', { class: 'n tnum', text: `${p.n} / ${p.N}` }), todoBar(p)),
+          h('div', { class: 'todo-prog' }, settled ? h('span', { class: 'n tnum', text: `${p.n} / ${p.N}` }) : h('span', { class: 'n', text: '불러오는 중…' }), settled ? todoBar(p) : null),
           h('div', { class: 'todo-rows' }, ...list.map((r) => todoRow(r, next, tap, true))),
           h('button', { type: 'button', class: 'todo-row big extra' + (giftOk ? ' done' : ''), 'aria-label': `${TODO_TEXT.gift}${giftOk ? ' · 끝' : ''}`, onclick: () => { closeSheet(); hooks.openGiftMaker?.(); } },
             h('span', { class: 'ck', 'aria-hidden': 'true' }, icon(giftOk ? 'checkCircle' : 'gift')), h('span', { class: 'lb', text: TODO_TEXT.gift }), h('span', { class: 'go', 'aria-hidden': 'true' }, icon('chevronRight'))),
@@ -3904,8 +3906,8 @@ export function createUI(root, hooks) {
       // Each source is a row of link buttons under its line (the bare text links were 14px tall and ran into each other).
       const links = (...pairs) => h('div', { class: 'linkrow' }, ...pairs.filter(([, href]) => /^https?:\/\//.test(String(href || ''))).map(([text, href]) => h('a', { href, target: '_blank', rel: 'noopener', text })));
       host.append(
-        // The keyboard and mouse controls: a touch screen has none of them.
-        coarse ? null : h('div', { class: 'callout', style: { marginTop: 0 } }, h('b', { text: '조작법' }), ' — WASD/방향키: 카메라 기준 이동 · 마우스 드래그: 시점 회전 · 휠: 줌 · Shift: 걷기 · Space: 점프 · E: 상호작용 · 1~4: 감정 표현'),
+        // The controls: the keyboard and mouse ones, and on a touch screen its own (2026-11-30 review: touch users had no how-to).
+        h('div', { class: 'callout', style: { marginTop: 0 } }, h('b', { text: '조작법' }), coarse ? ' — 왼쪽 아래 조이스틱: 이동 · 화면 드래그: 시점 회전 · 두 손가락: 확대 · 길을 탭: 그곳으로 이동 · 오른쪽 버튼: 점프' : ' — WASD/방향키: 카메라 기준 이동 · 마우스 드래그: 시점 회전 · 휠: 줌 · Shift: 걷기 · Space: 점프 · E: 상호작용 · 1~4: 감정 표현'),
         h('div', { class: 'field', style: coarse ? { marginTop: 0 } : null }, h('label', null, '뉴욕 지도 데이터'),
           h('div', { class: 'credits' },
             h('div', { class: 'c' }, h('b', { text: '맨해튼 건물 · 도로 · 공원 · 해안선' }), ' — © OpenStreetMap contributors · ODbL',
@@ -6575,6 +6577,8 @@ export function createUI(root, hooks) {
   placeGoal();
   try { if (sessionStorage.getItem('kts_viewonly') === '1') setViewOnly(true); } catch { /* private mode */ }
   renderWallet();
+  // A touch screen has no keyboard help: the first three entries say how to move, once each, after the first sheets are out of the way.
+  if (coarse) { const seen = Number(recall('kts_touchhint', 0)) || 0; if (hintLeft(seen) > 0) { store('kts_touchhint', seen + 1); setTimeout(() => { if (!quietBlock && !sheet) note('조이스틱으로 걷고, 화면을 드래그하면 시점이 돌아가요. 길을 탭해도 그곳으로 가요.', 'ok', null, { key: 'touch-hint' }); }, 6000); } }
   renderProfile();
   renderStatus();
 
@@ -6671,6 +6675,7 @@ export function createUI(root, hooks) {
         earned: Math.max(0, Number(next.earned) || 0),
         tickets: Math.max(0, Math.floor(Number(next.vipTickets) || 0)),
       };
+      if (!walletKnown) { walletKnown = true; bump = false; } // the first balance appears as it is, no bump
       const gain = wallet.earned - earnedSeen;
       earnedSeen = wallet.earned;
       if (gain > 0) missionBump('earn', gain);
