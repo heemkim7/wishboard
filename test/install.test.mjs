@@ -155,8 +155,8 @@ describe('wiring (ui.js, index.html)', () => {
   it('counts the visit day on entering, and a first wish or a claim is what makes it meaningful', () => {
     assert.match(ui, /store\(VISITS_KEY, bumpVisits\(recall\(VISITS_KEY, null\), d\.day\)\)/);
     assert.match(ui, /trackEvent\('wish_post'[^\n]*\n\s*a2hs\.act\.wish = true;/);
-    assert.match(ui, /noteClaim\(\) \{ a2hs\.act\.claim = true;/);
-    assert.match(read('main.js'), /if \(mode === 'starter' \|\| mode === 'claim'\) ui\.noteClaim\?\.\(\);/);
+    assert.match(ui, /noteClaim\(slot\) \{\s+a2hs\.act\.claim = true;/);
+    assert.match(read('main.js'), /if \(mode === 'starter' \|\| mode === 'claim'\) ui\.noteClaim\?\.\(res\.data\.slot_id \|\| payload\?\.slot_id\);/);
   });
   it('the event names are on the whitelist', async () => {
     const { EVENT_NAMES } = await import('../plaza-account.js');

@@ -29,6 +29,8 @@ const COPY = {
     return phrase ? `${who}님의 답례: ${phrase}` : `${who}님이 답례를 보냈어요`;
   },
   gift: (m) => `${m.from_name || '누군가'}님이 전광판을 선물했어요`,
+  // 소원 하트 (worker.js Room.httpHeart): live only, never a stored row. n: the wish's hearts now.
+  heart: (m) => `${m.from_name || '누군가'}님이 내 소원에 하트를 보냈어요 ❤️${Math.floor(Number(m.n)) > 1 ? ` · 하트 ${Math.floor(Number(m.n))}개` : ''}`,
   tribe: () => '지난 소속 결과가 나왔어요',
   ball: () => '21시 볼 드랍이 곧 시작돼요',
 };

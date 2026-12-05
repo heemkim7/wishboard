@@ -237,7 +237,7 @@ describe('선물 전광판 응원: the page', () => {
     assert.deepEqual(sendCheer('STREET_8', 4), { t: 'CHEER', slot: 'STREET_8', p: 4 }, 'the board cheer is unchanged');
   });
   it("a counted gift cheer answers PAY kind 'cheer': the same handler counts it toward 오늘 할 일 and says the same note", () => {
-    assert.match(main, /if \(m\?\.kind === 'cheer' && got\) \{ ui\.quest\?\.\('cheer'\); ui\.note\(`응원 \+\$\{got\} 포인트`, 'ok', null, \{ key: 'cheer-paid' \}\); \}/);
+    assert.match(main, /if \(m\?\.kind === 'cheer' && got\) \{ ui\.quest\?\.\('cheer', cheerTake\(m\)\); ui\.note\(`응원 \+\$\{got\} 포인트`, 'ok', null, \{ key: 'cheer-paid' \}\); \}/);
     assert.match(main, /if \(m\?\.why === 'dark' && m\.g\) \{ ui\.giftNoCheer\?\.\(m\.g\);/);
     const fn = main.slice(main.indexOf('function cheerGift('), main.indexOf('\n}\n', main.indexOf('function cheerGift(')));
     assert.match(fn, /sendGiftCheer\(id, phraseId\)/);

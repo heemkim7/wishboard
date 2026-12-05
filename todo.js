@@ -4,7 +4,7 @@
 // and draw. It adds no point source: the values are the pays that already exist (BONUS attend/mission, QUEST cheer).
 
 export const TODO = Object.freeze({
-  cheerNeed: 3,    // 전광판 응원 3번 (QUEST cheer): a lit board of someone else or a gift board on a screen, one count (worker.js Room.cheerLand)
+  cheerNeed: 3,    // 전광판 3곳 응원 (QUEST cheer): a lit board of someone else or a gift board on a screen, one count (worker.js Room.cheerLand)
   cheerPts: 45,    // 15 on the first cheer (BONUS mission) + 30 on the third (QUEST cheer): today's pays, unchanged
   wishPts: 15,     // BONUS mission
   heartPts: 15,    // BONUS mission
@@ -21,8 +21,9 @@ export const TODO_TEXT = Object.freeze({
   chip: '🎉 오늘 할 일 완료',
   bye: '내일 또 만나요',
   teamValue: '팀 기록',
-  cheerWait: '지금은 응원할 전광판이 없어요', // the cheer row while nobody else's board is lit and no gift board of someone else is up (todoList cheerOpen false)
-  cheerNone: '지금은 켜진 남의 전광판도, 걸린 선물 전광판도 없어요. 누가 전광판을 켜거나 선물 전광판을 걸면 응원할 수 있어요', // its tap: no waypoint (ui.js guideQuest)
+  cheerWait: '지금은 새로 응원할 남의 전광판이 없어요', // 남의: my own board was up and the line read as wrong (2026-12-03 플레이테스트 6-2) // the cheer row while nobody else's board is lit and no gift board of someone else is up (todoList cheerOpen false)
+  cheerNone: '지금은 켜진 남의 전광판도, 걸린 선물 전광판도 없어요. 내 전광판은 내가 응원할 수 없어요. 친구가 전광판을 걸면 응원할 수 있어요', // its tap: no waypoint (ui.js guideQuest)
+  cheerSeen: '켜진 남의 전광판은 오늘 다 응원했어요. 서로 다른 전광판 3곳이어야 해요. 다른 전광판이 켜지면 이어서 셀 수 있어요', // its tap when every board up now was counted today
 });
 const WD = ['월', '화', '수', '목', '금', '토', '일'];
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -55,7 +56,7 @@ export function todoList(s = {}) {
   const cheerWait = s.cheerOpen === false && !cheerDone;
   const rows = [
     { id: 'attend', name: '출석', value: `+${int(s.attendPts)}`, pts: int(s.attendPts), done: true, known: true },
-    { id: 'cheer', name: '전광판 응원 3번', value: `+${TODO.cheerPts}`, pts: TODO.cheerPts, done: cheerDone, known: !cheerWait, n: cheerDone ? TODO.cheerNeed : n, need: TODO.cheerNeed, ...(cheerWait ? { wait: true, why: TODO_TEXT.cheerWait } : {}) },
+    { id: 'cheer', name: '전광판 3곳 응원', value: `+${TODO.cheerPts}`, pts: TODO.cheerPts, done: cheerDone, known: !cheerWait, n: cheerDone ? TODO.cheerNeed : n, need: TODO.cheerNeed, ...(cheerWait ? { wait: true, why: TODO_TEXT.cheerWait } : {}) },
     { id: 'wish', name: '소원 한 줄 걸기', value: `+${TODO.wishPts}`, pts: TODO.wishPts, done: s.wish === true, known: s.wish === true || s.wish === false },
     { id: 'heart', name: '소원에 하트 1개', value: `+${TODO.heartPts}`, pts: TODO.heartPts, done: s.heart === true, known: s.heart === true || s.heart === false },
   ];
@@ -110,7 +111,7 @@ export function itemNote(row, next, pts = 0) {
   return `✓ ${row.name}` + (int(pts) > 0 ? ` · +${int(pts)} 포인트` : '') + (next ? ` · 다음: ${next.name}` : '');
 }
 export function allNote(streak) { return `🎉 오늘 할 일을 다 했어요 · 출석 ${Math.max(1, int(streak))}일`; }
-/** The day's attendance pay (PAY attend): '출석 3일 · +15 포인트 · 다음: 전광판 응원 3번'. */
+/** The day's attendance pay (PAY attend): '출석 3일 · +15 포인트 · 다음: 전광판 3곳 응원'. */
 export function attendNote(streak, pts, next) {
   return `출석 ${Math.max(1, int(streak))}일` + (int(pts) > 0 ? ` · +${int(pts)} 포인트` : '') + (next ? ` · 다음: ${next.name}` : '');
 }

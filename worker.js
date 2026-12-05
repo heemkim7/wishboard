@@ -1006,6 +1006,7 @@ export class Room extends DurableObject {
     if (u.pathname === '/wish') return this.httpWish(req);
     if (u.pathname === '/stk') return this.httpSticker(req);
     if (u.pathname === '/chr') return this.httpCheer(req);
+    if (u.pathname === '/heart') return this.httpHeart(req);
     const topic = u.searchParams.get('topic') || '', k = req.headers.get('x-uid') || ''; if (topic) this.topicName = topic; if (!k) return new Response('auth', { status: 401 });
     // Budget hard: the page is told 'down' (it waits for the reset, net.js hardDown) instead of a 503 it would retry every 30 s. The level is the
     // last report's; one from an earlier UTC day is stale (the day budget has reset), so this connect goes in and the next report sets it again.
@@ -1230,7 +1231,7 @@ export class Room extends DurableObject {
     agSet(q, a.k, 'fareAt', '', now);
     this.bumpAd(m.slot, 'views', a.k);
   }
-  // 오늘의 전광판 응원: three cheers that landed today (ag 'qc', counted in cheer) pay PAY.quest.cheer once a KST day. The taxi and ring quests
+  // 오늘의 전광판 응원: cheers that landed today on three different boards (ag 'qc', counted in cheerLand) pay PAY.quest.cheer once a KST day. The taxi and ring quests
   // are gone (play pays nothing); their keys are ignored.
   quest(w, a, m) {
     if (m.key !== 'cheer') return;
@@ -1285,7 +1286,7 @@ export class Room extends DurableObject {
   }
   // What every cheer that lands shares, a lit board's or a gift board's: this clock hour's PAY.cheer.perHour ('cap': refused), the target's
   // gap (gate), today's PAY.cheer.perDay paid cheers (dp:cheer; after that amount 0, why 'full'), the quest's count (qc: 오늘 할 일
-  // "전광판 응원 3번", one QUEST cheer a day) and the day's landed cheers (chd, the admin's). tag: more fields on the answer (g: a gift board).
+  // "전광판 3곳 응원", one QUEST cheer a day) and the day's landed cheers (chd, the admin's). tag: more fields on the answer (g: a gift board).
   // -> the amount paid (0 when today's points are used up), or -1 when this hour's cap refused it.
   cheerLand(w, a, gate, base, now, tag = {}) {
     this.tapDb();
@@ -1294,7 +1295,10 @@ export class Room extends DurableObject {
     this.gateSet(gate, now);
     agPut(q, a.k, 'hr:cheer', hb, hn + 1);
     const amount = this.dayPay(a, 'cheer', base, PAY.cheer.perDay, '', now);
-    agPut(q, a.k, 'qc', day, agGet(q, a.k, 'qc', day) + 1);
+    // The quest counts boards, not cheers (주인 2026-12-05 "서로 다른 전광판만"): one board, lit or gift, counts once a KST day (ag 'qb:<slot or g:id>').
+    // The cheer itself still lands and pays as before.
+    const qb = 'qb:' + String(gate).split('|cheer:').pop();
+    if (!agGet(q, a.k, qb, day)) { agPut(q, a.k, qb, day, 1); agPut(q, a.k, 'qc', day, agGet(q, a.k, 'qc', day) + 1); }
     this.tx(w, amount > 0 ? { t: 'PAY', kind: 'cheer', amount, ...tag } : { t: 'PAY', kind: 'cheer', amount: 0, why: 'full', ...tag });
     q.exec('insert into chd(d, paid, free) values(?, ?, ?) on conflict(d) do update set paid = paid + excluded.paid, free = free + excluded.free', day, amount > 0 ? 1 : 0, amount > 0 ? 0 : 1); // no DO call: flushAds hands it over
     return amount;
@@ -1637,6 +1641,14 @@ export class Room extends DurableObject {
     const p = Math.floor(Number(phrase));
     if (n > 0) this.bc({ t: 'CHEER_HIT', slot, n, ...(p >= 1 && p <= 12 ? { p } : {}) });
   }
+  // 소원 하트 알림 (2026-12-04 2인 테스트: the heart told nothing in the app, only a phone push): the Worker's /rt/wish/heart hands
+  // { to, n, from_name } to the live plaza rooms; the author's sockets here get an INBOX line (kind 'heart'). Live only: not stored (the inbox
+  // table takes no such kind), nothing else is sent, nobody else is told.
+  async httpHeart(req) { let m = null; try { m = await req.json(); } catch { return J({ err: 'json' }, 400); }
+    const to = String(m?.to || '').slice(0, 80); if (!to) return J({ err: 'to' }, 400);
+    const note = { t: 'INBOX', kind: 'heart', n: Math.max(1, Math.min(9999, Math.floor(Number(m?.n)) || 1)), from_name: clip(m?.from_name || '', 12) };
+    let sent = 0; for (const [sock, peer] of this.socks()) if (peer.q && peer.k === to) { this.tx(sock, note); sent++; }
+    return J({ ok: true, sent }); }
   async httpCheer(req) { let m = null; try { m = await req.json(); } catch { return J({ err: 'json' }, 400); }
     const slot = String(m?.slot || ''); if (!SLOT_RE.test(slot)) return J({ err: 'slot' }, 400);
     const n = m?.op === 'set' ? this.chrSet(slot, m.n) : this.chrAdd(slot);
@@ -2603,6 +2615,11 @@ async function wishApi(req, env, ctx, u) {
     const id = String(b.id || ''); if (!WISH_ID.test(id)) return wishNo('gone');
     if (u.pathname === '/rt/wish/heart') { const ip = await wishIp(env, req), r = await M.wHeart(actor.id, id, ip, day); if (!r.ok) return wishNo(r.error);
       if (lv < 1 && r.au && WISH_PUSH_AT.includes(r.hearts)) pushNow(env, ctx, r.au, { kind: 'wish', n: r.hearts, wid: id }); // r.au stays here: the response lists its fields
+      // The author in the plaza now hears it at once (Room.httpHeart): every heart, at budget level 0 only, to the live rooms (wishRooms, as a new
+      // wish goes). The giver's name is the one the page sent, cleaned like a wish's (none when it is not allowed).
+      if (lv < 1 && r.au && r.au !== actor.id) { const hn = cleanNick(b.nick ?? ''), topic = typeof b.topic === 'string' && PLAZA_TOPICS.includes(b.topic) ? b.topic : PLAZA_TOPICS[0];
+        const body = JSON.stringify({ to: r.au, n: r.hearts, from_name: hn && !wishNickFault(hn) ? hn : '' });
+        ctx.waitUntil(wishRooms(env, topic).then(names => Promise.all(names.map(name => env.ROOM.get(env.ROOM.idFromName(name)).fetch(new Request('https://room.internal/heart', { method: 'POST', headers: { 'content-type': 'application/json' }, body })).catch(() => null)))).catch(() => null)); }
       // 공유 보상: only for a wish whose link this browser came through (kts_via), and never at budget hard; the store checks the open itself
       if (lv < 2 && r.au && viaKeys(req.headers.get('cookie')).includes('w:' + id)) ctx.waitUntil(shareReact(env, ctx, giftKit(), { o: r.au, k: 'w:' + id, net: ip, uid: actor.id, acct: !guestLike(actor) }));
       return J({ ok: true, hearts: r.hearts, left: r.left }); }

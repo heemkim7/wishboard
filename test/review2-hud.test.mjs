@@ -69,7 +69,7 @@ function noteRig() {
 }
 const tap = () => {};
 const RECOVER = '로그아웃됐어요 · 다시 로그인';
-const GUIDE = '출석 3일 · +15 포인트 · 다음: 전광판 응원 3번';
+const GUIDE = '출석 3일 · +15 포인트 · 다음: 전광판 3곳 응원';
 const DANCE = '곰님이 춤추고 있어요 · 같이 춤추기';
 
 describe('1. the tappable notices are a stack, and a recover notice never waits', () => {
@@ -124,7 +124,7 @@ describe('1. the tappable notices are a stack, and a recover notice never waits'
   it('a guide, then a guide: the same key replaces it (one row); different keys stack, the newer on top, the older paused', () => {
     const r = noteRig();
     const a = r.note(GUIDE, 'ok', tap, { key: 'todo' });
-    const b = r.note('✓ 전광판 응원 3번 · 다음: 소원 한 줄 걸기', 'ok', tap, { key: 'todo' });
+    const b = r.note('✓ 전광판 3곳 응원 · 다음: 소원 한 줄 걸기', 'ok', tap, { key: 'todo' });
     assert.equal(a.isConnected, false);
     assert.deepEqual(r.live(), [b]);
     r.advance(1000);
@@ -239,7 +239,7 @@ describe('2. a row\'s notice names points only when its pay arrived, with the am
     t.api.todoQuestSent(); t.d.cheer = 3; t.api.renderTodo();
     assert.deepEqual(t.notes(), [], 'nothing yet: the pay has not come');
     t.d.qPaid.cheer = 1; t.api.todoPaid('cheer', 30);
-    assert.deepEqual(t.notes(), ['✓ 전광판 응원 3번 · +45 포인트 · 다음: 소원에 하트 1개']);
+    assert.deepEqual(t.notes(), ['✓ 전광판 3곳 응원 · +45 포인트 · 다음: 소원에 하트 1개']);
     t.tick(20000); t.api.renderTodo();
     assert.equal(t.notes().length, 1, 'one keyed notice per row, not a second one');
   });
@@ -251,14 +251,14 @@ describe('2. a row\'s notice names points only when its pay arrived, with the am
     t.tick(5000); t.api.renderTodo();
     assert.deepEqual(t.notes(), []);
     t.tick(6000); t.api.renderTodo();
-    assert.deepEqual(t.notes(), ['✓ 전광판 응원 3번 · 다음: 소원에 하트 1개']);
+    assert.deepEqual(t.notes(), ['✓ 전광판 3곳 응원 · 다음: 소원에 하트 1개']);
   });
   it('offline (the claim was not sent): right away, without points', () => {
     const t = harness({ daily: { cheer: 2, wish: 1 } });
     t.api.setTeamToday(false);
     t.clear();
     t.d.cheer = 3; t.api.renderTodo();
-    assert.deepEqual(t.notes(), ['✓ 전광판 응원 3번 · 다음: 소원에 하트 1개']);
+    assert.deepEqual(t.notes(), ['✓ 전광판 3곳 응원 · 다음: 소원에 하트 1개']);
   });
   it('a wish posted here: the notice comes with the mission pay that arrived (markDaily), with its amount', () => {
     const t = harness({ daily: { cheer: 3, qPaid: { cheer: 1 } } });
@@ -296,15 +296,15 @@ describe('2. a row\'s notice names points only when its pay arrived, with the am
   });
   it('the words: todo.js itemNote takes the points that arrived, not the row\'s nominal value', () => {
     const l = TODO_MOD.todoList({ cheer: 3, wish: false, heart: false });
-    assert.equal(TODO_MOD.itemNote(l[1], l[2], 45), '✓ 전광판 응원 3번 · +45 포인트 · 다음: 소원 한 줄 걸기');
-    assert.equal(TODO_MOD.itemNote(l[1], l[2]), '✓ 전광판 응원 3번 · 다음: 소원 한 줄 걸기');
-    assert.equal(TODO_MOD.itemNote(l[1], l[2], 0), '✓ 전광판 응원 3번 · 다음: 소원 한 줄 걸기');
+    assert.equal(TODO_MOD.itemNote(l[1], l[2], 45), '✓ 전광판 3곳 응원 · +45 포인트 · 다음: 소원 한 줄 걸기');
+    assert.equal(TODO_MOD.itemNote(l[1], l[2]), '✓ 전광판 3곳 응원 · 다음: 소원 한 줄 걸기');
+    assert.equal(TODO_MOD.itemNote(l[1], l[2], 0), '✓ 전광판 3곳 응원 · 다음: 소원 한 줄 걸기');
   });
   it('the pays hand their amount in: markDaily, markQuest (main.js passes got), and the third cheer is claimed before the list repaints', () => {
     assert.match(main, /if \(m\?\.kind === 'quest' && got\) ui\.markQuest\?\.\(m\.key, got\);/);
     const md = body(ui, '  function markDaily(amount) {');
     assert.match(md, /todoPaid\(key, amount\)/);
-    const qb = body(ui, '  function questBump(key) {');
+    const qb = body(ui, "  function questBump(key, board = '') {");
     assert.ok(qb.indexOf('hooks.claimQuest') < qb.indexOf('renderTodo()'), 'claim first, so the row knows a pay is coming');
     // a heart and a wish are counted (kts_daily) before the list sees them in the wish state, so their row waits for the pay
     const hw = body(main, 'async function heartWish(id) {');

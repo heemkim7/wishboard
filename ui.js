@@ -337,7 +337,7 @@ export function createUI(root, hooks) {
   );
   feedRows.append(h('p', { class: 'empty', text: '전광판·건물 소식이 여기 남아요' }));
   const guestWarn = h('div', { class: 'guestwarn', hidden: true },
-    h('p', { text: '닫으면 응원 포인트가 사라질 수 있어요' }),
+    h('p', { text: '손님 기록은 이 기기에만 남아요' }), // was 닫으면 … 사라질 수 있어요: read as a save that failed (2026-12-04 2인 테스트), and closing loses nothing
     h('button', { class: 'btn gold', type: 'button', text: '계정 연결 +300', onclick: (e) => { e.preventDefault(); e.stopPropagation(); openLogin(); } }),
   );
   const nextLineEl = h('p', { class: 'nextline', hidden: true });
@@ -496,7 +496,13 @@ export function createUI(root, hooks) {
   const newsSmall = h('small');
   const newsText = h('strong');
   const newsEl = h('div', { class: 'glass news', role: 'status' }, newsKick, h('div', { class: 'body' }, newsSmall, newsText));
-  newsEl.addEventListener('click', () => { const slot = newsEl.dataset.slot || ''; if (slot) hooks.focusShot?.(slot); });
+  newsEl.addEventListener('click', () => { const slot = newsEl.dataset.slot || ''; if (slot) newsLook(slot); });
+  // A news line about a street board (…님이 31번 메인거리에 전광판을 걸었어요): the camera looks at it and the guide to it is on, so after
+  // 시점 해제 the pill says where it is and 자동으로 가기 walks there (2026-12-04 2인 테스트: the look alone left "어디였지?").
+  function newsLook(slot) {
+    hooks.focusShot?.(slot);
+    if (!isPrimeSlot(slot) && !slot.startsWith('PLOT_')) guideBoard(slot); // the towers are named already; a lot has its own guide
+  }
   root.append(newsEl);
 
   const coolSvg = (() => {
@@ -1105,7 +1111,7 @@ export function createUI(root, hooks) {
     newsBusy = true;
     const item = newsQueue.shift();
     const slot = item.slot;
-    const line = h(slot ? 'button' : 'div', { class: 'f', type: slot ? 'button' : null, onclick: slot ? () => hooks.focusShot?.(slot) : null });
+    const line = h(slot ? 'button' : 'div', { class: 'f', type: slot ? 'button' : null, onclick: slot ? () => newsLook(slot) : null });
     if (slot) line.dataset.slot = slot;
     for (const part of item.text) line.append(part?.nodeType ? part.cloneNode(true) : document.createTextNode(String(part ?? '')));
     for (const n of [...feedRows.querySelectorAll('.empty')]) n.remove();
@@ -2029,8 +2035,8 @@ export function createUI(root, hooks) {
     if (key === 'team') { openTribeSheet(); return; }
     if (key === 'attend') { openToday({ at: 'week' }); return; }
     if (key !== 'cheer') return;
-    const rows = cheerBoards();
-    if (!rows.length) { note(TODO_TEXT.cheerNone, '', null, { key: 'cheer-none' }); return; }
+    const rows = cheerBoards({ fresh: true }); // a board already counted today moves the row no further
+    if (!rows.length) { note(cheerBoards().length ? TODO_TEXT.cheerSeen : TODO_TEXT.cheerNone, '', null, { key: 'cheer-none' }); return; }
     const at = hooks.minimap?.()?.me;
     let best = null, dist = Infinity;
     for (const b of rows) {
@@ -2047,17 +2053,21 @@ export function createUI(root, hooks) {
   // on a screen now (hooks.giftScreens: /rt/world's public list) that were not made on this device (kts_gmine) and that the room did not
   // refuse as mine or gone this visit (giftNoCheer). Empty slots and my own boards are not among them. cheerSignal: todo.js cheerOpen (null
   // until the plaza's boards are in).
-  function cheerBoards() {
+  // fresh: only the boards not yet counted today for 전광판 3곳 응원 (kts_daily cb, questBump; worker.js cheerLand 'qb:').
+  function cheerBoards({ fresh = false } = {}) {
     const me = hooks.actorId?.() || '';
     const out = (world.billboards || []).filter((b) => boardActive(b) && (!me || b.holder_id !== me)).map((b) => ({ slot: b.slot_id }));
     const mine = new Set((Array.isArray(recall('kts_gmine', [])) ? recall('kts_gmine', []) : []).map(String));
     for (const s of hooks.giftScreens?.() || []) if (s?.slot && s.id && !mine.has(String(s.id)) && !giftNoCheer.has(String(s.id))) out.push({ slot: String(s.slot), gift: String(s.id) });
-    return out;
+    if (!fresh) return out;
+    const seen = new Set(cheeredToday());
+    return out.filter((b) => !seen.has(b.gift ? 'g:' + b.gift : b.slot));
   }
+  const cheeredToday = (d = today()) => (Array.isArray(d.cb) ? d.cb.map(String) : []);
   const giftNoCheer = new Set(); // gift ids the room answered 'dark' this visit (my own board made on another device, or no longer up)
   // A gift board made on this device (kts_gmine, giftpage.js): no cheer of mine counts on it (worker.js Room.cheerGift 'dark').
   function giftMine(id) { const ids = recall('kts_gmine', []); return Array.isArray(ids) && ids.map(String).includes(String(id)); }
-  function cheerSignal() { return plazaReady ? cheerBoards().length > 0 : null; }
+  function cheerSignal() { return plazaReady ? cheerBoards({ fresh: true }).length > 0 : null; }
 
   // ---- 오늘 할 일 (todo.js holds the rules; docs/superpowers/specs/2026-11-24-today-todo-design.md) ---------------------------------
   // The list is built from what the plaza already knows: kts_daily (attendance, cheers, what was paid), the wish state, the team state
@@ -2278,6 +2288,8 @@ export function createUI(root, hooks) {
       host.append(mine.length ? h('div', { class: 'rows' }, ...mine.map((b) => h('div', { class: 'row', style: { display: 'flex', gap: '8px' } },
         h('button', { class: 'chip', type: 'button', style: { flex: '1' }, text: slotName(b.slot_id) + (boardActive(b) ? ` · ${fmtLeft(lightLeft(b))} 남음` : ' · 불 꺼짐'), onclick: () => openBillboard(b.slot_id) }),
         h('button', { class: 'chip', type: 'button', text: '보기', onclick: () => { closeSheet(); hooks.focusShot?.(b.slot_id); } }),
+        // 길안내: 보기 only turned the camera, and after it nobody knew which way the board was (2026-12-04 2인 테스트).
+        !isPrimeSlot(b.slot_id) ? h('button', { class: 'chip', type: 'button', text: '길안내', onclick: () => { if (guideBoard(b.slot_id, { mine: true })) closeSheet(); } }) : null,
         h('button', { class: 'chip', type: 'button', text: '링크', onclick: () => copyInvite(b.slot_id) }),
       ))) : h('p', { class: 'note', text: '걸어 둔 전광판이 없어요' }));
       host.append(h('p', { class: 'note', text: '하루 한 번 불 켜기로 72시간을 다시 이어요.' }));
@@ -2853,7 +2865,10 @@ export function createUI(root, hooks) {
     paintStats();
     openSheet(mine ? '내 전광판' : '걸린 전광판', null, (host) => {
       host.append(
-        card ? h('div', { class: 'place' }, h('div', { class: 'where' }, h('b', { text: card.title }), h('span', { text: card.line }))) : null,
+        card ? h('div', { class: 'place' }, h('div', { class: 'where' }, h('b', { text: `${slotName(slotId)} · ${card.title}` }), h('span', { text: card.line })),
+          // 길안내 from the board's own card: the place line alone ("원 타임스퀘어에서 북쪽 122m") left people turning around in 3D.
+          !isPrimeSlot(slotId) && Number.isFinite(card.x) ? h('div', { class: 'go' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { if (guideBoard(slotId, { mine })) closeSheet(); } }, ...withIcon('pin', '길안내')),
+            h('button', { class: 'btn ghost', type: 'button', onclick: () => openMap({ x: card.x, z: card.z }) }, ...withIcon('map', '지도'))) : null) : null,
         h('div', { class: 'screen' }, canvas),
         // My own board's card says the photo ad exists and opens the billboard sheet on it (audit 중11).
         mine && !isPrimeSlot(slotId) ? h('button', { class: 'linkbtn bb-photo-tip', type: 'button', onclick: () => { photoAsk = slotId; openBillboard(slotId); } }, ...withIcon('camera', '사진도 걸 수 있어요 · 사진 광고 열기')) : null,
@@ -4136,7 +4151,7 @@ export function createUI(root, hooks) {
     if (quietBlock) return;
     openSheet('계정 연결', '+300', (host) => {
       host.append(
-        h('div', { class: 'callout warn', style: { marginTop: 0 } }, '창을 닫기 전에 계정을 연결하면 전광판과 포인트가 남아요. 연결하면 +300 포인트.'),
+        h('div', { class: 'callout warn', style: { marginTop: 0 } }, '손님 기록은 이 브라우저에만 남아요. 계정을 연결하면 다른 기기에서도 전광판과 포인트가 이어져요. 연결하면 +300 포인트.'),
         h('button', { class: 'btn gold cta', type: 'button', text: '계정 연결 +300', onclick: () => openLogin() }),
         h('button', { class: 'btn ghost', type: 'button', text: '나중에', onclick: () => closeSheet() }),
       );
@@ -4398,7 +4413,7 @@ export function createUI(root, hooks) {
     if (!accountView.ready || !accountView.guest || accountView.linked) return null;
     return h('div', { class: 'callout warn' },
       h('b', { text: '계정을 연결하면 전광판과 응원 포인트가 남아요. ' }),
-      '창을 닫기 전에 연결하세요. 연결하면 +300 포인트. ',
+      '손님 기록은 이 브라우저에만 남아요. 연결하면 +300 포인트. ',
       h('button', { class: 'btn ghost', type: 'button', text: '계정 연결', onclick: () => openLogin() }),
     );
   }
@@ -5770,9 +5785,17 @@ export function createUI(root, hooks) {
     const tt = performance.now() / 300;
     for (const s of d.stars || []) dot(s.x, s.z, (3.5 + Math.sin(tt) * 1.2) * ui, '#ffe9a8');
     for (const c of d.coins || []) dot(c.x, c.z, 2.4 * ui, '#ffd56a');
-    if (d.pin && Number.isFinite(d.pin.x) && Number.isFinite(d.pin.z)) {
+    // The big map draws my boards as labelled pins (o.boards, mapBoards): the small cyan dot of d.pin is then left out.
+    if (!o.boards && d.pin && Number.isFinite(d.pin.x) && Number.isFinite(d.pin.z)) {
       dot(d.pin.x, d.pin.z, 6 * ui, '#062028');
       dot(d.pin.x, d.pin.z, 4.2 * ui, '#7cf6ff');
+    }
+    // 켜진 전광판 (2026-12-04 2인 테스트: "내가 건 전광판이 어디인지" 지도에 없었다): someone else's lit board is a small pink square.
+    for (const b of o.boards || []) {
+      if (b.mine) continue;
+      const r = 3.4 * ui, x = X(b.x), y = Z(b.z);
+      g.fillStyle = '#0b0d18'; g.fillRect(x - r - ui, y - r - ui, 2 * (r + ui), 2 * (r + ui));
+      g.fillStyle = MAP_BOARD; g.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
     for (const p of d.peers || []) { dot(p.x, p.z, 4.6 * ui, '#0b0d18'); dot(p.x, p.z, 3.4 * ui, p.color); }
     g.textAlign = 'center';
@@ -5807,10 +5830,24 @@ export function createUI(root, hooks) {
       g.globalAlpha = 1;
       g.font = `${Math.round(14 * ui)}px ${EMOJI_FONT}`;
       g.fillText(glyph, px, py);
+      return { px, py };
     };
     pin(d.waypoint && insideLoop(d.waypoint.x, d.waypoint.z, 0) ? d.waypoint : null, '#3fe6ff', '📍');
     // Taxi pins in the beams' "go here" cyan (timesSquare3d.js GO_HERE); the glyph says pick-up or drop-off.
     if (d.job) pin(d.job, '#48d6f0', d.job.kind === 'pickup' ? '🙋' : '🏁');
+    // My boards: a gold pin with a name tag under it (an arrow at the edge while off the view, like the destination). Drawn after the
+    // destination: a guide to my board puts the 📍 on the same spot, and the 📺 has to stay readable.
+    for (const b of o.boards || []) {
+      if (!b.mine) continue;
+      const at = pin(b, MAP_MINE, '📺');
+      if (!at) continue;
+      g.font = `800 ${Math.round(12 * ui)}px "Pretendard Variable", sans-serif`;
+      g.lineWidth = 3 * ui;
+      g.strokeStyle = '#0b0d18';
+      g.strokeText('내 전광판', at.px, at.py + 18 * ui);
+      g.fillStyle = MAP_MINE;
+      g.fillText('내 전광판', at.px, at.py + 18 * ui);
+    }
     const me = d.me;
     if (me) {
       g.save();
@@ -5892,6 +5929,32 @@ export function createUI(root, hooks) {
     }
     return { ico: 'wish', ko: '별똥별', x: best.x, z: best.z };
   }
+  // 전광판 on the big map (2026-12-04 2인 테스트 상: "어디에 건지 모르겠다", and the map had only the landmarks): every lit street board
+  // with where it hangs (hooks.slotCard), mine marked. Prime screens (MAIN_*, SUB_*) are left out: they are the towers, named already.
+  const MAP_MINE = '#ffc83d', MAP_BOARD = '#ff5fa2';
+  function mapBoards() {
+    const me = hooks.actorId?.() || '';
+    const out = [];
+    for (const b of world.billboards || []) {
+      if (!boardActive(b) || isPrimeSlot(b.slot_id)) continue;
+      const c = hooks.slotCard?.(b.slot_id);
+      if (!Number.isFinite(c?.x) || !Number.isFinite(c?.z) || !insideLoop(c.x, c.z, 0)) continue;
+      out.push({ slot: b.slot_id, x: c.x, z: c.z, mine: !!me && b.holder_id === me, name: slotName(b.slot_id), who: b.holder_name || '' });
+    }
+    return out;
+  }
+  // The guide to one board: the destination pill (name, distance, 자동으로 가기) and the cyan beam, the same as 길안내 elsewhere.
+  function guideBoard(slot, { quiet = false, mine } = {}) {
+    if (!slot || isPrimeSlot(slot)) return false;
+    const c = hooks.slotCard?.(slot);
+    if (!Number.isFinite(c?.x) || !Number.isFinite(c?.z) || !insideLoop(c.x, c.z, 0)) return false;
+    const own = mine ?? (() => { const b = boardById(slot); return !!b && b.holder_id === hooks.actorId?.(); })();
+    const name = own ? `내 전광판 · ${slotName(slot)}` : slotName(slot);
+    const at = hooks.slotFront?.(slot) || { x: c.x, z: c.z }; // in front of the face, where walking arrives
+    hooks.setWaypoint?.({ x: at.x, z: at.z, name });
+    if (!quiet) note(`${name} 길안내를 켰어요 · 하늘색 빛기둥을 따라가거나 자동으로 가기를 누르세요`, 'ok', null, { key: 'board-guide' });
+    return at;
+  }
   function clampLoopView(view, w, h) {
     const pad = 20;
     const worldW = LOOP.x1 - LOOP.x0 + pad * 2, worldH = LOOP.z1 - LOOP.z0 + pad * 2;
@@ -5923,10 +5986,13 @@ export function createUI(root, hooks) {
       const view = { cx: focus?.x ?? d0?.me?.x ?? 0, cz: focus?.z ?? d0?.me?.z ?? 0, scale: 0.75 * dprM };
       const MIN = 0.35 * dprM, MAX = 8 * dprM;
       let drag = null, raf = 0, sig = '';
+      // The boards are read again once a second, not every frame (a board lit or ended meanwhile shows within the second).
+      let boards = mapBoards(), boardsAt = performance.now();
       const draw = () => {
         raf = requestAnimationFrame(draw);
         clampLoopView(view, cv.width, cv.height);
         const d = hooks.minimap?.();
+        if (performance.now() - boardsAt > 1000) { boards = mapBoards(); boardsAt = performance.now(); }
         // 순간이동 and 지우기 act on a destination: they show only while there is one (they lay on the map's labels for nothing).
         for (const b of zoomBtns.querySelectorAll('.wide')) { if (b.hidden !== !d?.waypoint) b.hidden = !d?.waypoint; }
         const ui = dprM * Math.max(0.9, Math.min(1.5, 1));
@@ -5934,7 +6000,7 @@ export function createUI(root, hooks) {
         if (s !== sig) { sig = s; drawBase(base.getContext('2d'), base.width, base.height, view, { labels: true, ui, plots: d?.plots }); }
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.drawImage(base, 0, 0);
-        drawOverlay(g, cv.width, cv.height, view, d, { taxis: true, ui });
+        drawOverlay(g, cv.width, cv.height, view, d, { taxis: true, ui, boards });
       };
       const toWorld = (ev) => {
         const r = cv.getBoundingClientRect();
@@ -5986,11 +6052,26 @@ export function createUI(root, hooks) {
         drag = null;
         if (!click) return;
         const p = toWorld(e);
+        // A tap on a board's mark (within 14 px) guides to that board, by its name.
+        const hitR = 14 * dprM / view.scale;
+        let hit = null, hitD = hitR * hitR;
+        for (const b of boards) { const dd = (b.x - p.x) ** 2 + (b.z - p.z) ** 2; if (dd <= hitD || (b.mine && !hit && dd <= hitD * 1.6)) { hit = b; hitD = dd; } }
+        if (hit) { pickBoard(hit); return; }
+        wayBoard = null;
         if (!insideLoop(p.x, p.z, 0)) { note('울타리 밖으로는 갈 수 없어요', 'err'); return; }
         if (!hooks.onLand?.(p.x, p.z)) { note('강 위에는 표시할 수 없어요', 'err'); return; }
         hooks.setWaypoint({ x: p.x, z: p.z });
         sfx.click();
         note('목적지를 표시했어요 · 순간이동 버튼으로 바로 갈 수 있어요', 'ok');
+      };
+      // The board a destination was set to from this map: 순간이동 then puts the avatar in front of it (goToSlot), not on its wall.
+      let wayBoard = null;
+      const pickBoard = (b) => {
+        const at = guideBoard(b.slot, { quiet: true, mine: b.mine });
+        if (!at) return;
+        wayBoard = { slot: b.slot, x: at.x, z: at.z };
+        sfx.click();
+        note(`${b.mine ? '내 전광판' : `${b.who ? `${b.who}님의 ` : ''}전광판`} · ${b.name} · 길안내를 켰어요. 순간이동으로 바로 갈 수도 있어요`, 'ok', null, { key: 'board-guide' });
       };
       cv.addEventListener('pointerup', up);
       cv.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); pinch = null; drag = null; });
@@ -6003,14 +6084,26 @@ export function createUI(root, hooks) {
           const d = hooks.minimap?.();
           if (!d?.waypoint) { note('먼저 지도를 눌러 목적지를 정하세요', 'err'); return; }
           if (!insideLoop(d.waypoint.x, d.waypoint.z, 0)) { note('울타리 밖으로는 갈 수 없어요', 'err'); return; }
-          hooks.teleport(d.waypoint.x, d.waypoint.z);
+          const atBoard = wayBoard && Math.abs(wayBoard.x - d.waypoint.x) < 0.01 && Math.abs(wayBoard.z - d.waypoint.z) < 0.01;
+          if (atBoard && hooks.goToSlot?.(wayBoard.slot)) hooks.setWaypoint(null); // there: in front of it, facing it, nothing left to guide
+          else hooks.teleport(d.waypoint.x, d.waypoint.z);
           closeSheet();
           sfx.fanfare();
           note('순간이동 완료!', 'ok');
         } }, icon('bolt'), h('span', { text: '순간이동' })),
         h('button', { type: 'button', class: 'wide', 'aria-label': '목적지 지우기', title: '목적지 지우기', onclick: () => hooks.setWaypoint(null) }, icon('pinOff'), h('span', { text: '지우기' })));
       wrap.append(zoomBtns);
-      const chips = h('div', { class: 'quick' }, ...[starQuick(), ...QUICK].filter(Boolean).map(q => h('button', { type: 'button', onclick: () => {
+      // 내 전광판 leads the chips while I have a lit board (the first one; a second tap goes to the next).
+      let mineAt = 0;
+      const mineChip = boards.some((b) => b.mine) ? h('button', { type: 'button', class: 'mine', onclick: () => {
+        const mine = mapBoards().filter((b) => b.mine);
+        if (!mine.length) { note('지금 켜진 내 전광판이 없어요', 'err'); return; }
+        const b = mine[mineAt++ % mine.length];
+        view.cx = b.x; view.cz = b.z; view.scale = Math.max(view.scale, 2.2 * dprM);
+        pickBoard(b);
+      } }, ...withIcon('board', '내 전광판')) : null;
+      const chips = h('div', { class: 'quick' }, mineChip, ...[starQuick(), ...QUICK].filter(Boolean).map(q => h('button', { type: 'button', onclick: () => {
+        wayBoard = null;
         if (!insideLoop(q.x, q.z, 0)) return;
         view.cx = q.x; view.cz = q.z; view.scale = Math.max(view.scale, 0.9 * dprM);
         hooks.setWaypoint({ x: q.x, z: q.z, name: q.ko });
@@ -6024,6 +6117,7 @@ export function createUI(root, hooks) {
       host.append(
         howTo,
         chips, wrap, h('div', { class: 'legend' },
+        h('span', null, '📺 내 전광판'), h('span', null, h('i', { class: 'sq', style: { background: MAP_BOARD } }), '켜진 전광판 · 누르면 길안내'),
         h('span', null, '🔴 TKTS'), h('span', null, '🐟 붕어빵'), h('span', null, '🥠 포춘 분수'), h('span', null, '💍 황금 링'), h('span', null, '💃 K-POP 스테이지'), h('span', null, '🏗️ 위시 스트리트'), h('span', null, '🚕 택시 승강장'),
         h('span', null, h('i', { style: { background: '#ffc21a' } }), '택시'), h('span', null, h('i', { style: { background: '#3fe6ff' } }), '목적지'),
         h('a', { class: 'osm', href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener', text: '© OpenStreetMap contributors' })));
@@ -6521,12 +6615,19 @@ export function createUI(root, hooks) {
     // One short line at the top of the screen (index.html .stay-lounge): what is on, and what it has paid so far.
     if (on) setIconText(loungeEl, 'coffee', `전광판 관람 중 · 관람 포인트 +${loungeN}`);
   }
-  function questBump(key) {
+  // board: the cheer's board ('STREET_31', or 'g:<id>' a gift board; main.js cheerTake). 전광판 3곳 응원 counts each board once a day, as the room
+  // does (worker.js cheerLand 'qb:'), so the row and the server's QUEST agree. No board known (an answer that matched no cheer sent): counted.
+  function questBump(key, board = '') {
     const d = today();
     const need = { cheer: 3 }[key];
     if (!need) return;
     d.qPaid = d.qPaid || {};
     if (d.qPaid[key]) return;
+    if (key === 'cheer' && board) {
+      const seen = cheeredToday(d);
+      if (seen.includes(String(board))) { note('이 전광판은 오늘 이미 셌어요 · 다른 전광판을 응원하면 할 일이 올라가요', '', null, { key: 'cheer-same' }); return; }
+      d.cb = [...seen, String(board)].slice(-60);
+    }
     d[key] = (d[key] || 0) + 1;
     saveDay(d);
     // The claim goes out before the list repaints: the finished row's notice then knows a pay is on its way and waits for it.
@@ -6613,7 +6714,12 @@ export function createUI(root, hooks) {
     openPrime: (slot) => teamUi().openPrime(slot),
     closeSheets: () => closeSheet(),
     // A board of mine was just claimed (main.js): the week's record and the home-screen card's "something meaningful".
-    noteClaim() { a2hs.act.claim = true; wkWrite(recapClaim(recall(RECAP_KEY, null))); },
+    // slot: the board just put up. Its guide goes on (quiet: the claim's own celebration is on screen), and one line says where to find it
+    // later (2026-12-04 2인 테스트: "어디에 건지 모르겠다" right after putting one up).
+    noteClaim(slot) {
+      a2hs.act.claim = true; wkWrite(recapClaim(recall(RECAP_KEY, null)));
+      if (slot && guideBoard(slot, { quiet: true, mine: true })) note(`${josa(slotName(slot), '에', '에')} 걸었어요 · 지도(M)의 📺 내 전광판과 하늘색 빛기둥이 그 자리예요`, 'ok', () => openMap(hooks.slotCard?.(slot)), { key: 'board-guide' });
+    },
     balloon(hp, wait) {
       balloonHp = hp;
       if (!(hp > 0)) { balloonWait = wait || 25000; balloonWaitAt = Date.now(); }

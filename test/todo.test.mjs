@@ -20,7 +20,7 @@ describe('the list', () => {
   it('labels and right-hand values are the spec table', () => {
     const l = todoList({ ...base, team: { has: true, done: false } });
     assert.deepEqual(l.map((r) => [r.label, r.value]), [
-      ['출석', '+12'], ['전광판 응원 3번', '+45'], ['소원 한 줄 걸기', '+15'], ['소원에 하트 1개', '+15'], ['우리 팀 응원하기', '팀 기록'],
+      ['출석', '+12'], ['전광판 3곳 응원', '+45'], ['소원 한 줄 걸기', '+15'], ['소원에 하트 1개', '+15'], ['우리 팀 응원하기', '팀 기록'],
     ]);
     assert.equal(todoList({ ...base, team: { has: false, done: false } })[4].label, '응원 팀 고르기');
     assert.equal(TODO.cheerPts, 15 + 30, 'the first cheer pays 15 (BONUS mission), the third 30 (QUEST cheer): nothing new');
@@ -29,10 +29,10 @@ describe('the list', () => {
     const l = todoList({ ...base, team: false });
     assert.equal(l[0].done, true);
     assert.equal(l[1].done, false);
-    assert.equal(l[1].label, '전광판 응원 3번', 'no (0/3) before the first cheer');
-    assert.equal(todoList({ ...base, cheer: 2, team: false })[1].label, '전광판 응원 3번 (2/3)');
+    assert.equal(l[1].label, '전광판 3곳 응원', 'no (0/3) before the first cheer');
+    assert.equal(todoList({ ...base, cheer: 2, team: false })[1].label, '전광판 3곳 응원 (2/3)');
     assert.equal(todoList({ ...base, cheer: 3, team: false })[1].done, true);
-    assert.equal(todoList({ ...base, cheer: 9, team: false })[1].label, '전광판 응원 3번');
+    assert.equal(todoList({ ...base, cheer: 9, team: false })[1].label, '전광판 3곳 응원');
     assert.equal(todoList({ ...base, cheer: 1, cheerDone: true, team: false })[1].done, true, 'the server said qc');
   });
   it('the team row is done only for my team\'s cheer on record', () => {
@@ -65,11 +65,11 @@ describe('the cheer row with nothing to cheer (cheerOpen false)', () => {
     const l = todoList(wait), r = l[1];
     assert.deepEqual(ids(l), ['attend', 'cheer', 'wish', 'heart']);
     assert.deepEqual([r.wait, r.why, r.value, r.pts, r.done, r.known], [true, TODO_TEXT.cheerWait, '+45', TODO.cheerPts, false, false]);
-    assert.equal(TODO_TEXT.cheerWait, '지금은 응원할 전광판이 없어요');
+    assert.equal(TODO_TEXT.cheerWait, '지금은 새로 응원할 남의 전광판이 없어요');
     assert.deepEqual(todoProgress(l), { n: 1, N: 3, all: false, frac: 1 / 3 });
     assert.equal(todoNext(l).id, 'wish');
     assert.equal(todoSnap(l).cheer, null, 'no notice can come from a waiting row');
-    assert.equal(todoList({ ...wait, cheer: 2 })[1].label, '전광판 응원 3번 (2/3)', 'cheers already landed today still show');
+    assert.equal(todoList({ ...wait, cheer: 2 })[1].label, '전광판 3곳 응원 (2/3)', 'cheers already landed today still show');
   });
   it('does not block all done; a row already done stays done and counted', () => {
     const l = todoList({ ...wait, wish: true, heart: true });
@@ -134,15 +134,15 @@ describe('words', () => {
   const l = todoList({ ...base, cheer: 3, wish: true, team: { has: true, done: false } });
   it('a row with the points that arrived, a row without, the last row', () => {
     assert.equal(itemNote(l[2], todoNext(l), 15), '✓ 소원 한 줄 걸기 · +15 포인트 · 다음: 소원에 하트 1개');
-    assert.equal(itemNote(l[1], l[2], 45), '✓ 전광판 응원 3번 · +45 포인트 · 다음: 소원 한 줄 걸기');
-    assert.equal(itemNote(l[1], l[2]), '✓ 전광판 응원 3번 · 다음: 소원 한 줄 걸기', 'no pay arrived: no points (test/review2-hud.test.mjs 2)');
+    assert.equal(itemNote(l[1], l[2], 45), '✓ 전광판 3곳 응원 · +45 포인트 · 다음: 소원 한 줄 걸기');
+    assert.equal(itemNote(l[1], l[2]), '✓ 전광판 3곳 응원 · 다음: 소원 한 줄 걸기', 'no pay arrived: no points (test/review2-hud.test.mjs 2)');
     const team = todoList({ ...base, team: { has: true, done: true } })[4];
     assert.equal(itemNote(team, l[3]), '✓ 우리 팀 응원하기 · 다음: 소원에 하트 1개');
     assert.equal(itemNote(l[3], null, 15), '✓ 소원에 하트 1개 · +15 포인트');
     assert.equal(allNote(4), '🎉 오늘 할 일을 다 했어요 · 출석 4일');
   });
   it('the next day\'s attendance line', () => {
-    assert.equal(attendNote(3, 15, l[1]), '출석 3일 · +15 포인트 · 다음: 전광판 응원 3번');
+    assert.equal(attendNote(3, 15, l[1]), '출석 3일 · +15 포인트 · 다음: 전광판 3곳 응원');
     assert.equal(attendNote(1, 10, null), '출석 1일 · +10 포인트');
   });
   it('the foot line before and after', () => {
@@ -175,7 +175,7 @@ describe('the phone pill', () => {
   });
   it('(2) rows left: 할 일 n/N · next', () => {
     const p = pillPlan({ known: true, held: 0, freeOpen: false, goal: '다음 목표: 건물 앞 전광판까지 400포인트', list: open });
-    assert.deepEqual(p, { kind: 'todo', text: '할 일 1/4 · 전광판 응원 3번', tag: '할 일', rest: '1/4 · 전광판 응원 3번' });
+    assert.deepEqual(p, { kind: 'todo', text: '할 일 1/4 · 전광판 3곳 응원', tag: '할 일', rest: '1/4 · 전광판 3곳 응원' });
     assert.equal(pillPlan({ known: true, held: 1, freeOpen: true, goal, list: open }).kind, 'todo', 'a board held: the free slot is no longer first');
   });
   it('(3) all done: the done line for that session, the goal after', () => {

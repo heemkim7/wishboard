@@ -222,7 +222,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .verified { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 4px; padding: 0 4px; border-radius: var(--r); background: var(--ok); color: var(--bg); font: 800 12px/1 var(--font); font-style: normal; }
   .profile .name .verified { margin-left: 6px; }
   .guestwarn { pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r); background: var(--surface-hud); border: 1px solid var(--line); }
-  .guestwarn p { margin: 0; flex: 1; font-size: 12px; font-weight: 700; line-height: 1.35; color: var(--danger); }
+  .guestwarn p { margin: 0; flex: 1; font-size: 12px; font-weight: 700; line-height: 1.35; color: var(--text-2); } /* not --danger: nothing is failing, it says where the record is */
   .guestwarn .btn { height: 32px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
   .agree { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--muted); }
   .agree input { margin-top: 3px; }
@@ -387,6 +387,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .mapzoom button:last-child { font-size: 12px; }
   .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: 12px; font-weight: 700; color: var(--muted); align-items: center; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .legend i.sq { border-radius: 2px; }
   .legend .tip { margin-left: auto; color: var(--muted); }
   .legend .osm { color: var(--muted); font-size: 12px; text-decoration: none; }
   /* The quick-jump row scrolls sideways and fades at its right end, which says there is more to scroll to. */
@@ -394,6 +395,8 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .quick::-webkit-scrollbar { display: none; }
   .quick button { position: relative; flex: none; height: 32px; padding: 0 12px; border-radius: var(--r); font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap; }
   .quick button:hover { border-color: var(--line-strong); color: var(--text); }
+  /* 내 전광판 (ui.js mineChip): the map's gold pin colour, so the chip and the pin read as one thing. */
+  .quick button.mine { color: #1a1200; background: #ffc83d; border-color: #ffc83d; }
   .place { margin: 4px 0 12px; padding: 12px 14px; border-radius: var(--r); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; background: var(--surface-2); border: 1px solid var(--line); }
   .place .where { flex: 1 1 260px; min-width: 0; }
   .place .where b { display: block; font-size: 15px; font-weight: 800; color: var(--text); }

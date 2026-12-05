@@ -223,6 +223,31 @@ describe('a cheer reaches the board holder', { concurrency: false }, () => {
     } finally { done(); }
   });
 
+  // The owner's decision (2026-12-05, "서로 다른 전광판만"): the cheer quest counts different boards, so one fan cheering one board three
+  // times does not finish it (2026-12-04 playtest, issue B); two more boards do.
+  it('the cheer quest pays on three different boards, not three cheers on one', async () => {
+    const { clock, done } = setup();
+    try {
+      const { PAY } = await import('../balance.js');
+      const env = makeEnv(IsoRoom), { guest, post } = harness(env), A = await guest();
+      const room = env.room(SQ).do, fan = sock(room, 'guest:fan');
+      clock.to(Date.parse('2027-12-01T15:30:00Z'));
+      for (const s of ['STREET_1', 'STREET_2', 'STREET_3']) assert.equal((await post('/rt/claim-billboard', CLAIM(s), A.token)).status, 200);
+      const quests = () => fan.sent.filter((m) => m.t === 'PAY' && m.kind === 'quest');
+      const qc = () => room.ctx.storage.sql.exec("select v from ag where uid = 'guest:fan' and k = 'qc'").one().v;
+      for (let i = 0; i < 3; i++) { clock.add(PAY.cheer.gapMs); assert.equal((await cheer(room, fan, 'STREET_1')).amount, PAY.cheer.base); }
+      assert.equal(qc(), 1, 'one board, counted once');
+      await say(room, fan, { t: 'QUEST', key: 'cheer' });
+      assert.deepEqual(quests(), [], 'the client asking does not pay it');
+      clock.add(PAY.cheer.gapMs); await cheer(room, fan, 'STREET_2');
+      assert.deepEqual(quests(), []);
+      clock.add(PAY.cheer.gapMs); await cheer(room, fan, 'STREET_3');
+      assert.equal(qc(), 3);
+      await say(room, fan, { t: 'QUEST', key: 'cheer' });
+      assert.deepEqual(quests(), [{ t: 'PAY', kind: 'quest', amount: PAY.quest.cheer, key: 'cheer' }]);
+    } finally { done(); }
+  });
+
   // 응원 포인트 for cheering are capped per KST day (PAY.cheer.perDay); the cheer itself still lands after that: the holder's inbox, the count and
   // the cheer quest go on, only the points stop (answer why 'full'). More than PAY.cheer.perHour cheers in a clock hour are refused ('cap').
   it('pays a flat 4 for each cheer up to PAY.cheer.perDay a day; after that the cheer lands and pays nothing', async () => {
@@ -242,7 +267,7 @@ describe('a cheer reaches the board holder', { concurrency: false }, () => {
       assert.deepEqual(pays.slice(0, PAY.cheer.perDay).map((p) => p.amount), Array(PAY.cheer.perDay).fill(PAY.cheer.base));
       assert.deepEqual(pays.slice(PAY.cheer.perDay), [{ t: 'PAY', kind: 'cheer', amount: 0, why: 'full' }, { t: 'PAY', kind: 'cheer', amount: 0, why: 'full' }]);
       assert.equal(inboxOf(a).length, PAY.cheer.perDay + 2, 'every cheer reached the holder');
-      assert.equal(room.ctx.storage.sql.exec("select v from ag where uid = 'guest:fan' and k = 'qc'").one().v, PAY.cheer.perDay + 2, 'the cheer quest counts them all');
+      assert.equal(room.ctx.storage.sql.exec("select v from ag where uid = 'guest:fan' and k = 'qc'").one().v, 3, 'the cheer quest counts the three different boards, not every cheer ("서로 다른 전광판만", 2026-12-05)');
       // the hour cap still refuses the cheer itself
       const hour = [];
       clock.add(36e5);

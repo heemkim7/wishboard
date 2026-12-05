@@ -457,6 +457,7 @@ const ui = createUI(document.getElementById('ui'), {
     ui.setPeople(1, ch);
   },
   slotCard: (id) => world?.slotCard(id),
+  slotFront: (id) => world?.slotFront?.(id) || null,
   openGift: () => openGiftFromCard(),
   openGiftMaker: () => giftUi?.open(), // 오늘 할 일's week suggestion: the maker the 🎁 button opens (no tutorial step, no welcome_cta)
   todoCard: (card) => todoCard(card),
@@ -467,6 +468,8 @@ const ui = createUI(document.getElementById('ui'), {
   minimap: () => world?.minimap(),
   hud: () => world?.hud(),
   setWaypoint: (p) => world?.setWaypoint(p),
+  // The big map's 순간이동 to a board (ui.js wayBoard): in front of it, facing it (the deep links' local teleport). null: off the map.
+  goToSlot: (slot) => world?.goToSlot?.(slot) || null,
   teleport: (x, z) => {
     if (!insideLoop(Number(x), Number(z), 0)) { ui.note('울타리 밖으로는 갈 수 없어요', 'err'); return; }
     world?.teleport(x, z);
@@ -874,6 +877,7 @@ function cheer(slot, phraseId) {
   if (wait > 0) { ui.note(`다음 응원까지 ${Math.ceil(wait / 1000)}초`, '', null, { key: 'cheer-wait' }); return; }
   if (!net.ch?.raw?.(msg)) { ui.note('광장 서버에 연결되면 응원이 기록됩니다', 'err', null, { key: 'offline' }); return; }
   cheerAt.set(slot, Date.now());
+  cheerSent.push({ key: slot, at: Date.now() });
   world?.cheerAt?.(slot);
   trackEvent('wish_cheer', { slot });
   paintCrown();
@@ -881,6 +885,16 @@ function cheer(slot, phraseId) {
   ui.sfx.hit();
 }
 const cheerAt = new Map();
+// Which board each cheer answer is about (전광판 3곳 응원 counts boards, ui.js questBump): the room answers every cheer once, in the order sent, and a
+// lit board's answer carries no slot. A gift board's answer has g. Entries older than 20 s are dropped (an answer that never came).
+const cheerSent = [];
+function cheerTake(m) {
+  const now = Date.now();
+  while (cheerSent.length && now - cheerSent[0].at > 20000) cheerSent.shift();
+  const want = m?.g ? 'g:' + m.g : '';
+  const i = cheerSent.findIndex((e) => (want ? e.key === want : !e.key.startsWith('g:')));
+  return i < 0 ? '' : cheerSent.splice(i, 1)[0].key;
+}
 // 선물 전광판 응원 (worker.js Room.cheerGift): the same gap per board as a lit board's (key 'g:<id>'), the same notes. The server decides
 // whether it counts (up now, past its reveal, not my own); its answer is the PAY every cheer gets (net.on('pay')).
 function cheerGift(id, slot, phraseId) {
@@ -891,6 +905,7 @@ function cheerGift(id, slot, phraseId) {
   if (wait > 0) { ui.note(`다음 응원까지 ${Math.ceil(wait / 1000)}초`, '', null, { key: 'cheer-wait' }); return; }
   if (!net.ch?.raw?.(msg)) { ui.note('광장 서버에 연결되면 응원이 기록됩니다', 'err', null, { key: 'offline' }); return; }
   cheerAt.set(key, Date.now());
+  cheerSent.push({ key, at: Date.now() });
   if (slot) world?.cheerAt?.(slot);
   trackEvent('gift_cheer', { slot: String(slot || '') }); // its own name: wish_cheer is a lit board's cheer
   ui.note(`🙏 ${CHEER_PHRASES[msg.p - 1]}`, 'ok', null, { key: 'cheer-sent' });
@@ -1135,7 +1150,7 @@ async function claim(payload) {
     // The profile pull that reports starter use comes later; without this the free-slot toast would offer a second one.
     if (mode === 'starter') state.starterUsed = true;
     if (mode !== 'edit') celebrateClaim(res.data.slot_id || payload?.slot_id, mode === 'starter' || mode === 'claim');
-    if (mode === 'starter' || mode === 'claim') ui.noteClaim?.(); // the week's record (recap.js) and the home-screen card (install.js)
+    if (mode === 'starter' || mode === 'claim') ui.noteClaim?.(res.data.slot_id || payload?.slot_id); // the week's record (recap.js) and the home-screen card (install.js)
     ui.promptLink?.('own');
   }
   return res;
@@ -1687,9 +1702,10 @@ const capTold = new Set();
 // link visits of the day; 'soon' too early; 'dark' / 'wait' a cheer that cannot land.
 net.on('pay', (m) => {
   if (m?.why === 'off') return;
+  if (m?.kind === 'cheer' && m.why && m.why !== 'full') cheerTake(m); // refused: that cheer's board leaves the queue uncounted
   if (m?.why === 'full') {
     if (m.kind === 'lounge') loungeFull = true;
-    if (m.kind === 'cheer') ui.quest?.('cheer'); // the cheer landed: it still counts toward today's cheer mission and quest
+    if (m.kind === 'cheer') ui.quest?.('cheer', cheerTake(m)); // the cheer landed: it still counts toward today's cheer mission and quest
     if (!capTold.has('full:' + m.kind)) { capTold.add('full:' + m.kind); ui.note(m.kind === 'cheer' ? '오늘 받을 수 있는 응원 포인트는 다 받았어요. 응원은 그대로 전해져요' : '오늘 받을 수 있는 관람 포인트는 다 받았어요', 'err'); }
     return;
   }
@@ -1712,9 +1728,9 @@ net.on('pay', (m) => {
   const got = creditNow(m?.amount, countsAsActivity(m?.kind));
   if (m?.kind === 'lounge' && got) { loungeSum += got; ui.lounge(true, loungeSum); }
   if (m?.kind === 'shot' && got) { ui.noteShot?.(); ui.note(`공유 +${got} 포인트`, 'ok'); }
-  if (m?.kind === 'cheer' && got) { ui.quest?.('cheer'); ui.note(`응원 +${got} 포인트`, 'ok', null, { key: 'cheer-paid' }); }
+  if (m?.kind === 'cheer' && got) { ui.quest?.('cheer', cheerTake(m)); ui.note(`응원 +${got} 포인트`, 'ok', null, { key: 'cheer-paid' }); }
   if (m?.kind === 'click' && got) ui.note(`링크 방문 +${got} 포인트`, 'ok');
-  if (m?.kind === 'quest' && got) ui.markQuest?.(m.key, got); // 오늘 할 일's '✓ 전광판 응원 3번 · +N 포인트 …' waits for this (ui.js renderTodo)
+  if (m?.kind === 'quest' && got) ui.markQuest?.(m.key, got); // 오늘 할 일's '✓ 전광판 3곳 응원 · +N 포인트 …' waits for this (ui.js renderTodo)
   if (m?.kind === 'mission' && got) ui.markDaily?.(got);
   if (m?.kind === 'hello') { keep('kts_hello', '1'); if (got) ui.note(`첫 방문 +${got} 포인트`, 'ok'); }
   if (m?.kind === 'attend') {
@@ -1739,7 +1755,9 @@ net.on('inbox', (m) => {
     // Seen live, only when the line could be seen: its stored copy (no id on the socket) will not come back in 다녀간 사이.
     const key = liveSeeable(!!ui.isNewbie?.(), document.visibilityState) ? liveKey(m, Date.now()) : '';
     if (key) keep(INBOX_LIVE_KEY, JSON.stringify(liveSeenAdd(readJson(INBOX_LIVE_KEY, []), key)));
-    liveNews = [{ kind: m.kind, slot_id: m.slot_id, phrase: m.phrase, from_name: m.from_name, from: m.from, at: nowMs() }, ...liveNews].slice(0, 10);
+    liveNews = [{ kind: m.kind, slot_id: m.slot_id, phrase: m.phrase, from_name: m.from_name, from: m.from, n: m.n, at: nowMs() }, ...liveNews].slice(0, 10);
+    // A heart on my wish: its count on my card and on the boards goes up now, not at the next wish read.
+    if (m.kind === 'heart' && state.wish.mine) { const n = Math.max(0, Math.floor(Number(m.n)) || 0); if (n > (state.wish.mine.hearts || 0)) { patchWish(state.wish.mine.id, { hearts: n }); paintWish(); } }
   }
   const reply = m?.kind === 'cheer' && m.from && m.slot_id ? { slot: m.slot_id, to: m.from } : '';
   if (line) ui.setNextLine(line, reply);
@@ -1864,7 +1882,14 @@ net.onWorldUpdate((ev) => {
   const prev = ev?.kind === 'BILLBOARD' && ev.data ? state.billboards.find(b => b.slot_id === ev.data.slot_id) : null;
   const sameHold = !!prev && !!prev.holder_id && prev.holder_id === ev.data.holder_id && Number(prev.current_bid) === Number(ev.data.current_bid);
   const sameClaim = sameHold && String(prev.expires_at) === String(ev.data.expires_at) && String(prev.lit_until || '') === String(ev.data.lit_until || '');
-  if (ev?.kind === 'BILLBOARD' && ev.data) upsert(state.billboards, 'slot_id', ev.data);
+  if (ev?.kind === 'BILLBOARD' && ev.data) {
+    upsert(state.billboards, 'slot_id', ev.data);
+    // The room's cheer count and lines are kept here (state.cheers / notes, CHEER_HIT), not in the board's row: a row from the database
+    // (or a replayed one) must not put the board's 응원 back to 0 (2026-12-04 2인 테스트: 응원 1 → 다시 열면 0 → 다음 응원에 2).
+    const row = state.billboards.find((b) => b.slot_id === ev.data.slot_id);
+    if (row && state.cheers[row.slot_id]) row.cheers = Math.max(Math.floor(Number(row.cheers)) || 0, state.cheers[row.slot_id]);
+    if (row && state.notes[row.slot_id]) row.notes = state.notes[row.slot_id];
+  }
   if (ev?.kind === 'PLOT' && ev.data) upsert(state.plots, 'plot_id', ev.data);
   ui.setWorld(state);
   if (ev?.kind === 'BILLBOARD') markMine();

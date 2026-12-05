@@ -73,7 +73,7 @@ describe('the notices: one keyed line per row finished, the next row as its tap'
     t.api.renderTodo();
     assert.deepEqual(t.notes(), [], 'the wish was posted before: no notice');
     t.d.cheer = 3; t.api.renderTodo();
-    assert.deepEqual(t.notes(), [['note', '✓ 전광판 응원 3번 · 다음: 소원에 하트 1개', 'ok', 'function', 'todo']]); // no QUEST claim went out here: no points (test/review2-hud.test.mjs 2)
+    assert.deepEqual(t.notes(), [['note', '✓ 전광판 3곳 응원 · 다음: 소원에 하트 1개', 'ok', 'function', 'todo']]); // no QUEST claim went out here: no points (test/review2-hud.test.mjs 2)
     assert.deepEqual(t.calls.filter((c) => c[0] === 'sfx'), [['sfx', 'todo']]);
     assert.deepEqual(t.events(), [['todo_done', { kind: 'cheer' }]]);
   });
@@ -244,8 +244,8 @@ describe('the pays and their words', () => {
   });
   it('a cheer row walks to the nearest lit board of someone else', () => {
     const fn = body(ui, '  function guideQuest(key) {');
-    assert.match(body(ui, '  function cheerBoards() {'), /boardActive\(b\) && \(!me \|\| b\.holder_id !== me\)/);
-    assert.match(fn, /const rows = cheerBoards\(\);/);
+    assert.match(body(ui, '  function cheerBoards({ fresh = false } = {}) {'), /boardActive\(b\) && \(!me \|\| b\.holder_id !== me\)/);
+    assert.match(fn, /const rows = cheerBoards\(\{ fresh: true \}\);/);
     assert.doesNotMatch(fn, /world\.billboards/, 'no fallback to every slot (an empty one takes no cheer)');
     assert.match(fn, /hooks\.setWaypoint\?\.\(\{ \.\.\.best, auto: true \}\);/);
     assert.match(fn, /if \(key === 'team'\) \{ openTribeSheet\(\); return; \}/);
@@ -257,7 +257,7 @@ describe('the pays and their words', () => {
     const lit = (slot, holder) => ({ slot_id: slot, holder_id: holder, lit_until: new Date(NOW + H).toISOString() });
     const POS = { STREET_20: { x: 1, z: 1 }, STREET_3: { x: 2, z: 2 }, STREET_40: { x: 90, z: 90 }, STREET_9: { x: 5, z: 5 }, STREET_31: { x: 30, z: 30 }, PLOT_7: { x: 3, z: 3 } };
     // gifts: hooks.giftScreens ({ slot, id }); mine: kts_gmine (ids made on this device); no: the ids the room refused this visit (giftNoCheer).
-    function guide(billboards, { me = 'me', ready = true, gifts = [], mine = [], no = [] } = {}) {
+    function guide(billboards, { me = 'me', ready = true, gifts = [], mine = [], no = [], cb = [] } = {}) {
       const calls = [];
       const ctx = {
         TODO_TEXT: TODO_MOD.TODO_TEXT, PAY: { cheer: { base: 4 } },
@@ -265,12 +265,12 @@ describe('the pays and their words', () => {
         recall: (k, d) => (k === 'kts_gmine' ? mine : d), giftNoCheer: new Set(no),
         hooks: { actorId: () => me, minimap: () => ({ me: { x: 0, z: 0 } }), slotCard: (id) => POS[id] || {}, setWaypoint: (w) => calls.push(['way', w]), giftScreens: () => gifts },
         note: (text, kind, tap, o) => calls.push(['note', text, kind, o?.key || '']),
-        openWish() {}, openTribeSheet() {}, openToday() {},
+        openWish() {}, openTribeSheet() {}, openToday() {}, today: () => ({ cb }),
       };
-      runInNewContext(`${body(ui, '  function boardActive(b) {')}\n${body(ui, '  function guideQuest(key) {')}\n${body(ui, '  function cheerBoards() {')}\n${ui.match(/  function cheerSignal\(\) \{[^\n]*\}/)[0]}\nthis.go = guideQuest; this.sig = cheerSignal;`, ctx);
+      runInNewContext(`${body(ui, '  function boardActive(b) {')}\n${body(ui, '  function guideQuest(key) {')}\n${body(ui, '  function cheerBoards({ fresh = false } = {}) {')}\n${ui.match(/  const cheeredToday = [^\n]*/)[0]}\n${ui.match(/  function cheerSignal\(\) \{[^\n]*\}/)[0]}\nthis.go = guideQuest; this.sig = cheerSignal;`, ctx);
       return { go: () => { ctx.go('cheer'); return JSON.parse(JSON.stringify(calls)); }, sig: () => ctx.sig() };
     }
-    const NONE = ['note', '지금은 켜진 남의 전광판도, 걸린 선물 전광판도 없어요. 누가 전광판을 켜거나 선물 전광판을 걸면 응원할 수 있어요', '', 'cheer-none'];
+    const NONE = ['note', '지금은 켜진 남의 전광판도, 걸린 선물 전광판도 없어요. 내 전광판은 내가 응원할 수 없어요. 친구가 전광판을 걸면 응원할 수 있어요', '', 'cheer-none'];
     it('only my own lit board and empty or dark slots: no waypoint, an honest note, and the row waits', () => {
       const g = guide([lit('STREET_20', 'me'), { slot_id: 'STREET_3' }, { slot_id: 'STREET_9', holder_id: 'x', lit_until: new Date(NOW - 1).toISOString() }]);
       assert.deepEqual(g.go(), [NONE]);
@@ -306,16 +306,30 @@ describe('the pays and their words', () => {
     it('the boards not in yet: the signal is null (the list does not say all done on it)', () => {
       assert.equal(guide([], { ready: false }).sig(), null);
     });
+    // The owner's decision (2026-12-05, "서로 다른 전광판만"): a board already counted today (kts_daily cb) is not walked to again.
+    it('a board already counted today is skipped for the next nearest one', () => {
+      const g = guide([lit('STREET_9', 'other'), lit('STREET_40', 'other')], { cb: ['STREET_9'] });
+      assert.deepEqual(g.go()[0], ['way', { x: 90, z: 90, name: '전광판', auto: true }]);
+      assert.equal(g.sig(), true);
+      const gift = guide([lit('STREET_9', 'other')], { cb: ['STREET_9'], gifts: [{ slot: 'STREET_31', id: 'ab12cd34' }] });
+      assert.deepEqual(gift.go()[0], ['way', { x: 30, z: 30, name: '선물 전광판', auto: true }]);
+      assert.equal(guide([], { cb: ['g:ab12cd34'], gifts: [{ slot: 'STREET_31', id: 'ab12cd34' }] }).sig(), false, 'a gift board counts by its id');
+    });
+    it('every board up now already counted today: no waypoint, a note that says different boards, and the row waits', () => {
+      const g = guide([lit('STREET_9', 'other'), lit('STREET_20', 'me')], { cb: ['STREET_9'] });
+      assert.deepEqual(g.go(), [['note', '켜진 남의 전광판은 오늘 다 응원했어요. 서로 다른 전광판 3곳이어야 해요. 다른 전광판이 켜지면 이어서 셀 수 있어요', '', 'cheer-none']]);
+      assert.equal(g.sig(), false);
+    });
   });
   it('the waiting cheer row on the card: dimmed, says why, not in n / N, not next; it comes back when a board lights up', () => {
     const t = harness({ daily: { wish: 1 }, cheerOpen: false });
     t.api.setTeamToday(false);
-    const row = () => t.rows.filter((n) => /^전광판 응원/.test(n.props['aria-label'])).pop();
+    const row = () => t.rows.filter((n) => /^전광판 3곳 응원/.test(n.props['aria-label'])).pop();
     const head = () => t.ctx.api.todoEl.kids[0];
     assert.match(row().props.class, /\bwait\b/);
     assert.doesNotMatch(row().props.class, /\bnext\b/);
-    assert.match(row().props['aria-label'], /지금은 응원할 전광판이 없어요/);
-    assert.match(row().text, /지금은 응원할 전광판이 없어요/);
+    assert.match(row().props['aria-label'], /지금은 새로 응원할 남의 전광판이 없어요/);
+    assert.match(row().text, /지금은 새로 응원할 남의 전광판이 없어요/);
     assert.match(head().props['aria-label'], /2 \/ 3/);
     assert.ok(t.rows.some((n) => /소원에 하트 1개/.test(n.props['aria-label']) && /\bnext\b/.test(n.props.class)), 'the heart is next');
     t.clear(); t.ctx.open = true; t.api.renderTodo();

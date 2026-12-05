@@ -3159,6 +3159,9 @@ void main(){
       const h = p.y < 14 ? '길에서 바로 보이는 높이' : p.y < 30 ? '중간 층' : '높은 층';
       return { title: kind, line: `원 타임스퀘어에서 ${dir} ${Math.round(Math.hypot(dx, dz))}m · ${h}`, x: p.x, y: p.y, z: p.z };
     },
+    // Where a guide to a board ends (ui.js guideBoard): the point 9 m out in front of its face, on the street, so walking there arrives
+    // (the board itself is on a wall, and the guide clears only within 7 m). null when the board is not on the map or that point is outside the fence.
+    slotFront(id) { const pose = slotPose(id, 18); return pose && insideLoop(pose.front.x, pose.front.z, 0) ? { x: pose.front.x, z: pose.front.z } : null; },
     frameBillboard,
     boardView: (id) => boards.get(id)?.data || null,
     setMonopoly(on) { boards.setShow?.(!!on); },
