@@ -1,7 +1,7 @@
 // The plate's green screen shows the board the maker designed (giftart.js paintGift: their card style).
 // A phone screen keeps a dark margin and rounded corners around that board. It fades in over the plate's flash.
-import { paintGift, themeOf } from './giftart.js?v=202611302349';
-import { realTheme } from './realrules.js?v=202611302349';
+import { paintGift, themeOf } from './giftart.js?v=202612052058';
+import { realTheme } from './realrules.js?v=202612052058';
 
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
 function rrect(g, x, y, w, h, r) {
