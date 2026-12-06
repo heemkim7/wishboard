@@ -95,7 +95,8 @@ describe('claimable iff the database has the row', () => {
     for (const id of NEW) assert.equal(isLateSlot(id), true, id);
     for (const id of SLOT_IDS.filter((x) => !NEW.includes(x))) assert.equal(isLateSlot(id), false, id);
     const sc = read('ts3d/screens.js'), art = read('ts3d/art.js');
-    assert.match(sc, /line2: soon \? '곧 열리는 자리' : '거리 쪽 큰 화면'/);
+    assert.match(sc, /line1: soon \? `\$\{n\}번 메인거리` : VACANT_CALL, line2: soon \? '곧 열리는 자리' : `\$\{n\}번 메인거리 · 거리 쪽 큰 화면`/);
+    assert.match(sc, /const VACANT_CALL = '여기에 내 전광판 걸기';/);
     assert.match(sc, /data: defaultData\(slotId, isLateSlot\(slotId\)\), real: false,/);
     assert.match(sc, /if \(row && \('holder_id' in row \|\| 'current_bid' in row\)\) b\.real = true;/);
     assert.match(art, /\? \(data\.soon \? '곧 열려요' : isPrime\(data\.slot_id\)/);

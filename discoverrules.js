@@ -18,6 +18,7 @@ export const SAMPLE_LABEL = '예시 · Wish Board';
 const WISH_ID = /^[0-9a-z]{10}$/, SLOT = /^[A-Z]+_[A-Z0-9_]+$/;
 const arr = (v) => (Array.isArray(v) ? v : []);
 const str = (v, n = 40) => Array.from(String(v ?? '').replace(/\s+/g, ' ').trim()).slice(0, n).join('');
+const kstToday = (now) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
 const ms = (v) => { const t = typeof v === 'number' ? v : Date.parse(String(v || '')); return Number.isFinite(t) ? t : 0; };
 
 /** { world, wishes, now } -> the items (any order): { kind, id, occ, th, chip, big, line, by, heat, at, view, page, heart, make }. */
@@ -42,8 +43,11 @@ export function discoverItems({ world = null, wishes = null, now = Date.now() } 
     const id = String(w?.id || '');
     if (!WISH_ID.test(id) || seen.has(id) || w.hidden || !str(w.txt)) continue;
     seen.add(id);
-    out.push({ kind: 'wish', id, occ: '', th: '', chip: '오늘의 소원', big: str(w.txt, 60), line: '', by: str(w.nick, 16) ? str(w.nick, 16) + '님의 소원' : '', heat: Math.max(0, Number(w.hearts) || 0), at: Number(w.at) || 0,
-      view: '/?wish=' + id, page: '/rt/w/' + id, heart: 'wish', make: '/gift' });
+    // A wish of an earlier day (the top list carries one, with its KST day) says so and takes no heart: the Worker hearts today's only
+    // (2026-12-06 retest P1-7: '오늘의 소원' on yesterday's wish, and its heart refused).
+    const past = /^\d{4}-\d{2}-\d{2}$/.test(String(w.day || '')) && String(w.day) !== kstToday(now);
+    out.push({ kind: 'wish', id, occ: '', th: '', chip: past ? '지난 소원' : '오늘의 소원', big: str(w.txt, 60), line: '', by: str(w.nick, 16) ? str(w.nick, 16) + '님의 소원' : '', heat: Math.max(0, Number(w.hearts) || 0), at: Number(w.at) || 0,
+      view: '/?wish=' + id, page: '/rt/w/' + id, heart: past ? '' : 'wish', make: '/gift' });
   }
   return out;
 }

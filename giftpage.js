@@ -118,9 +118,13 @@ async function token(mint = false) {
   return MINT;
 }
 // A POST with the token; a Turnstile check of `action` and one retry when the Worker asks for it (only while it is switched on).
+// A check that did not pass says what to do next (2026-12-06 retest P0-1: '잠시 뒤에 다시' left people at the end of the wizard).
+// What was written stays in the form, so the press can simply be made again.
+const HUMAN_NEXT = '적은 내용은 그대로 있어요. 잠시 뒤 다시 누르거나, 휴대폰 기본 브라우저(크롬·사파리)에서 열어 주세요.';
+const HUMAN_FAIL = '이 브라우저에서 사람 확인이 되지 않았어요. ' + HUMAN_NEXT;
 async function post(path, body, { mint = false, action = '' } = {}) {
   let tok = await token(mint);
-  if (!tok) return { ok: false, code: 'auth', error: '잠시 뒤에 다시 해 주세요. (손님 입장을 만들지 못했어요)' };
+  if (!tok) return { ok: false, code: 'auth', error: '손님 입장을 만들지 못했어요. ' + HUMAN_NEXT };
   const send = async (ts) => {
     try { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify(ts ? { ...body, ts } : body) }); return { status: r.status, d: await r.json().catch(() => ({})) }; }
     catch { return { status: 0, d: { ok: false, code: 'down', error: '연결이 끊겼어요. 다시 해 주세요.' } }; }
@@ -130,7 +134,7 @@ async function post(path, body, { mint = false, action = '' } = {}) {
   if (status === 401 && mint && tok.startsWith('g1.')) { ls.set('masil_gt', ''); tok = await token(true); if (!tok) return { ok: false, code: 'auth', error: '잠시 뒤에 다시 해 주세요.' }; ({ status, d } = await send('')); }
   if (status === 403 && d?.code === 'human' && action) {
     const ts = await human(String(d.site || ''), action);
-    if (!ts) return { ok: false, code: 'human', error: '사람인지 확인하지 못했어요. 잠시 뒤에 다시 해 주세요.' };
+    if (!ts) return { ok: false, code: 'human', error: HUMAN_FAIL };
     ({ status, d } = await send(ts));
   }
   return { status, ...(d || {}) };
@@ -421,7 +425,9 @@ function maker({ re: answers = '', ...prefill } = {}) {
   repaintOn(cv, repaint);
   // A refused field: its line is read out (role alert), the field says it is wrong and points at the line, until it is typed in again.
   const errs = {}; const err = (k) => (errs[k] = h('p', { class: 'err', id: 'err-' + k, role: 'alert' }));
-  const count = (el, max) => { const c = h('small'); const up = () => { c.textContent = cpLen(norm(el.value)) + '/' + max; }; el.addEventListener('input', up); up(); return c; };
+  // The count is in letters (code points, as giftrules.js checks); the field takes more (an emoji is two units), so past the limit the
+  // count turns red and says so (2026-12-06 retest P2-17: '21/12' read like a broken counter).
+  const count = (el, max) => { const c = h('small'); const up = () => { const n = cpLen(norm(el.value)); c.textContent = n > max ? n + '/' + max + ' · ' + (n - max) + '자 줄여 주세요' : n + '/' + max; c.className = n > max ? 'over' : ''; }; el.addEventListener('input', up); up(); return c; };
   const typed = (k, el) => { f[k] = el.value; flag(el, false); if (errs[k]) errs[k].textContent = ''; repaint(); };
   // Enter in a name or the line: never the form's own submit (it would press the hidden 걸기), also while Hangul is being composed (the
   // keyboard ends the syllable by itself); it goes to the next step only when nothing is being composed.

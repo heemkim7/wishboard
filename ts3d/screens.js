@@ -69,6 +69,9 @@ function scaleU(geo, factor) {
 }
 
 // House notice for a vacant screen (never held, or the hold expired): the slot and its real floor price, never a made-up wish.
+// A street or building screen that can be claimed says so in its biggest line (2026-12-06, the owner "1단계 추천대로",
+// docs/gemini-gpt-ui-review-2026-12-05.md A-중 3: the Gemini plaza's empty screens say "여기에 내 전광판 걸기"); the slot moves to the second line.
+const VACANT_CALL = '여기에 내 전광판 걸기';
 // soon: a board on the map whose database row has not arrived (STREET_31..50 before their migration) says it opens soon.
 function defaultData(slotId, soon = false) {
   const tier = tierOf(slotId);
@@ -83,7 +86,7 @@ function defaultData(slotId, soon = false) {
     row = { slot_id: slotId, emoji: '📢', bg_theme: 'cyber_navy', text_color: '#ffffff', line1: '응원 팀 명당', line2: '타임스퀘어 메인 타워', line3: price, holder_id: null };
   } else if (String(slotId).startsWith('STREET_')) {
     const n = Number(String(slotId).slice(7)) || 1;
-    row = { slot_id: slotId, emoji: '🌃', bg_theme: 'cyber_navy', text_color: '#ffffff', line1: `${n}번 메인거리`, line2: soon ? '곧 열리는 자리' : '거리 쪽 큰 화면', line3: price, holder_id: null, ...(soon ? { soon: true } : {}) };
+    row = { slot_id: slotId, emoji: '🌃', bg_theme: 'cyber_navy', text_color: '#ffffff', line1: soon ? `${n}번 메인거리` : VACANT_CALL, line2: soon ? '곧 열리는 자리' : `${n}번 메인거리 · 거리 쪽 큰 화면`, line3: price, holder_id: null, ...(soon ? { soon: true } : {}) };
   } else if (tier === 'B') {
     const n = Number(String(slotId).replace(/\D/g, '')) || 1;
     const upper = /A$/.test(slotId);
@@ -92,7 +95,7 @@ function defaultData(slotId, soon = false) {
   } else {
     const n = Number(String(slotId).replace(/\D/g, '')) || 1;
     const theme = ['matrix_green', 'neon_pink', 'sunset_red', 'cyber_navy', 'gold_luxury'][n % 5];
-    row = { slot_id: slotId, emoji: '🌟', bg_theme: theme, text_color: '#ffffff', line1: `${n}번 건물 앞 전광판`, line2: '건물 앞 큰 화면', line3: price, holder_id: null };
+    row = { slot_id: slotId, emoji: '🌟', bg_theme: theme, text_color: '#ffffff', line1: VACANT_CALL, line2: `${n}번 건물 앞 큰 화면`, line3: price, holder_id: null };
   }
   return row;
 }

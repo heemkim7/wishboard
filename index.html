@@ -516,6 +516,10 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   /* The cheer quest's bar on arrival (ui.js showCheerBar): 응원하기 is the filled accent button, the one thing to press. */
   .farcard.cheerbar .far-acts button.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); padding: 0 16px; font-size: 15px; }
   .farcard.cheerbar .cheered { font-size: 13px; font-weight: 700; color: var(--ok); white-space: nowrap; }
+  /* The board bar (ui.js showBoardBar, 2026-12-06): 자세히 carries the E key cap on a keyboard; ✕ closes it for this board. */
+  .farcard.boardbar .far-acts button.more { display: inline-flex; align-items: center; gap: 6px; }
+  .farcard.boardbar .far-acts .keycap { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; border: 1px solid var(--line-strong); font-size: 12px; font-weight: 800; color: var(--text-2); }
+  .farcard.boardbar .far-acts button.shut { min-width: 40px; padding: 0; border-color: transparent; font-size: 15px; color: var(--text-2); }
 
   /* ---------- bake minigame ---------- */
   .bake, .bake * { pointer-events: none !important; }
@@ -1267,6 +1271,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .stamp.all { background: var(--accent); border-color: var(--accent); color: #1c1300; }
   .stamp.today { background: none; border: 1px dashed var(--accent); color: var(--text); }
   .stamp.later { background: none; }
+  .stamp.before { background: none; border-style: dotted; opacity: .55; } /* todo.js stampRow: before the first day this device knows */
   .todo-line { margin: 0; color: var(--text-2); font-size: 12px; }
   .todo-card.all .todo-line { color: var(--accent); font-weight: 700; }
   /* The 오늘 할 일 sheet: the same rows at 44px, the bar, the week's stamps (36px), the gift suggestion, the goal, the facts. */
@@ -2124,6 +2129,31 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
      they are not drawn, as behind a sheet (5). */
   html.touch #ui:has(.tools.open) > :is(.joy, .acts, .dock, .reacts, .prompt, .waypill, .stay-focus) { visibility: hidden !important; }
   @media (orientation: landscape) and (max-height: 520px) { html.touch .tools.open { gap: 8px; } }
+  /* 10. The upright phone's tab bar (2026-12-06, the owner: "모바일 하단 버튼이 너무 투박", docs/gemini-gpt-ui-review-2026-12-05.md B-상 1):
+         a rounded bar lifted off the edge (its face on ::before; no blur: a backdrop filter over the 3D view costs a phone every frame,
+         test/first-minute.test.mjs), each icon over its name (the name was the hit area's ::after and lay over the icon), 24px icons, the main action
+         (전광판) in an amber pill, the dot a badge on the icon. What stands on the bar (the stick, the round buttons, the tag) is 12px higher. */
+  @media (orientation: portrait) and (max-width: 599px) {
+    html.touch .hud-r .bar { left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); bottom: calc(8px + var(--safe-b)); padding: 0; background: transparent; border: 0; border-radius: 22px; }
+    html.touch .hud-r .bar::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgba(24, 21, 18, .92); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+    html.touch .tools:not(.open) { height: 62px; padding: 4px 6px; gap: 2px; }
+    html.touch .tools:not(.open) > .btn { position: relative; height: 54px; gap: 4px; border-radius: 16px; }
+    html.touch .tools:not(.open) > .btn::after { position: static; inset: auto; font: 600 12px/1 var(--font); color: var(--text-2); letter-spacing: -.02em; }
+    html.touch .tools:not(.open) > .btn svg.ico { width: 24px; height: 24px; }
+    html.touch .tools:not(.open) > .tool-board svg.ico { box-sizing: content-box; width: 22px; height: 22px; padding: 4px 14px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+    html.touch .tools:not(.open) > .tool-board::after { color: var(--accent); font-weight: 800; }
+    html.touch .tools:not(.open) :is(.wish-dot, .inbox-dot) { top: 5px; right: calc(50% - 19px); width: 9px; height: 9px; outline: 2px solid rgb(24, 21, 18); }
+    html.touch .joy { bottom: calc(78px + var(--safe-b)); }
+    html.touch .acts { bottom: calc(98px + var(--safe-b)); }
+    html.touch .dock { bottom: calc(222px + var(--safe-b)); }
+    html.touch .reacts { bottom: calc(98px + var(--safe-b)); }
+    html.touch .prompt { bottom: calc(106px + var(--safe-b)); }
+    html.touch .stay-focus { bottom: calc(102px + var(--safe-b)); }
+    html.touch .dancebar { bottom: calc(218px + var(--safe-b)); }
+    html.touch body:has(#ui.focusing) .toasts > .sponsor { bottom: calc(172px + var(--safe-b)); }
+    /* The board bar (ui.js showBoardBar): just above the stick and left of the round buttons, as the board card of a /discover arrival. */
+    html.touch .toasts > .farcard.boardbar { position: fixed; top: auto; left: calc(10px + var(--safe-l)); right: calc(76px + var(--safe-r)); bottom: calc(208px + var(--safe-b)); width: auto; max-width: none; margin: 0; }
+  }
   /* 9. 응원 순위 (중13): six tabs are two rows of three on an upright phone, all in sight (a sideways row cut 새로 걸린 and 태그). */
   @media (orientation: portrait) and (max-width: 599px) {
     html.touch .sheet .seg.rank-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }

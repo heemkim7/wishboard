@@ -930,9 +930,10 @@ async function openInbox() {
   markInboxSeen(items.map((row) => row.id));
   return rows;
 }
+const CODE_RULE = '코드는 영문 대문자와 숫자 2~9로 된 6자리예요 (0, 1은 쓰지 않아요)';
 async function joinCode(code) {
   const c = String(code || '').trim().toUpperCase();
-  if (!/^[A-Z2-9]{6}$/.test(c)) throw new Error('코드는 6자리예요');
+  if (!/^[A-Z2-9]{6}$/.test(c)) throw new Error(CODE_RULE); // 2026-12-06 retest P1-4: '123456' was refused as not six letters
   return net.authed('/rt/grp', { c });
 }
 async function weekCodes() {

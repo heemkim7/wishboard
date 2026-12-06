@@ -165,16 +165,19 @@ export function stampRow({ day = '', stamps = {}, streak = 0, last = '' } = {}) 
   if (!mon) return [];
   const kept = keepStamps(stamps, day), run = int(streak), lastOk = DAY_RE.test(String(last)) ? String(last) : '';
   const first = lastOk && run > 0 ? dayAdd(lastOk, -(run - 1)) : '';
+  // 'before': a past day earlier than anything this device knows (the first kept stamp, the streak's first day). Someone who came for
+  // the first time on a Thursday did not miss Monday to Wednesday (2026-12-06 retest P1-6): those cells say 기록 없음, not 오지 않았어요.
+  const since = [Object.keys(kept).sort()[0], first].filter(Boolean).sort()[0] || day;
   return WD.map((wd, i) => {
     const d = dayAdd(mon, i);
     const lv = Math.max(kept[d] || 0, first && d >= first && d <= lastOk ? 1 : 0);
-    const state = d > day ? 'later' : lv >= 2 ? 'all' : d === day ? 'today' : lv >= 1 ? 'attend' : 'none';
+    const state = d > day ? 'later' : lv >= 2 ? 'all' : d === day ? 'today' : lv >= 1 ? 'attend' : d < since ? 'before' : 'none';
     return { day: d, wd, state };
   });
 }
 /** A cell's name for a screen reader: '월요일 · 다 했어요'. */
 export function stampName(c) {
-  const what = { all: '오늘 할 일을 다 했어요', attend: '출석했어요', today: '오늘', none: '오지 않았어요', later: '아직' }[c?.state] || '';
+  const what = { all: '오늘 할 일을 다 했어요', attend: '출석했어요', today: '오늘', none: '오지 않았어요', before: '기록 없음', later: '아직' }[c?.state] || '';
   return `${c?.wd || ''}요일${what ? ' · ' + what : ''}`;
 }
 

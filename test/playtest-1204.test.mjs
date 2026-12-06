@@ -79,14 +79,50 @@ describe('응원 길안내의 도착', () => {
     assert.match(ui, /function cheerArrive\(slot\) \{\s+const trip = cheerTrip;\s+if \(!trip \|\| trip\.slot !== slot\) return;/);
   });
   it('the bar: one filled 응원하기 (the board\'s own cheer), then 다음 전광판으로 while the quest has another board; 닫기; gone 40 m away', () => {
-    assert.match(ui, /if \(trip\.gift\) hooks\.cheerGift\?\.\(trip\.gift, trip\.slot, 1\); else hooks\.cheer\?\.\(trip\.slot, 1\);/);
+    assert.match(ui, /if \(gift\) hooks\.cheerGift\?\.\(gift\.id, slot, 1\); else hooks\.cheer\?\.\(slot, 1\);/);
     assert.match(ui, /if \(more\) \{ go\.dataset\.next = '1'; go\.textContent = '다음 전광판으로'; \}/);
     assert.match(ui, /if \(go\.dataset\.next\) \{ hideCheerBar\(\); guideQuest\('cheer'\); return; \}/);
-    assert.match(ui, /Math\.hypot\(me\.x - c\.x, me\.z - c\.z\) > 40\) hideCheerBar\(\);/);
+    assert.match(ui, /Math\.hypot\(me2\.x - c\.x, me2\.z - c\.z\) > 40\) hideCheerBar\(\);/);
     assert.match(read('index.html'), /\.farcard\.cheerbar \.far-acts button\.go \{ background: var\(--accent\);/);
   });
+});
+
+// 2026-12-06 (the owner, "1단계 추천대로": docs/gemini-gpt-ui-review-2026-12-05.md): the same bar in front of every board, the phone's tab
+// bar redrawn, and an empty screen that says what to do in its biggest line.
+describe('1단계: 전광판 앞의 바, 휴대폰 탭바, 빈 칸 문구', () => {
+  const ui = read('ui.js'), html = read('index.html').replace(/\r\n/g, '\n');
+  it('a board in front of me shows the bar instead of the tag and the round button; a prime or soon board keeps its prompt', () => {
+    assert.match(ui, /const barOn = show && near\.kind === 'board' && barFits\(near\.id\);\s+promptEl\.classList\.toggle\('show', show && !barOn\);\s+actBtn\.hidden = driving \? false : !\(show && coarse && !barOn\);\s+nearBoardBar\(barOn \? near\.id : ''\);/);
+    assert.match(ui, /const barFits = \(slot\) => !!slot && slotOpen\(world\.billboards, slot\) && !isPrimeSlot\(slot\);/);
+  });
+  it('its one filled button is the board\'s own action: 응원하기 on someone\'s or a gift board, 여기 걸기 on an empty one, 수정 on mine; 자세히 opens the sheet', () => {
+    assert.match(ui, /if \(state === 'other' \|\| \(state === 'gift' && !giftMine\(gift\.id\)\)\) \{\s+go\.textContent = `응원하기 \+\$\{PAY\.cheer\.base\}`;/);
+    assert.match(ui, /else if \(state === 'mine'\) \{ go\.textContent = '수정'; go\.onclick = \(\) => \{ hideBoardBar\(true\); openAd\(slot\); \}; \}/);
+    assert.match(ui, /else if \(state === 'free'\) \{ go\.textContent = '여기 걸기'; go\.onclick = \(\) => \{ hideBoardBar\(true\); openBillboard\(slot\); \}; \}/);
+    assert.match(ui, /h\('button', \{ type: 'button', class: 'more', onclick: \(\) => \{ hideBoardBar\(true\); openAd\(slot\); \} \}, \.\.\.\(coarse \? \[\] : \[h\('span', \{ class: 'keycap', text: 'E' \}\)\]\), '자세히'\)/);
+  });
+  it('닫기 keeps it away from that board until I stand at another; the proximity bar goes when I leave, the guide\'s bar stays', () => {
+    assert.match(ui, /if \(shut && barSlot\) barShut = barSlot;/);
+    assert.match(ui, /if \(!slot\) \{ barShut = ''; if \(barEl && !barTrip\) hideBoardBar\(\); return; \}/);
+    assert.match(ui, /if \(slot === barShut \|\| \(barEl && barSlot === slot\)\) return;/);
+  });
+  it('upright phone: the bar sits over the stick, left of the round buttons; the tab bar is a rounded bar with each icon over its name', () => {
+    const i = html.indexOf("/* 10. The upright phone's tab bar");
+    assert.ok(i > 0);
+    const blk = html.slice(i, html.indexOf('\n  }\n', i));
+    assert.match(blk, /html\.touch \.toasts > \.farcard\.boardbar \{ position: fixed; top: auto; left: calc\(10px \+ var\(--safe-l\)\); right: calc\(76px \+ var\(--safe-r\)\); bottom: calc\(208px/);
+    assert.match(blk, /html\.touch \.hud-r \.bar \{ left: calc\(10px \+ var\(--safe-l\)\); right: calc\(10px \+ var\(--safe-r\)\); bottom: calc\(8px \+ var\(--safe-b\)\);[^}]*border-radius: 22px; \}/);
+    assert.match(blk, /html\.touch \.tools:not\(\.open\) > \.btn::after \{ position: static; inset: auto;/);
+    assert.match(blk, /html\.touch \.tools:not\(\.open\) > \.tool-board svg\.ico \{[^}]*background: var\(--accent\);/);
+    assert.doesNotMatch(blk, /backdrop-filter/);
+    assert.match(blk, /html\.touch \.joy \{ bottom: calc\(78px \+ var\(--safe-b\)\); \}/);
+  });
+  it('an empty street or building screen says 여기에 내 전광판 걸기 in its biggest line', () => {
+    const sc = read('ts3d/screens.js');
+    assert.match(sc, /line1: VACANT_CALL, line2: `\$\{n\}번 건물 앞 큰 화면`, line3: price,/);
+  });
   it('the faceless capsule walkers are gone from the plaza', () => {
-    assert.doesNotMatch(w, /walkerMesh|stepWalkers|walkerPoints/);
+    assert.doesNotMatch(read('timesSquare3d.js'), /walkerMesh|stepWalkers|walkerPoints/);
   });
 });
 
@@ -147,5 +183,24 @@ describe('전광판 3곳 응원: different boards only, on the page', () => {
     assert.match(main, /ui\.quest\?\.\('cheer', cheerTake\(m\)\)/);
     assert.match(read('worker.js'), /const qb = 'qb:' \+ String\(gate\)\.split\('\|cheer:'\)\.pop\(\);/);
     assert.match(read('todo.js'), /'전광판 3곳 응원'/);
+  });
+});
+
+// 2026-12-06: what was taken from the retest report of the 12-05 build (the owner: "보고 판단해줘. 고칠 부분만").
+describe('재테스트 리포트에서 고친 것', () => {
+  it('이번 주 코드 says which letters it takes (P1-4: 123456 was refused as not six)', () => {
+    assert.match(read('main.js'), /const CODE_RULE = '코드는 영문 대문자와 숫자 2~9로 된 6자리예요 \(0, 1은 쓰지 않아요\)';/);
+    assert.match(read('ui.js'), /placeholder: '영문·숫자 6자리 \(예: K7WB3Q\)', autocapitalize: 'characters'/);
+  });
+  it('the gift maker\'s count says how many letters to cut past the limit (P2-17)', () => {
+    assert.match(read('giftpage.js'), /c\.textContent = n > max \? n \+ '\/' \+ max \+ ' · ' \+ \(n - max\) \+ '자 줄여 주세요' : n \+ '\/' \+ max;/);
+  });
+  it('a failed person check says what to do next and that the form is kept (P0-1)', () => {
+    const g = read('giftpage.js');
+    assert.match(g, /const HUMAN_FAIL = '이 브라우저에서 사람 확인이 되지 않았어요\. ' \+ HUMAN_NEXT;/);
+    assert.match(g, /if \(!ts\) return \{ ok: false, code: 'human', error: HUMAN_FAIL \};/);
+  });
+  it('the key help says 5 opens 리액션 (P2-12)', () => {
+    assert.match(read('ui.js'), /h\('kbd', \{ text: '1-5' \}\)\), h\('span', \{ text: '감정 표현 · 5 리액션' \}\)/);
   });
 });

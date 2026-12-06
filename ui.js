@@ -589,7 +589,7 @@ export function createUI(root, hooks) {
     h('span', null, h('kbd', { text: 'Space' })), h('span', { text: '점프 · 택시 경적' }),
     h('span', null, h('kbd', { text: 'E' })), h('span', { text: '상호작용 · 택시 타기/내리기' }),
     h('span', null, h('kbd', { text: 'M' })), h('span', null, '뉴욕 지도 · ', icon('bolt'), ' 순간이동'),
-    h('span', null, h('kbd', { text: '1-4' })), h('span', { text: '감정 표현' }),
+    h('span', null, h('kbd', { text: '1-5' })), h('span', { text: '감정 표현 · 5 리액션' }),
   );
   if (!coarse) {
     root.append(help);
@@ -1170,8 +1170,11 @@ export function createUI(root, hooks) {
   }
   function renderPrompt() {
     const show = !!near && !baking && !sheet && !dance && !driving && !focusOn;
-    promptEl.classList.toggle('show', show);
-    actBtn.hidden = driving ? false : !(show && coarse);
+    // A board in front of me gets the board bar (showBoardBar) instead of the tag and the round button (and the E prompt).
+    const barOn = show && entered && near.kind === 'board' && barFits(near.id); // not over the boot card (the plaza loads under it)
+    promptEl.classList.toggle('show', show && !barOn);
+    actBtn.hidden = driving ? false : !(show && coarse && !barOn);
+    nearBoardBar(barOn ? near.id : '');
     if (driving) { exitLabel = '내리기'; paintAct(exitLabel, '택시'); return; }
     exitLabel = '';
     if (!near) return;
@@ -2053,48 +2056,77 @@ export function createUI(root, hooks) {
     hooks.setWaypoint?.({ x: stand.x, z: stand.z, name: best.name, slot: best.slot, auto: true });
     note(`${best.name} 길안내를 시작해요. 도착하면 아래에 응원하기 버튼이 나와요 · 응원 포인트 +${PAY.cheer.base}`, 'ok');
   }
-  // The cheer quest's guide ends at the board with this bar at the foot of the screen (2026-12-05, the owner: "도착만 하고 아무것도 안
-  // 나오니까 뭘 해야 하지?"): one big 응원하기 (the same cheer as the board's own card: hooks.cheer / hooks.cheerGift), then 다음 전광판으로
-  // while 전광판 3곳 응원 still has a board to go to. It stays until then, 닫기, or a walk of 40 m away from the board.
-  let cheerTrip = null, cheerBarEl = null, cheerBarTick = 0;
-  function hideCheerBar() {
-    clearInterval(cheerBarTick);
-    const el = cheerBarEl;
-    cheerBarEl = null;
+  // The board bar. 2026-12-05 for the cheer guide (the owner: "도착만 하고 아무것도 안 나오니까 뭘 해야 하지?"); 2026-12-06 for every board
+  // ("1단계 추천대로", docs/gemini-gpt-ui-review-2026-12-05.md A-상 1: "전광판을 직접 클릭해서 응원하기 누르는 건 불편"). Standing in front of
+  // a board (the proximity prompt, renderPrompt) or arriving with the cheer guide (cheerArrive), one card at the foot of the screen says
+  // whose board it is, with that board's own action as one filled button:
+  //   someone's lit board or a gift board: 응원하기 (hooks.cheer / hooks.cheerGift, the board card's own cheer), then 다음 전광판으로 while
+  //     전광판 3곳 응원 has another board to go to;
+  //   an empty or dark board: 여기 걸기 (openBillboard, as the far card's 걸기); mine: 수정 (openAd).
+  // 자세히 opens the board's sheet (what a tap on the board does; E on a keyboard, whose key cap it carries). For a board it takes the place
+  // of the touch tag and the round button, and of the E prompt. 닫기 keeps it away from that board until I stand at another one. The
+  // guide's bar stays until I am 40 m away; the proximity bar goes when I leave the board. Not for a prime screen or a soon board (their
+  // prompt is unchanged).
+  let cheerTrip = null, barEl = null, barSlot = '', barTrip = false, barTick = 0, barShut = '';
+  function hideBoardBar(shut = false) {
+    clearInterval(barTick);
+    if (shut && barSlot) barShut = barSlot;
+    const el = barEl;
+    barEl = null; barSlot = ''; barTrip = false;
     if (!el) return;
     el.classList.remove('show');
     setTimeout(() => el.remove(), 260);
   }
+  const hideCheerBar = () => hideBoardBar(true);
   function cheerArrive(slot) {
     const trip = cheerTrip;
     if (!trip || trip.slot !== slot) return;
     cheerTrip = null;
-    showCheerBar(trip);
+    barShut = '';
+    showBoardBar(slot, trip);
   }
-  function showCheerBar(trip) {
+  const barFits = (slot) => !!slot && slotOpen(world.billboards, slot) && !isPrimeSlot(slot);
+  // The proximity side (renderPrompt): the board in front of me, or '' when there is none (or the prompt is not shown).
+  function nearBoardBar(slot) {
+    if (!slot) { barShut = ''; if (barEl && !barTrip) hideBoardBar(); return; }
+    if (slot === barShut || (barEl && barSlot === slot)) return;
+    showBoardBar(slot, null);
+  }
+  function showBoardBar(slot, trip) {
     hideFar();
-    hideCheerBar();
-    const row = (world.billboards || []).find((b) => b.slot_id === trip.slot);
-    const who = trip.gift ? '선물 전광판' : `${chars(row?.holder_name || '익명', 12)}님의 전광판`;
-    const go = h('button', { type: 'button', class: 'go', text: `응원하기 +${PAY.cheer.base}` });
+    hideBoardBar();
+    const me = hooks.actorId?.() || '';
+    const row = (world.billboards || []).find((b) => b.slot_id === slot);
+    const lit = boardActive(row);
+    const gift = trip?.gift ? hooks.giftOn?.(slot) || { id: trip.gift } : lit ? null : hooks.giftOn?.(slot) || null;
+    const state = gift ? 'gift' : lit ? (me && row.holder_id === me ? 'mine' : 'other') : 'free';
+    const who = gift ? (gift.to ? giftWho(gift) : '선물 전광판') : state === 'mine' ? '내 전광판' : state === 'other' ? `${chars(row?.holder_name || '익명', 12)}님의 전광판` : '빈 전광판';
+    const sub = `${slotName(slot)}${trip ? ' · 전광판 3곳 응원' : state === 'free' ? ' · 지금 걸 수 있어요' : ''}`;
+    const go = h('button', { type: 'button', class: 'go' });
     const done = h('span', { class: 'cheered', hidden: true });
-    go.onclick = () => {
-      if (go.dataset.next) { hideCheerBar(); guideQuest('cheer'); return; }
-      if (trip.gift) hooks.cheerGift?.(trip.gift, trip.slot, 1); else hooks.cheer?.(trip.slot, 1);
-      const key = trip.gift ? 'g:' + trip.gift : trip.slot;
-      const more = !today().qPaid?.cheer && cheerBoards({ fresh: true }).some((b) => (b.gift ? 'g:' + b.gift : b.slot) !== key);
-      if (more) { go.dataset.next = '1'; go.textContent = '다음 전광판으로'; }
-      else { go.hidden = true; done.textContent = '응원했어요'; done.hidden = false; setTimeout(hideCheerBar, 2500); }
-    };
-    const el = h('div', { class: 'farcard cheerbar', role: 'status' },
-      h('div', { class: 'where' }, h('b', { text: who }), h('span', { text: `${slotName(trip.slot)} · 전광판 3곳 응원` })),
-      h('div', { class: 'far-acts' }, done, go, h('button', { type: 'button', text: '닫기', onclick: hideCheerBar })));
+    if (state === 'other' || (state === 'gift' && !giftMine(gift.id))) {
+      go.textContent = `응원하기 +${PAY.cheer.base}`;
+      go.onclick = () => {
+        if (go.dataset.next) { hideCheerBar(); guideQuest('cheer'); return; }
+        if (gift) hooks.cheerGift?.(gift.id, slot, 1); else hooks.cheer?.(slot, 1);
+        const key = gift ? 'g:' + gift.id : slot;
+        const more = !today().qPaid?.cheer && cheerBoards({ fresh: true }).some((b) => (b.gift ? 'g:' + b.gift : b.slot) !== key);
+        if (more) { go.dataset.next = '1'; go.textContent = '다음 전광판으로'; }
+        else { go.hidden = true; done.textContent = '응원했어요'; done.hidden = false; setTimeout(hideCheerBar, 2500); }
+      };
+    } else if (state === 'mine') { go.textContent = '수정'; go.onclick = () => { hideBoardBar(true); openAd(slot); }; }
+    else if (state === 'free') { go.textContent = '여기 걸기'; go.onclick = () => { hideBoardBar(true); openBillboard(slot); }; }
+    else go.hidden = true; // a gift board made on this device takes no cheer of mine
+    const more = h('button', { type: 'button', class: 'more', onclick: () => { hideBoardBar(true); openAd(slot); } }, ...(coarse ? [] : [h('span', { class: 'keycap', text: 'E' })]), '자세히');
+    const el = h('div', { class: 'farcard cheerbar boardbar', role: 'status' },
+      h('div', { class: 'where' }, h('b', { text: who }), h('span', { text: sub })),
+      h('div', { class: 'far-acts' }, done, go, more, h('button', { type: 'button', class: 'shut', 'aria-label': '닫기', title: '닫기', text: '✕', onclick: () => hideBoardBar(true) })));
     toasts.prepend(el);
-    cheerBarEl = el;
+    barEl = el; barSlot = slot; barTrip = !!trip;
     requestAnimationFrame(() => el.classList.add('show'));
-    cheerBarTick = setInterval(() => {
-      const me = hooks.minimap?.()?.me, c = hooks.slotCard?.(trip.slot);
-      if (me && Number.isFinite(c?.x) && Math.hypot(me.x - c.x, me.z - c.z) > 40) hideCheerBar();
+    if (trip) barTick = setInterval(() => {
+      const me2 = hooks.minimap?.()?.me, c = hooks.slotCard?.(slot);
+      if (me2 && Number.isFinite(c?.x) && Math.hypot(me2.x - c.x, me2.z - c.z) > 40) hideCheerBar();
     }, 1000);
   }
   // What a cheer counts on (worker.js Room.cheer, Room.cheerGift), as { slot, gift? }: lit boards held by someone else, and the gift boards
@@ -2446,7 +2478,7 @@ export function createUI(root, hooks) {
   function openCodeSheet() {
     openSheet('이번 주 코드', null, (host) => {
       const box = h('div');
-      const input = h('input', { class: 'input', maxLength: 6, placeholder: '6자리', 'aria-label': '이번 주 코드' });
+      const input = h('input', { class: 'input', maxLength: 6, placeholder: '영문·숫자 6자리 (예: K7WB3Q)', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', 'aria-label': '이번 주 코드' });
       host.append(
         h('p', { class: 'note', text: '같은 코드를 입력한 사람이 이번 주 출석으로 모입니다. 하루 한 번.' }),
         input,
@@ -3970,7 +4002,7 @@ export function createUI(root, hooks) {
       const links = (...pairs) => h('div', { class: 'linkrow' }, ...pairs.filter(([, href]) => /^https?:\/\//.test(String(href || ''))).map(([text, href]) => h('a', { href, target: '_blank', rel: 'noopener', text })));
       host.append(
         // The controls: the keyboard and mouse ones, and on a touch screen its own (2026-11-30 review: touch users had no how-to).
-        h('div', { class: 'callout', style: { marginTop: 0 } }, h('b', { text: '조작법' }), coarse ? ' — 왼쪽 아래 조이스틱: 이동 · 화면 드래그: 시점 회전 · 두 손가락: 확대 · 길을 탭: 그곳으로 이동 · 오른쪽 버튼: 점프' : ' — WASD/방향키: 카메라 기준 이동 · 마우스 드래그: 시점 회전 · 휠: 줌 · Shift: 걷기 · Space: 점프 · E: 상호작용 · 1~4: 감정 표현'),
+        h('div', { class: 'callout', style: { marginTop: 0 } }, h('b', { text: '조작법' }), coarse ? ' — 왼쪽 아래 조이스틱: 이동 · 화면 드래그: 시점 회전 · 두 손가락: 확대 · 길을 탭: 그곳으로 이동 · 오른쪽 버튼: 점프' : ' — WASD/방향키: 카메라 기준 이동 · 마우스 드래그: 시점 회전 · 휠: 줌 · Shift: 걷기 · Space: 점프 · E: 상호작용 · 1~4: 감정 표현 · 5: 리액션'),
         h('div', { class: 'field', style: coarse ? { marginTop: 0 } : null }, h('label', null, '뉴욕 지도 데이터'),
           h('div', { class: 'credits' },
             h('div', { class: 'c' }, h('b', { text: '맨해튼 건물 · 도로 · 공원 · 해안선' }), ' — © OpenStreetMap contributors · ODbL',
@@ -4933,6 +4965,7 @@ export function createUI(root, hooks) {
   function plazaEnter(name) {
     if (entered) return;
     entered = true;
+    setTimeout(renderPrompt, 0); // the board bar waits for this (renderPrompt barOn)
     const color = hooks.color(), species = hooks.species();
     trackEvent('enter_square', { load_ms: Math.round(performance.now()) });
     ac();

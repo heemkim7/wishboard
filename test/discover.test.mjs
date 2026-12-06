@@ -105,3 +105,12 @@ describe('the page', () => {
     assert.match(html + page, /가상/);
   });
 });
+
+// 2026-12-06 retest P1-7: a wish of an earlier day was labelled 오늘의 소원 and its heart was refused by the Worker.
+describe('a wish of an earlier day', () => {
+  it('is 지난 소원 and takes no heart; today\'s keeps both', () => {
+    const now = Date.parse('2026-12-05T13:00:00Z'); // 22:00 KST
+    const items = discoverItems({ wishes: { top: [{ id: 'aaaaaaaaaa', day: '2026-12-04', txt: '합격', nick: '곰' }, { id: 'bbbbbbbbbb', day: '2026-12-05', txt: '건강', nick: '쥐' }] }, now });
+    assert.deepEqual(items.map((x) => [x.chip, x.heart]), [['지난 소원', ''], ['오늘의 소원', 'wish']]);
+  });
+});

@@ -1023,7 +1023,7 @@ describe('gift.html on a phone: pressed states, places to press, text size and c
       '.label small, .field > label small': [card], 'input[type=text], input[type=date], textarea, select': [field], 'input::placeholder, textarea::placeholder': [field],
       // the main tower minute picker's open list (giftpage.js towerCard): its own opaque surface; a greyed minute must still be read
       'select option': [colours(S.get('select option', 'background'))[0]], 'select option:disabled': [colours(S.get('select option', 'background'))[0]],
-      '.chip': [chip], '.chip[aria-pressed=true]': [chipOn], '.stylec': [chip], '.stylec[aria-pressed=true]': [chipOn], '.err': [card, ask], '.okmsg': [card, ask], '.btn': [btn], '.btn.gold': gold, '.when': [card],
+      '.chip': [chip], '.chip[aria-pressed=true]': [chipOn], '.stylec': [chip], '.stylec[aria-pressed=true]': [chipOn], '.err': [card, ask], '.field label small.over': [card], '.okmsg': [card, ask], '.btn': [btn], '.btn.gold': gold, '.when': [card],
       '.stage .play': [lay(colours(S.get('.stage .play span', 'background'))[0], WHITE)], '.stage .rec': [WHITE, BLACK].map((u) => lay(colours(S.get('.stage .rec', 'background'))[0], u)),
       '.tag': [tag], '.tag.live': [tagLive], '.tier': [tier, tierOn], '.tier .price': [tier, tierOn], '.tier ul': [tier, tierOn], '.tier .best': best, '.tier .hint': [tier, tierOn],
       '.note': notes, '.note b': notes, '.note .rp': notes, '.lock': [lock], '.lock b': [lock], '.link': [link], '.stats span': [stat], '.boot': [page], '.foot': [page],

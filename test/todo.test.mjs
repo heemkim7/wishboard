@@ -208,6 +208,12 @@ describe('the week\'s stamps', () => {
     assert.equal(stampRow({ day: '2026-11-26', stamps: {}, streak: 2, last: '2026-11-24' })[0].state, 'attend');
     assert.equal(stampRow({ day: '2026-11-26', stamps: {}, streak: 2, last: '2026-11-24' })[2].state, 'none', 'a day missed');
   });
+  it('days before anything this device knows are 기록 없음, not missed (a first visit on a Saturday)', () => {
+    const row = stampRow({ day: '2026-12-05', stamps: { '2026-12-05': 1 }, streak: 1, last: '2026-12-05' });
+    assert.deepEqual(row.map((c) => c.state), ['before', 'before', 'before', 'before', 'before', 'today', 'later']);
+    assert.equal(stampName(row[0]), '월요일 · 기록 없음');
+    assert.equal(stampRow({ day: '2026-12-05', stamps: { '2026-12-02': 1, '2026-12-05': 1 } })[3].state, 'none', 'after the first visit a gap is still a missed day');
+  });
   it('kept for the last 14 days only, never lowered', () => {
     const s = keepStamps({ '2026-11-01': 2, '2026-11-12': 1, '2026-11-11': 1, '2026-11-26': 1, nope: 2, '2026-11-20': 7 }, '2026-11-25');
     assert.deepEqual(s, { '2026-11-12': 1, '2026-11-20': 2 });
