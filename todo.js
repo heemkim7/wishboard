@@ -8,6 +8,8 @@ export const TODO = Object.freeze({
   cheerPts: 45,    // 15 on the first cheer (BONUS mission) + 30 on the third (QUEST cheer): today's pays, unchanged
   wishPts: 15,     // BONUS mission
   heartPts: 15,    // BONUS mission
+  swapPts: 15,     // a 대신 row (watch, send): the BONUS mission of the row it stands in for, never a second one
+  watchNeed: 3,    // 전광판 1분 관람하기: three 관람 pays (PAY.lounge.gapMs 20 s each), or three such ticks once today's 관람 points are used up
   nameMax: 12,     // the card's name, in code points (as the welcome card)
   keepDays: 14,    // stamps kept on the device
   cardMs: 8000,    // the card on a street screen (as the welcome card)
@@ -24,6 +26,11 @@ export const TODO_TEXT = Object.freeze({
   cheerWait: '지금은 새로 응원할 남의 전광판이 없어요', // 남의: my own board was up and the line read as wrong (2026-12-03 플레이테스트 6-2) // the cheer row while nobody else's board is lit and no gift board of someone else is up (todoList cheerOpen false)
   cheerNone: '지금은 켜진 남의 전광판도, 걸린 선물 전광판도 없어요. 내 전광판은 내가 응원할 수 없어요. 친구가 전광판을 걸면 응원할 수 있어요', // its tap: no waypoint (ui.js guideQuest)
   cheerSeen: '켜진 남의 전광판은 오늘 다 응원했어요. 서로 다른 전광판 3곳이어야 해요. 다른 전광판이 켜지면 이어서 셀 수 있어요', // its tap when every board up now was counted today
+  heartWait: '지금은 하트를 줄 남의 소원이 없어요', // the heart row while no wish of someone else from today is left to heart (todoList heartOpen false)
+  watch: '전광판 1분 관람', // 대신 for 전광판 3곳 응원 while it waits (row names stay within 9: the phone pill)
+  send: '소원 링크 보내기', // 대신 for 소원에 하트 1개 while it waits (my wish is up): the wish sheet's 친구에게 하트 부탁하기
+  sendFirst: '소원 걸고 보내기', // the same before my wish is up
+  swap: '대신', // the small tag in front of a 대신 row
 });
 const WD = ['월', '화', '수', '목', '금', '토', '일'];
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,21 +51,42 @@ export function weekStart(day) {
 }
 
 // ---- the list ---------------------------------------------------------------------------------------------------------------
+/** Which row filled a BONUS mission slot today: the slot's own row, its 대신 row, or '' (neither yet). by: what ui.js kept when the slot
+ *  was paid (kts_daily.by); before that the counters decide, the slot's own row first (ui.js payDue asks in the same order). */
+export function slotBy(slot, s = {}) {
+  const by = String(s.by?.[slot] || '');
+  if (slot === 'cheer') return by === 'cheer' || by === 'watch' ? by : int(s.cheer) >= 1 ? 'cheer' : int(s.watch) >= TODO.watchNeed ? 'watch' : '';
+  if (slot === 'heart') return by === 'heart' || by === 'send' ? by : s.heart === true ? 'heart' : int(s.send) >= 1 ? 'send' : '';
+  return '';
+}
 /** s: { attendPts, cheer (today's landed cheers), cheerDone (qPaid.cheer, the server's qc), cheerOpen (false: no lit board of someone
  *  else and no gift board of someone else on a screen to cheer now, the only cheers worker.js Room.cheer counts; null while the boards are not in; left out: open), wish / heart (true,
- *  false, or null when not known yet), team (null while it is being decided, false when teams are not usable now, else { has: a team of
- *  mine, done: today's cheer for it is on record }) }. -> rows in the spec's order: { id, name, label, value, pts, done, known, wait?,
- *  why?, n?, need? }. team is a row only when { has, done } came: without it N is 4. A cheer row not done while cheerOpen is false waits
- *  (wait, why): it stays on the list with its pays, is not counted in n/N, is never the next row and is not known (no notice). */
+ *  false, or null when not known yet), heartOpen (false: no wish of someone else from today left to heart, worker.js wHeart; null or
+ *  left out: open), watch / send (the 대신 counters), by (kts_daily.by: which row filled the cheer / heart mission slot), team (null while
+ *  it is being decided, false when teams are not usable now, else { has: a team of mine, done: today's cheer for it is on record }) }.
+ *  -> rows in the spec's order: { id, name, label, value, pts, done, known, wait?, why?, n?, need?, swap? }. team is a row only when
+ *  { has, done } came: without it N is 4. A cheer or heart row not done while there is nothing to do it on waits (wait, why): it stays
+ *  on the list, is not counted in n/N, is never the next row and is not known (no notice).
+ *  대신 (콜드스타트, docs/cold-start-quests-plan-2026-12-06.md 상-2): while the cheer row waits and its mission slot is still free, 전광판 1분
+ *  관람하기 (watch) stands under it; while the heart row waits, 내 소원 링크 보내기 (send). A 대신 row pays the slot's BONUS mission
+ *  (swapPts), so the day's points never grow past what they were. Once it filled the slot it stays, done: the cheer row then shows what
+ *  is left of it (the QUEST, +30), the heart row (whose only pay was that slot) leaves the list. swap: the row it stands in for. */
 export function todoList(s = {}) {
   const n = Math.min(TODO.cheerNeed, int(s.cheer));
   const cheerDone = !!s.cheerDone || n >= TODO.cheerNeed;
   const cheerWait = s.cheerOpen === false && !cheerDone;
+  const cheerBy = slotBy('cheer', s), heartBy = slotBy('heart', s);
+  const heartDone = s.heart === true;
+  const heartWait = s.heartOpen === false && !heartDone && heartBy !== 'send';
+  const cheerPts = cheerBy === 'watch' ? TODO.cheerPts - TODO.swapPts : TODO.cheerPts;
+  const swapRow = (id, name, swap, done) => ({ id, name, value: `+${TODO.swapPts}`, pts: TODO.swapPts, done, known: true, swap });
   const rows = [
     { id: 'attend', name: '출석', value: `+${int(s.attendPts)}`, pts: int(s.attendPts), done: true, known: true },
-    { id: 'cheer', name: '전광판 3곳 응원', value: `+${TODO.cheerPts}`, pts: TODO.cheerPts, done: cheerDone, known: !cheerWait, n: cheerDone ? TODO.cheerNeed : n, need: TODO.cheerNeed, ...(cheerWait ? { wait: true, why: TODO_TEXT.cheerWait } : {}) },
+    { id: 'cheer', name: '전광판 3곳 응원', value: `+${cheerPts}`, pts: cheerPts, done: cheerDone, known: !cheerWait, n: cheerDone ? TODO.cheerNeed : n, need: TODO.cheerNeed, ...(cheerWait ? { wait: true, why: TODO_TEXT.cheerWait } : {}) },
+    ...(cheerBy === 'watch' || (cheerWait && !cheerBy) ? [{ ...swapRow('watch', TODO_TEXT.watch, 'cheer', cheerBy === 'watch'), n: cheerBy === 'watch' ? TODO.watchNeed : Math.min(TODO.watchNeed, int(s.watch)), need: TODO.watchNeed }] : []),
     { id: 'wish', name: '소원 한 줄 걸기', value: `+${TODO.wishPts}`, pts: TODO.wishPts, done: s.wish === true, known: s.wish === true || s.wish === false },
-    { id: 'heart', name: '소원에 하트 1개', value: `+${TODO.heartPts}`, pts: TODO.heartPts, done: s.heart === true, known: s.heart === true || s.heart === false },
+    ...(heartBy === 'send' ? [] : [{ id: 'heart', name: '소원에 하트 1개', value: `+${TODO.heartPts}`, pts: TODO.heartPts, done: heartDone, known: !heartWait && (s.heart === true || s.heart === false), ...(heartWait ? { wait: true, why: TODO_TEXT.heartWait } : {}) }]),
+    ...(heartBy === 'send' || (heartWait && !heartBy) ? [swapRow('send', s.wish === true ? TODO_TEXT.send : TODO_TEXT.sendFirst, 'heart', heartBy === 'send')] : []),
   ];
   if (s.team && typeof s.team === 'object') rows.push({ id: 'team', name: s.team.has ? '우리 팀 응원하기' : '응원 팀 고르기', value: TODO_TEXT.teamValue, pts: 0, done: !!(s.team.has && s.team.done), known: true });
   for (const r of rows) r.label = r.id === 'cheer' && !r.done && r.n > 0 ? `${r.name} (${r.n}/${r.need})` : r.name;

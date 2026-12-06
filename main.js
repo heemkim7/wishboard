@@ -800,7 +800,8 @@ function setLounge(on) {
   loungeTimer = setInterval(() => {
     // Nothing is watched in a hidden tab: no 관람 points then. After 5 min hidden net.js also closes the socket (park), so the room has no seat
     // that could be paid. After today's PAY.lounge.perDay (the room answers why 'full') nothing is asked again this visit.
-    if (!loungeOn || document.hidden || loungeFull) return;
+    if (!loungeOn || document.hidden) return;
+    if (loungeFull) { ui.watchTick?.(); return; } // 전광판 1분 관람하기 still counts the minute with no 관람 points left
     if (!payBonus('lounge', PAY.lounge.base) && !loungeTold) { loungeTold = true; ui.note('광장에 연결되어야 관람 포인트가 들어와요', 'err', null, { key: 'offline' }); }
   }, PAY.lounge.gapMs);
 }
@@ -952,7 +953,9 @@ async function teamMe(peek = false) {
   return me;
 }
 // 오늘 할 일's team row (ui.js setTeamToday): a team of mine, and whether today's cheer for it is on record (teamsrv.js me: today.here).
-const teamToday = (me) => ({ has: !!me?.team, done: !!(me?.team && me.today && me.today.here !== false) });
+// A guest with no team gets no row (false): only an account makes a team, so with no team to join the row could never be done
+// (2026-12-06 retest P0-3; a team the guest joins later brings the row back through teamOp).
+const teamToday = (me) => (!me?.team && me?.guest ? false : { has: !!me?.team, done: !!(me?.team && me.today && me.today.here !== false) });
 async function teamOp(body) {
   const r = await net.authed('/rt/team', body);
   if (r?.team?.id) state.team = { id: r.team.id, name: r.team.name };
@@ -1729,7 +1732,7 @@ net.on('pay', (m) => {
     return;
   }
   const got = creditNow(m?.amount, countsAsActivity(m?.kind));
-  if (m?.kind === 'lounge' && got) { loungeSum += got; ui.lounge(true, loungeSum); }
+  if (m?.kind === 'lounge' && got) { loungeSum += got; ui.lounge(true, loungeSum); ui.watchTick?.(); } // 오늘 할 일's 전광판 1분 관람하기 (a 대신 row)
   if (m?.kind === 'shot' && got) { ui.noteShot?.(); ui.note(`공유 +${got} 포인트`, 'ok'); }
   if (m?.kind === 'cheer' && got) { ui.quest?.('cheer', cheerTake(m)); ui.note(`응원 +${got} 포인트`, 'ok', null, { key: 'cheer-paid' }); }
   if (m?.kind === 'click' && got) ui.note(`링크 방문 +${got} 포인트`, 'ok');

@@ -218,6 +218,7 @@ function harness({ daily = {}, wish = { known: true, mine: null, given: [], busy
     hooks: { nick: () => '민지', todoCard: (c) => { calls.push(['card', c]); return true; } },
     open: true, cheerSignal: () => ctx.open, // ui.js cheerSignal (test/todo-ui.test.mjs covers false and null)
     guideQuest: () => {}, openToday: () => {}, renderGoal: () => {},
+    heartSignal: () => null, // ui.js heartSignal (the heart row's wait, test/todo-ui.test.mjs): not part of these checks
   };
   runInNewContext(`let entered = true, driving = false, baking = null, sheets = [], ext = null; const proof = { hidden: true };\n${ui.slice(a, b)}\nthis.api = { renderTodo, attendPaid, setTeamToday, pumpTodoCard, todoPaid: typeof todoPaid === 'function' ? todoPaid : () => renderTodo(), todoQuestSent: typeof todoQuestSent === 'function' ? todoQuestSent : () => {} };`, ctx);
   return {
@@ -303,7 +304,7 @@ describe('2. a row\'s notice names points only when its pay arrived, with the am
   it('the pays hand their amount in: markDaily, markQuest (main.js passes got), and the third cheer is claimed before the list repaints', () => {
     assert.match(main, /if \(m\?\.kind === 'quest' && got\) ui\.markQuest\?\.\(m\.key, got\);/);
     const md = body(ui, '  function markDaily(amount) {');
-    assert.match(md, /todoPaid\(key, amount\)/);
+    assert.match(md, /todoPaid\(row, amount\)/); // row: the slot's own row or its 대신 row (todo.js slotBy)
     const qb = body(ui, "  function questBump(key, board = '') {");
     assert.ok(qb.indexOf('hooks.claimQuest') < qb.indexOf('renderTodo()'), 'claim first, so the row knows a pay is coming');
     // a heart and a wish are counted (kts_daily) before the list sees them in the wish state, so their row waits for the pay

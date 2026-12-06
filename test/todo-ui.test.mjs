@@ -50,6 +50,7 @@ function harness({ day = DAY, daily = {}, wish = { known: true, mine: null, give
     hooks: { nick: () => nick, todoCard: (c) => { calls.push(['card', c]); return ctx.built; } },
     built: true,
     open: cheerOpen, cheerSignal: () => ctx.open, // ui.js cheerSignal: true / false / null (the boards not in yet)
+    hopen: null, heartSignal: () => ctx.hopen, // ui.js heartSignal: a wish of someone else to heart (null: as before)
     guideQuest: (id) => calls.push(['go', id]), openToday: () => calls.push(['sheet']), renderGoal: () => {},
   };
   runInNewContext(`let entered = ${entered}, driving = false, baking = null, sheets = [], ext = null; const proof = { hidden: true };\n${ui.slice(a, b)}\nthis.api = { renderTodo, attendPaid, setTeamToday, pumpTodoCard, todoEl, set(k, v) { if (k === 'driving') driving = v; if (k === 'baking') baking = v; if (k === 'sheet') sheets = v ? [{}] : []; if (k === 'ext') ext = v ? {} : null; if (k === 'proof') proof.hidden = !v; if (k === 'entered') entered = v; } };`, ctx);
@@ -222,8 +223,9 @@ describe('the pays and their words', () => {
     assert.match(main, /if \(m\?\.kind === 'quest' && got\) ui\.markQuest\?\.\(m\.key, got\);/);
     assert.match(main, /if \(got\) ui\.attendPaid\?\.\(m\?\.key, got\);/);
     assert.doesNotMatch(ui, /오늘 미션 \+|오늘의 응원'\s*\}|h\('b', \{ text: '오늘의 응원' \}\)/);
-    // the pay flow itself is as it was: payDue, MISSION_NEED, the QUEST claim
-    assert.match(ui, /const MISSION_NEED = \{ cheer: 1, wish: 1, heart: 1 \};/);
+    // the pay flow: payDue (one BONUS mission per slot, filled by its own row or its 대신 row: todo.js slotBy), the QUEST claim
+    assert.match(ui, /const MISSION_SLOTS = \['cheer', 'wish', 'heart'\];/);
+    assert.match(ui, /const key = MISSION_SLOTS\.find\(\(k\) => !paid\[k\] && slotRow\(k, d\)\);/);
     assert.match(ui, /if \(!key \|\| !hooks\.bonus\?\.\('mission', BALANCE\.missionReward\)\) return;/);
     assert.match(ui, /const sent = d\[key\] < need \|\| !!hooks\.claimQuest\?\.\(key\);/);
   });
@@ -324,7 +326,7 @@ describe('the pays and their words', () => {
       assert.equal(g.sig(), false);
     });
   });
-  it('the waiting cheer row on the card: dimmed, says why, not in n / N, not next; it comes back when a board lights up', () => {
+  it('the waiting cheer row on the card: dimmed, says why, not in n / N, not next (its 대신 row is); it comes back when a board lights up', () => {
     const t = harness({ daily: { wish: 1 }, cheerOpen: false });
     t.api.setTeamToday(false);
     const row = () => t.rows.filter((n) => /^전광판 3곳 응원/.test(n.props['aria-label'])).pop();
@@ -333,16 +335,18 @@ describe('the pays and their words', () => {
     assert.doesNotMatch(row().props.class, /\bnext\b/);
     assert.match(row().props['aria-label'], /지금은 새로 응원할 남의 전광판이 없어요/);
     assert.match(row().text, /지금은 새로 응원할 남의 전광판이 없어요/);
-    assert.match(head().props['aria-label'], /2 \/ 3/);
-    assert.ok(t.rows.some((n) => /소원에 하트 1개/.test(n.props['aria-label']) && /\bnext\b/.test(n.props.class)), 'the heart is next');
+    assert.match(head().props['aria-label'], /2 \/ 4/);
+    const swap = t.rows.filter((n) => /^대신 · 전광판 1분 관람/.test(n.props['aria-label'])).pop();
+    assert.match(swap.props.class, /\bswap\b/);
+    assert.match(swap.props.class, /\bnext\b/, 'the 대신 row is next');
     t.clear(); t.ctx.open = true; t.api.renderTodo();
     assert.doesNotMatch(row().props.class, /\bwait\b/);
     assert.match(row().props.class, /\bnext\b/);
     assert.match(head().props['aria-label'], /2 \/ 4/);
     assert.deepEqual(t.notes(), [], 'coming back says nothing');
   });
-  it('with nothing to cheer the rest can still be all done (the moment, the gold stamp); the boards not in yet hold it', () => {
-    const t = harness({ daily: { wish: 1 }, cheerOpen: null });
+  it('with nothing to cheer the rest can still be all done with the 대신 row (the moment, the gold stamp); the boards not in yet hold it', () => {
+    const t = harness({ daily: { wish: 1, watch: 3, paid: { cheer: 1 }, by: { cheer: 'watch' } }, cheerOpen: null });
     t.api.setTeamToday(false);
     t.d.heart = 1; t.api.renderTodo();
     assert.equal(t.d.allDay, '', 'the boards are not in: not settled');
@@ -353,7 +357,7 @@ describe('the pays and their words', () => {
   it('the team row: /rt/team/me once per entry, false at budget hard; a cheer write marks it', () => {
     assert.match(main, /function askTeamToday\(\) \{\n\s+if \(net\.budgetDown \|\| net\.gateDown\) \{ ui\.setTeamToday\?\.\(false\); return; \}/);
     assert.match(main, /askTeamToday\(\); \/\/ 오늘 할 일/);
-    assert.match(main, /const teamToday = \(me\) => \(\{ has: !!me\?\.team, done: !!\(me\?\.team && me\.today && me\.today\.here !== false\) \}\);/);
+    assert.match(main, /const teamToday = \(me\) => \(!me\?\.team && me\?\.guest \? false : \{ has: !!me\?\.team, done: !!\(me\?\.team && me\.today && me\.today\.here !== false\) \}\);/);
     assert.match(main, /if \(body\?\.op === 'cheer' && r\?\.ok !== false && r\?\.why && r\.why !== 'wait'\) ui\.setTeamToday\?\.\(\{ has: true, done: true \}\);/);
   });
 });
@@ -417,5 +421,53 @@ describe('where it shows', () => {
     assert.match(rule('.todo-row.pop .ck'), /animation: todoPop/);
     const rm = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce) {'));
     assert.match(rm, /\.todo-row\.pop \.ck \{ animation: none; \}/);
+  });
+});
+
+describe('대신 rows on the screen (콜드스타트, docs/cold-start-quests-plan-2026-12-06.md)', () => {
+  it('heartSignal: a wish of someone else from today, not hearted yet, with a heart left; null while the wishes are not in', () => {
+    const fn = body(ui, '  function heartSignal() {');
+    const run = (wv) => runInNewContext(`${fn}; heartSignal()`, { wishView: wv });
+    const w = (id, o = {}) => ({ id, day: DAY, ...o });
+    const base = { known: true, busy: false, day: DAY, left: 3, given: [], mine: null, top: [], recent: [] };
+    assert.equal(run({ ...base, known: false }), null);
+    assert.equal(run({ ...base, busy: true }), null);
+    assert.equal(run(base), false, 'no wish at all');
+    assert.equal(run({ ...base, top: [w('a')] }), true);
+    assert.equal(run({ ...base, top: [w('a', { mine: true })] }), false, 'my own (worker.js wHeart own)');
+    assert.equal(run({ ...base, mine: { id: 'a' }, recent: [w('a')] }), false, 'my own, told by mine');
+    assert.equal(run({ ...base, top: [w('a', { day: '2026-11-24' })] }), false, 'another day (closed)');
+    assert.equal(run({ ...base, top: [w('a')], given: ['a'] }), false, 'hearted already (dup)');
+    assert.equal(run({ ...base, top: [w('a', { hidden: true })] }), false);
+    assert.equal(run({ ...base, top: [w('a')], left: 0 }), false, 'no heart left (limit)');
+  });
+  it('a 대신 count goes up only while its row is on the list and not done; the slot is paid once and kts_daily.by keeps which row', () => {
+    assert.match(ui, /function swapBump\(id\) \{\n\s+const r = todoList\(todoSignals\(\)\)\.find\(\(x\) => x\.id === id\);\n\s+if \(!r \|\| r\.done\) return;\n\s+missionBump\(id\);/);
+    assert.match(ui, /const slotRow = \(k, d\) => \(k === 'wish' \? \(\(d\.wish \|\| 0\) >= 1 \? 'wish' : ''\) : slotBy\(k, \{ cheer: d\.cheer, watch: d\.watch, heart: \(d\.heart \|\| 0\) >= 1, send: d\.send \}\)\);/);
+    assert.match(ui, /d\.paid\[key\] = 1;\n\s+d\.by = \{ \.\.\.\(d\.by \|\| \{\}\), \[key\]: row \};/);
+    assert.match(ui, /todoPaid\(row, amount\);/);
+    for (const k of ['watch', 'send', 'by']) assert.ok(ui.includes(`\n      ${k}: fresh ? `), 'kts_daily.' + k + ' starts over each day');
+    assert.match(ui, /heartOpen: heartSignal\(\),\n\s+watch: d\.watch \|\| 0, send: d\.send \|\| 0, by: d\.by \|\| \{\},/);
+  });
+  it('관람 and a link sent are what count; a tap starts 관람 where I stand or opens the wish sheet', () => {
+    assert.match(main, /if \(m\?\.kind === 'lounge' && got\) \{ loungeSum \+= got; ui\.lounge\(true, loungeSum\); ui\.watchTick\?\.\(\); \}/);
+    assert.match(main, /if \(loungeFull\) \{ ui\.watchTick\?\.\(\); return; \}/);
+    assert.match(ui, /watchTick\(\) \{ swapBump\('watch'\); \}/);
+    assert.match(ui, /if \(how === 'kakao' \|\| how === 'shared' \|\| how === 'copied'\) swapBump\('send'\);/);
+    assert.match(ui, /if \(key === 'wish' \|\| key === 'heart' \|\| key === 'send'\) \{ openWish\(\{ from: 'todo' \}\); return; \}/);
+    assert.match(ui, /if \(key === 'watch'\) \{ if \(!root\.classList\.contains\('lounging'\)\) hooks\.toggleLounge\?\.\(\); return; \}/);
+  });
+  it('the row: a small 대신 tag inside the label (the grid keeps its columns), said first to a screen reader', () => {
+    const t = harness({ daily: { wish: 1 }, cheerOpen: false });
+    t.api.setTeamToday(false);
+    const swap = t.rows.filter((n) => /\bswap\b/.test(n.props.class)).pop();
+    assert.match(swap.props['aria-label'], /^대신 · 전광판 1분 관람 · \+15/);
+    assert.match(css, /\.todo-row \.swap \{[^}]*font-size: 12px;/);
+  });
+  it('a guest with no team has no team row (only an account makes a team)', () => {
+    const teamToday = runInNewContext(main.match(/const teamToday = [^\n]+/)[0].replace('const teamToday = ', ''));
+    assert.equal(teamToday({ team: null, guest: true }), false);
+    assert.deepEqual({ ...teamToday({ team: null, guest: false }) }, { has: false, done: false });
+    assert.deepEqual({ ...teamToday({ team: { id: 'x' }, guest: true, today: { here: true } }) }, { has: true, done: true });
   });
 });

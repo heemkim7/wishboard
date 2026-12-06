@@ -210,7 +210,7 @@ describe('1. a hidden tab gives its seat back', { concurrency: false }, () => {
     const src = read('main.js'), a = src.indexOf('loungeTimer = setInterval(() => {'), b = src.indexOf('}, PAY.lounge.gapMs);', a);
     assert.ok(a > 0 && b > a);
     const body = src.slice(a, b);
-    assert.match(body, /if \(!loungeOn \|\| document\.hidden \|\| loungeFull\) return;/);
+    assert.match(body, /if \(!loungeOn \|\| document\.hidden\) return;\n\s+if \(loungeFull\) \{ ui\.watchTick\?\.\(\); return; \}/); // used up: no BONUS, only 오늘 할 일's 1분 관람 counts the minute
     assert.ok(body.indexOf('document.hidden') < body.indexOf("payBonus('lounge'"), 'checked before the BONUS is sent');
   });
 });

@@ -35,7 +35,7 @@ import { soonBlock } from './soon.js?v=202612061105'; // 출시 예정: the comi
 import { ENABLE_COMING_SOON } from './soonrules.js'; // the proof bar's 출시 예정 link shows only while the switch is on (audit 중6)
 import { createBackKeeper, createInputLock, sheetPlan, draftAtRisk, toastMs, toastText, proofOffers, proofPlan, TOAST, touchTag, goalKnown, PRESS, createTapGuard, backdropClose, TOOL_ORDER, hintLeft, sameNews } from './overlay.js?v=202612061105';
 import { linesFault, LINES_ERR } from './ftue.js?v=202612061105'; // the board-line checks
-import { TODO, TODO_TEXT, todoList, todoSettled, todoProgress, todoNext, todoSnap, todoDiff, allDue, momentHold, itemNote, allNote, attendNote, footLine, cardText, pillPlan, markStamp, stampRow, stampName, giftSeen, giftDone, weekStart, todoKeep } from './todo.js?v=202612061105';
+import { TODO, TODO_TEXT, slotBy, todoList, todoSettled, todoProgress, todoNext, todoSnap, todoDiff, allDue, momentHold, itemNote, allNote, attendNote, footLine, cardText, pillPlan, markStamp, stampRow, stampName, giftSeen, giftDone, weekStart, todoKeep } from './todo.js?v=202612061105';
 
 const LEVELS = [
   { src: 'icons/lot.jpg?v=2', t: '빈 땅' },
@@ -1909,7 +1909,10 @@ export function createUI(root, hooks) {
       cheer: fresh ? 0 : (prev.cheer || 0),
       wish: fresh ? 0 : (prev.wish || 0),
       heart: fresh ? 0 : (prev.heart || 0),
+      watch: fresh ? 0 : (prev.watch || 0), // 대신 rows (todo.js): 관람 pays while 전광판 3곳 응원 waits, links sent while 소원에 하트 1개 waits
+      send: fresh ? 0 : (prev.send || 0),
       paid: fresh ? {} : (prev.paid || {}),
+      by: fresh ? {} : (prev.by && typeof prev.by === 'object' ? prev.by : {}), // which row filled the cheer / heart mission slot (todo.js slotBy)
       qPaid: fresh ? {} : (prev.qPaid || {}),
       got: fresh ? {} : (prev.got && typeof prev.got === 'object' ? prev.got : {}), // the points today's 오늘 할 일 pays brought here (todoPaid)
       streak: prev.streak || 0,
@@ -1949,8 +1952,11 @@ export function createUI(root, hooks) {
   // so one that came due before the room was joined stays due and goes out later. One payout per call, 3 s apart.
   // The missions are participation, never play (docs/non-game-plan-2026-11-22.md 4-5): a cheer on a lit board (d.cheer, counted by
   // questBump), today's wish posted (main.js postWish) and a heart given to someone's wish (main.js heartWish). BALANCE.missionReward each.
-  const MISSION_NEED = { cheer: 1, wish: 1, heart: 1 };
-  let dueAt = 0, attendTries = 0, missionWait = '', missionTries = 0;
+  // A slot is filled by its own row or, while that row waits (콜드스타트), by its 대신 row (todo.js slotBy: watch for cheer, send for heart),
+  // never by both: the slot is paid once, and kts_daily.by keeps which row it was.
+  const MISSION_SLOTS = ['cheer', 'wish', 'heart'];
+  const slotRow = (k, d) => (k === 'wish' ? ((d.wish || 0) >= 1 ? 'wish' : '') : slotBy(k, { cheer: d.cheer, watch: d.watch, heart: (d.heart || 0) >= 1, send: d.send }));
+  let dueAt = 0, attendTries = 0, missionWait = '', missionRow = '', missionTries = 0;
   function payDue() {
     if (!entered || performance.now() < dueAt) return;
     const d = today();
@@ -1958,6 +1964,7 @@ export function createUI(root, hooks) {
     if (missionWait) {
       if (missionTries >= 3) {
         paid[missionWait] = 1;
+        d.by = { ...(d.by || {}), [missionWait]: missionRow || missionWait };
         missionWait = '';
         saveDay(d);
         note('이 포인트는 오늘 이미 받았거나, 지금 광장에 연결되지 않았어요', 'err');
@@ -1972,24 +1979,27 @@ export function createUI(root, hooks) {
       dueAt = performance.now() + 8000;
       return;
     }
-    const key = Object.keys(MISSION_NEED).find((k) => !paid[k] && (d[k] || 0) >= MISSION_NEED[k]);
+    const key = MISSION_SLOTS.find((k) => !paid[k] && slotRow(k, d));
     if (!key || !hooks.bonus?.('mission', BALANCE.missionReward)) return;
     missionWait = key;
+    missionRow = slotRow(key, d);
     missionTries += 1;
     dueAt = performance.now() + 8000;
   }
   function markDaily(amount) {
     const d = today();
-    const key = missionWait;
+    const key = missionWait, row = missionRow || key;
     missionWait = '';
+    missionRow = '';
     missionTries = 0;
     if (!key) return;
     d.paid = d.paid || {};
     d.paid[key] = 1;
+    d.by = { ...(d.by || {}), [key]: row };
     d.score = (d.score || 0) + BALANCE.season.mission;
     saveDay(d);
     // No notice of its own: the row that earned it says '✓ … · +15 포인트' with this amount (renderTodo waits for it, todoPaid).
-    todoPaid(key, amount);
+    todoPaid(row, amount);
   }
   function askShot() {
     queuePushOffer();
@@ -2034,7 +2044,8 @@ export function createUI(root, hooks) {
   // walked to by itself (자동으로 가기). With neither there is no waypoint, only TODO_TEXT.cheerNone: an empty slot or my own board takes no
   // cheer (worker.js Room.cheer 'dark').
   function guideQuest(key) {
-    if (key === 'wish' || key === 'heart') { openWish({ from: 'todo' }); return; }
+    if (key === 'wish' || key === 'heart' || key === 'send') { openWish({ from: 'todo' }); return; } // send: the sheet's 친구에게 하트 부탁하기 (shareMine)
+    if (key === 'watch') { if (!root.classList.contains('lounging')) hooks.toggleLounge?.(); return; } // 관람 starts where I stand; moving ends it
     if (key === 'team') { openTribeSheet(); return; }
     if (key === 'attend') { openToday({ at: 'week' }); return; }
     if (key !== 'cheer') return;
@@ -2148,6 +2159,22 @@ export function createUI(root, hooks) {
   // A gift board made on this device (kts_gmine, giftpage.js): no cheer of mine counts on it (worker.js Room.cheerGift 'dark').
   function giftMine(id) { const ids = recall('kts_gmine', []); return Array.isArray(ids) && ids.map(String).includes(String(id)); }
   function cheerSignal() { return plazaReady ? cheerBoards({ fresh: true }).length > 0 : null; }
+  // todo.js heartOpen: a wish of someone else from today that I have not hearted yet, and a heart left (worker.js wHeart refuses my own
+  // wish, another day's and a second heart). null while the wishes are not in.
+  function heartSignal() {
+    if (!wishView.known || wishView.busy || !Array.isArray(wishView.top)) return null;
+    if (!(wishView.left > 0)) return false;
+    const mine = wishView.mine?.id || '', given = new Set(wishView.given || []);
+    return [...wishView.top, ...(wishView.recent || [])].some((w) => w && w.id && !w.mine && w.id !== mine && !w.hidden && !given.has(w.id) && (!w.day || w.day === wishView.day));
+  }
+  // A 대신 row's count goes up only while that row is on the list and not done (todo.js: its own row waits): 관람 or a link sent at any other
+  // time is what it always was, with no mission in it.
+  function swapBump(id) {
+    const r = todoList(todoSignals()).find((x) => x.id === id);
+    if (!r || r.done) return;
+    missionBump(id);
+    renderTodo();
+  }
 
   // ---- 오늘 할 일 (todo.js holds the rules; docs/superpowers/specs/2026-11-24-today-todo-design.md) ---------------------------------
   // The list is built from what the plaza already knows: kts_daily (attendance, cheers, what was paid), the wish state, the team state
@@ -2169,6 +2196,8 @@ export function createUI(root, hooks) {
       cheerOpen: cheerSignal(),
       wish: (d.wish || 0) >= 1 || !!wishView.mine ? true : wishKnown ? false : null,
       heart: (d.heart || 0) >= 1 || wishView.given.length > 0 ? true : wishKnown ? false : null,
+      heartOpen: heartSignal(),
+      watch: d.watch || 0, send: d.send || 0, by: d.by || {},
       team: teamSignal(),
     };
   }
@@ -2192,9 +2221,10 @@ export function createUI(root, hooks) {
     const isNext = !!next && r.id === next.id;
     // A waiting row (todo.js wait: the cheer row with no lit board of someone else) is dimmed and says why on a line of its own.
     const wait = !!r.wait && !r.done;
-    return h('button', { type: 'button', class: 'todo-row' + (r.done ? ' done' : '') + (wait ? ' wait' : '') + (isNext ? ' next' : '') + (r.done && todoPop === r.id ? ' pop' : '') + (big ? ' big' : ''), 'aria-label': `${r.label} · ${r.value}${r.done ? ' · 끝' : wait ? ` · ${r.why}` : isNext ? ' · 다음에 할 일' : ''}`, onclick: (e) => { e.stopPropagation(); onTap(r.id); } },
+    return h('button', { type: 'button', class: 'todo-row' + (r.done ? ' done' : '') + (wait ? ' wait' : '') + (r.swap ? ' swap' : '') + (isNext ? ' next' : '') + (r.done && todoPop === r.id ? ' pop' : '') + (big ? ' big' : ''), 'aria-label': `${r.swap ? TODO_TEXT.swap + ' · ' : ''}${r.label} · ${r.value}${r.done ? ' · 끝' : wait ? ` · ${r.why}` : isNext ? ' · 다음에 할 일' : ''}`, onclick: (e) => { e.stopPropagation(); onTap(r.id); } },
       h('span', { class: 'ck', 'aria-hidden': 'true' }, icon(r.done ? 'checkCircle' : 'todo')),
-      h('span', { class: 'lb', text: r.label }),
+      // 대신 (a small tag inside the label: the grid keeps its four columns): it stands in for the waiting row above
+      r.swap ? h('span', { class: 'lb' }, h('span', { class: 'swap', 'aria-hidden': 'true', text: TODO_TEXT.swap }), r.label) : h('span', { class: 'lb', text: r.label }),
       h('span', { class: 'vl tnum', text: r.value }),
       isNext ? h('span', { class: 'go', 'aria-hidden': 'true' }, icon('chevronRight')) : null,
       wait ? h('span', { class: 'why', 'aria-hidden': 'true', text: r.why }) : null);
@@ -2240,6 +2270,7 @@ export function createUI(root, hooks) {
     const got = d.got && typeof d.got === 'object' ? d.got : {};
     if (id === 'cheer') return (d.qPaid || {}).cheer ? Number(got.cheer) || 0 : performance.now() - todoQuestAt < TODO.payWaitMs ? null : 0;
     if (id === 'wish' || id === 'heart') return (d.paid || {})[id] ? Number(got[id]) || 0 : (d[id] || 0) >= 1 ? null : 0; // counted here: payDue pays it or gives up
+    if (id === 'watch' || id === 'send') { const slot = id === 'watch' ? 'cheer' : 'heart'; return (d.paid || {})[slot] ? Number(got[id]) || 0 : null; } // a 대신 row done: its slot's pay is on its way
     return 0; // the team row (no points); attendance has its own line (attendPaid)
   }
   // Every change of a signal comes here (and the 1 s HUD tick): the rows finished since the last look get their notice, the whole
@@ -2795,7 +2826,8 @@ export function createUI(root, hooks) {
         else note(r.cam ? '가까운 전광판에 내 소원이 떴어요' : `가까운 전광판 ${n}곳에 내 소원이 떴어요. 주위를 둘러보세요`, 'ok');
       }
       // A picture link first: the wish goes up on the boards near the camera, the frame is uploaded with { wish },
-      // and the preview page is shared. Over ~4 s or on any failure, the plain /rt/w/<id> link. No coin for sharing a wish.
+      // and the preview page is shared. Over ~4 s or on any failure, the plain /rt/w/<id> link. No coin for sharing a wish, except that while
+      // 소원에 하트 1개 waits (no wish of someone else to heart), a link sent is its 대신 row, 내 소원 링크 보내기 (swapBump: the heart slot's mission).
       async function shareMine(m, btn, viaKakao = false) {
         if (btn?.disabled || shareBusy) return;
         const plain = hooks.wishUrl?.(m.id) || (location.origin + '/rt/w/' + encodeURIComponent(m.id));
@@ -2812,6 +2844,7 @@ export function createUI(root, hooks) {
         const how = (viaKakao && (await sendKakao({ kind: 'wish', title, text, url }))) || (await sendLink({ kind: 'wish', native: true, title, text, url, into: shareBox }));
         if (how === 'cancel' || how === 'busy') return;
         trackEvent('wish_share', { how, pic: pic ? 1 : 0 });
+        if (how === 'kakao' || how === 'shared' || how === 'copied') swapBump('send'); // sent (or copied to send); 'manual' only shows the link
         if (how === 'copied') note('링크를 복사했어요. 친구에게 붙여 넣어 보내세요.', 'ok', null, { key: 'copied' });
         if (how === 'manual') manualLink = invited(url, hooks.inviteCode?.());
       }
@@ -6787,6 +6820,7 @@ export function createUI(root, hooks) {
     layer(el, close) { if (el && dance) endDance('layer'); layer(el, close); if (el) tapGuard.opened(); }, // a frame that opens on a tap's pointerup keeps that tap's click
     startBake, stopBake, startDance, endDance, danceInvite, openBillboard, openAd, openPlot, openHub, openCredits, openMap, openSettings, openWalletInfo, openVip, toggleReacts, showProof,
     mission(kind) { if (kind === 'wish' || kind === 'heart') { missionBump(kind); renderTodo(); } }, // a cheer counts through quest (questBump)
+    watchTick() { swapBump('watch'); }, // main.js: a 관람 pay came (or a 관람 tick once today's 관람 points are used up)
     quest: questBump,
     markDaily,
     markQuest(key, amount) {

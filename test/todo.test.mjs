@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TODO, TODO_TEXT, dayAdd, weekStart, todoList, todoSettled, todoProgress, todoNext, todoSnap, todoDiff, allDue, momentHold,
+  TODO, TODO_TEXT, slotBy, dayAdd, weekStart, todoList, todoSettled, todoProgress, todoNext, todoSnap, todoDiff, allDue, momentHold,
   itemNote, allNote, attendNote, footLine, cardText, pillPlan, keepStamps, markStamp, stampRow, stampName, giftSeen, giftDone, todoKeep,
 } from '../todo.js';
 
@@ -61,20 +61,23 @@ describe('the list', () => {
 // worker.js Room.cheer counts only a lit board held by someone else ('dark' otherwise): with none in the plaza the cheer row waits.
 describe('the cheer row with nothing to cheer (cheerOpen false)', () => {
   const wait = { ...base, cheerOpen: false, team: false };
-  it('stays on the list with its pays and says why, but is not counted, never next and not known', () => {
+  it('stays on the list with its pays and says why, but is not counted, never next and not known; its 대신 row stands under it', () => {
     const l = todoList(wait), r = l[1];
-    assert.deepEqual(ids(l), ['attend', 'cheer', 'wish', 'heart']);
+    assert.deepEqual(ids(l), ['attend', 'cheer', 'watch', 'wish', 'heart']);
     assert.deepEqual([r.wait, r.why, r.value, r.pts, r.done, r.known], [true, TODO_TEXT.cheerWait, '+45', TODO.cheerPts, false, false]);
     assert.equal(TODO_TEXT.cheerWait, '지금은 새로 응원할 남의 전광판이 없어요');
-    assert.deepEqual(todoProgress(l), { n: 1, N: 3, all: false, frac: 1 / 3 });
-    assert.equal(todoNext(l).id, 'wish');
+    assert.deepEqual(todoProgress(l), { n: 1, N: 4, all: false, frac: 1 / 4 });
+    assert.equal(todoNext(l).id, 'watch', 'the 대신 row is next');
     assert.equal(todoSnap(l).cheer, null, 'no notice can come from a waiting row');
     assert.equal(todoList({ ...wait, cheer: 2 })[1].label, '전광판 3곳 응원 (2/3)', 'cheers already landed today still show');
   });
-  it('does not block all done; a row already done stays done and counted', () => {
-    const l = todoList({ ...wait, wish: true, heart: true });
-    assert.deepEqual(todoProgress(l), { n: 3, N: 3, all: true, frac: 1 });
+  it('does not block all done once its 대신 row is done; a row already done stays done and counted', () => {
+    assert.equal(todoProgress(todoList({ ...wait, wish: true, heart: true })).all, false, 'the 대신 row is still to do');
+    const l = todoList({ ...wait, wish: true, heart: true, watch: 3 });
+    assert.deepEqual(todoProgress(l), { n: 4, N: 4, all: true, frac: 1 });
     assert.equal(todoNext(l), null);
+    const first = todoList({ ...wait, cheer: 1, wish: true, heart: true });
+    assert.deepEqual([ids(first), todoProgress(first).all], [['attend', 'cheer', 'wish', 'heart'], true], 'the slot was filled by a cheer: no 대신 row');
     const done = todoList({ ...wait, cheer: 3 })[1];
     assert.deepEqual([done.done, done.wait, done.known], [true, undefined, true]);
     assert.equal(todoProgress(todoList({ ...wait, cheerDone: true })).N, 4);
@@ -90,11 +93,11 @@ describe('the cheer row with nothing to cheer (cheerOpen false)', () => {
   });
   it('the phone pill never points at it', () => {
     const goal = '다음 목표: 응원 팀과 함께 명당에 이름 걸기';
-    assert.equal(pillPlan({ known: true, held: 1, goal, list: todoList(wait) }).text, '할 일 1/3 · 소원 한 줄 걸기');
-    const rest = todoList({ ...wait, wish: true, heart: true });
+    assert.equal(pillPlan({ known: true, held: 1, goal, list: todoList(wait) }).text, '할 일 1/4 · 전광판 1분 관람');
+    const rest = todoList({ ...wait, wish: true, heart: true, watch: 3 });
     assert.equal(pillPlan({ known: true, held: 1, goal, list: rest, doneHere: true, streak: 2 }).text, '오늘 할 일 완료 · 출석 2일');
     assert.equal(pillPlan({ known: true, held: 1, goal, list: rest }).text, goal);
-    assert.equal(itemNote(todoList(wait)[2], todoNext(todoList({ ...wait, wish: true }))), '✓ 소원 한 줄 걸기 · 다음: 소원에 하트 1개');
+    assert.equal(itemNote(todoList(wait)[3], todoNext(todoList({ ...wait, watch: 3, wish: true }))), '✓ 소원 한 줄 걸기 · 다음: 소원에 하트 1개');
   });
 });
 
@@ -230,5 +233,59 @@ describe('the week\'s gift suggestion', () => {
     assert.equal(giftDone('2026-11-23', '2026-11-29'), true);
     assert.equal(giftDone('2026-11-23', '2026-11-30'), false, 'a new week');
     assert.equal(giftDone('', '2026-11-25'), false);
+  });
+});
+
+// 콜드스타트 (docs/cold-start-quests-plan-2026-12-06.md 상): with no board of someone else to cheer or no wish of someone else to heart, a
+// 대신 row stands in for the waiting row and fills its BONUS mission slot. Never both: the day's points stay what they were.
+describe('대신 rows (콜드스타트)', () => {
+  const quiet = { ...base, cheerOpen: false, heartOpen: false, team: false };
+  it('both rows wait: 전광판 1분 관람 under the cheer row, 소원 걸고 보내기 (소원 링크 보내기 once my wish is up) under the heart row', () => {
+    const l = todoList(quiet);
+    assert.deepEqual(ids(l), ['attend', 'cheer', 'watch', 'wish', 'heart', 'send']);
+    const heart = l.find((r) => r.id === 'heart');
+    assert.deepEqual([heart.wait, heart.why, heart.known], [true, '지금은 하트를 줄 남의 소원이 없어요', false]);
+    assert.deepEqual(l.filter((r) => r.swap).map((r) => [r.id, r.name, r.value, r.pts, r.swap, r.done]), [
+      ['watch', '전광판 1분 관람', '+15', 15, 'cheer', false], ['send', '소원 걸고 보내기', '+15', 15, 'heart', false]]);
+    assert.equal(todoList({ ...quiet, wish: true }).find((r) => r.id === 'send').name, '소원 링크 보내기');
+    assert.deepEqual(todoProgress(l), { n: 1, N: 4, all: false, frac: 1 / 4 }, 'attend, watch, wish, send');
+    assert.equal(todoNext(l).id, 'watch');
+    for (const r of l) assert.ok([...r.name].length <= 9, r.name + ': the phone pill');
+  });
+  it('the slot is filled once: by the 대신 row (it stays done, the cheer row keeps only its QUEST, the heart row leaves) or by its own row (no 대신 row)', () => {
+    const swapped = todoList({ ...quiet, wish: true, watch: 3, send: 1 });
+    assert.deepEqual(ids(swapped), ['attend', 'cheer', 'watch', 'wish', 'send']);
+    assert.deepEqual(swapped.find((r) => r.id === 'cheer').value, '+30', 'the first cheer\'s 15 went to the 대신 row');
+    assert.equal(todoProgress(swapped).all, true);
+    // a board lights up later: the cheer row comes back for its +30, the 대신 row stays done
+    const later = todoList({ ...quiet, cheerOpen: true, heartOpen: true, wish: true, by: { cheer: 'watch', heart: 'send' } });
+    assert.deepEqual(ids(later), ['attend', 'cheer', 'watch', 'wish', 'send']);
+    assert.deepEqual(later.map((r) => [r.id, r.done]).filter((x) => x[0] === 'watch' || x[0] === 'send'), [['watch', true], ['send', true]]);
+    assert.equal(todoNext(later).id, 'cheer');
+    // the slot went to its own row first: no 대신 row, whatever the counters say
+    const own = todoList({ ...quiet, cheer: 1, heart: true, watch: 3, send: 1 });
+    assert.deepEqual(ids(own), ['attend', 'cheer', 'wish', 'heart']);
+    assert.deepEqual(ids(todoList({ ...quiet, watch: 3, by: { cheer: 'cheer' } })).includes('watch'), false, 'kts_daily.by decides once paid');
+  });
+  it('slotBy: the slot\'s own row first, then its 대신 row (watch at three), else none', () => {
+    assert.equal(slotBy('cheer', {}), '');
+    assert.equal(slotBy('cheer', { watch: 2 }), '');
+    assert.equal(slotBy('cheer', { watch: 3 }), 'watch');
+    assert.equal(slotBy('cheer', { cheer: 1, watch: 3 }), 'cheer');
+    assert.equal(slotBy('cheer', { cheer: 1, by: { cheer: 'watch' } }), 'watch');
+    assert.equal(slotBy('heart', { send: 1 }), 'send');
+    assert.equal(slotBy('heart', { heart: true, send: 1 }), 'heart');
+    assert.equal(slotBy('heart', { by: { heart: 'nope' } }), '', 'an unknown kept value is ignored');
+  });
+  it('the heart row waits only when told there is nothing to heart (false); unknown or open is as before; done is done', () => {
+    for (const heartOpen of [true, undefined, null]) assert.equal(todoList({ ...base, heartOpen, team: false }).find((r) => r.id === 'heart').wait, undefined, String(heartOpen));
+    const done = todoList({ ...base, heartOpen: false, heart: true, team: false });
+    assert.deepEqual([done.find((r) => r.id === 'heart').done, ids(done).includes('send')], [true, false]);
+  });
+  it('the 대신 rows pay what their slot pays, nothing more', () => {
+    assert.equal(TODO.swapPts, 15);
+    assert.equal(TODO.watchNeed, 3, 'three 관람 pays of 20 s: a minute');
+    const all = todoList({ ...quiet, wish: true, watch: 3, send: 1 });
+    assert.equal(all.filter((r) => r.id !== 'attend' && r.done).reduce((n, r) => n + r.pts, 0), 45, 'three BONUS missions of 15');
   });
 });
