@@ -426,13 +426,13 @@ describe('auto-walk in the world and on the pill', () => {
   });
   it('the pill names the place: the name comes with setWaypoint and goes back to the HUD with the guide', () => {
     const set = between(w, '  function setWaypoint(p) {', '\n  }\n');
-    assert.match(set, /\{ x: p\.x, z: p\.z, name: chars\(typeof p\.name === 'string' \? p\.name : '', 16\) \}/);
+    assert.match(set, /\{ x: p\.x, z: p\.z, name: chars\(typeof p\.name === 'string' \? p\.name : '', 16\), slot: typeof p\.slot === 'string' \? p\.slot : '' \}/);
     assert.match(w, /at: \{ x: LAYOUT\.atm\.x, z: LAYOUT\.atm\.z, name: '황금 ATM' \}/); // main.js hands info.at to setWaypoint as it is
     const ui = read('ui.js');
     assert.match(ui, /hooks\.setWaypoint\(\{ x: p\.x, z: p\.z, name: label \}\);/);
     assert.match(ui, /hooks\.setWaypoint\(\{ x: q\.x, z: q\.z, name: q\.ko \}\);/);
     assert.match(ui, /hooks\.setWaypoint\(\{ x: p\.x, z: p\.z, name: `\$\{slot\.id\}번 토지` \}\); openMap\(p\);/);
-    assert.match(ui, /best = \{ x: card\.x, z: card\.z, name: b\.gift \? '선물 전광판' : '전광판' \};/);
+    assert.match(ui, /best = \{ x: card\.x, z: card\.z, name: b\.gift \? '선물 전광판' : '전광판', slot: b\.slot, gift: b\.gift \|\| '' \};/);
     // the pill keeps its class and its three parts: the arrow, .way (.name over .sub: the distance and .go) and the ✕
     assert.match(ui, /\}, wayArrow, h\('span', \{ class: 'way' \}, wayName, h\('span', \{ class: 'sub' \}, wayText, wayGo\)\), h\('small', \{ title: '목적지 지우기' \}, icon\('close'\)\)\);/);
     assert.match(ui, /wayName\.textContent = name;\n\s+wayName\.hidden = !name;\n\s+wayPill\.classList\.toggle\('named', !!name\);/);

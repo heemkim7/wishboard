@@ -458,6 +458,7 @@ const ui = createUI(document.getElementById('ui'), {
   },
   slotCard: (id) => world?.slotCard(id),
   slotFront: (id) => world?.slotFront?.(id) || null,
+  slotView: (id) => world?.slotView?.(id) || null,
   openGift: () => openGiftFromCard(),
   openGiftMaker: () => giftUi?.open(), // 오늘 할 일's week suggestion: the maker the 🎁 button opens (no tutorial step, no welcome_cta)
   todoCard: (card) => todoCard(card),
@@ -710,6 +711,7 @@ const createWorld = (T) => T.createTimesSquare(document.getElementById('view'), 
   onLoungeEnd: () => setLounge(false),
   onFocus: (on) => { if (!on) focusedSlot = ''; ui.focusLock(on); if (!on) armFtue(); },
   onWaypoint: (wp) => ui.setWaypoint(wp),
+  onArrive: (slot) => ui.cheerArrive?.(slot), // a guide to a board reached it (ui.js: the 응원하기 bar for the cheer quest)
   freeView: () => ui.freeView?.() || null, // a desktop window's band clear of the HUD columns, for the street-screen card (ts3d/freeframe.js)
   // Taxi rides pay nothing. A pick-up and a drop-off in front of a board still go to the room (PICK, FARE): the drop-off counts toward that board's
   // report (택시 손님). ev.sent = false tells the world that no fare went out, so the next passenger does not wait for a fare gap.

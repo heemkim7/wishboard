@@ -146,8 +146,11 @@ describe('ui.js: the boot card asks for the plaza, enters a deep link by itself,
     assert.match(ui, /document\.getElementById\('boot3d'\)\?\.addEventListener\('click', \(e\) => \{ e\.preventDefault\(\); hooks\.plaza\?\.\('tap'\); \}\);/);
     const want = ui.slice(ui.indexOf('function bootWant() {'), ui.indexOf('function bootMade() {'));
     assert.match(want, /link\.classList\.add\('loading'\)/); assert.match(want, /광장 로딩 중…/); assert.doesNotMatch(want, /link\.hidden = true/); // 2026-11-30: the link stays in its place
-    assert.match(want, /bootMsg\.textContent = BOOT_OPENING;/);
-    assert.match(ui, /const BOOT_OPENING = '3D 광장을 여는 중…';/);
+    // 2026-12-05 (the owner): no "3D 광장을 여는 중…" line under the buttons; the bar runs inside the 3D button, and the card keeps the place
+    // it first showed at (bootPin), so nothing that comes later moves the buttons.
+    assert.doesNotMatch(ui, /3D 광장을 여는 중|bootMsg/);
+    assert.match(want, /if \(link && bootBar\?\.parentElement\) link\.append\(bootBar\.parentElement\);/);
+    assert.match(ui, /if \(bootEl\) \{ requestAnimationFrame\(bootPin\); addEventListener\('resize', \(\) => requestAnimationFrame\(bootPin\)\); \}/);
     // the enter button's fallback timer starts when the world is made, not at page load
     const made = ui.slice(ui.indexOf('function bootMade() {'), ui.indexOf('function bootAutoEnter() {'));
     assert.match(made, /setTimeout\(\(\) => bootReady\(true\), BOOT_FALLBACK_MS\);/);

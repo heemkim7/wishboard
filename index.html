@@ -513,6 +513,9 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   .toasts:has(> .farcard, > .a2hs:not([hidden]), > .sponsor:not([hidden])) > .coach { display: none; }
   /* A far-board card answers a tap: for its 4 s the 홈 화면 추가 card steps aside too, so the stack stays short. */
   .toasts:has(> .farcard) > .a2hs { display: none; }
+  /* The cheer quest's bar on arrival (ui.js showCheerBar): 응원하기 is the filled accent button, the one thing to press. */
+  .farcard.cheerbar .far-acts button.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); padding: 0 16px; font-size: 15px; }
+  .farcard.cheerbar .cheered { font-size: 13px; font-weight: 700; color: var(--ok); white-space: nowrap; }
 
   /* ---------- bake minigame ---------- */
   .bake, .bake * { pointer-events: none !important; }
@@ -840,7 +843,7 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   #boot .tag, #boot .hero figcaption { color: #6d645c; }
   #boot .card > .bootcta { order: 1; }
   #boot .card > .enter { order: 2; }
-  #boot .card > .prog, #boot .card > .msg { order: 3; }
+  #boot .card > .prog { order: 3; }
   #boot .card > .bootlive { order: 4; }
   /* The board: a 16:9 screen with a thin dark bezel and the glow it throws on the wet street under it. Until landing.js has drawn the first
      board (its style and fonts, HERO_WAIT_MS at most) the screen is that board's ground with a slow sheen, never blank. */
@@ -871,7 +874,6 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   #boot h1 { margin: 16px 0 6px; font: 800 24px/1.3 var(--font); letter-spacing: -.025em; color: #241c16; word-break: keep-all; text-wrap: balance; } /* the gift headline */
   #boot .prog { margin: 16px auto 8px; height: 6px; border-radius: var(--r-pill); background: var(--fill); overflow: hidden; }
   #boot .prog i { display: block; height: 100%; width: 6%; border-radius: inherit; background: var(--accent); transition: width .3s ease; }
-  #boot .msg { font-size: 12px; font-weight: 500; color: var(--muted); min-height: 18px; }
   #boot .enter { margin-top: 14px; display: grid; gap: 12px; }
   #boot .enter .input { height: 50px; text-align: center; font-size: 17px; font-weight: 700; background: var(--bg); }
   #boot .enter .colors, #boot .enter .species { justify-content: center; }
@@ -896,6 +898,9 @@ addEventListener('appinstalled', () => { window.__ktsInstall = null; try { local
   #boot .boot3d, #boot .bootsoon { color: var(--muted); }
   #boot .boot3d, #boot .bootlinks > .enter-go { order: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 8px 14px; border-radius: var(--r); border: 1px solid rgba(36, 28, 22, .16); background: #efe6da; color: #241c16; box-shadow: none; font: 700 16px/1.25 var(--font); text-decoration: none; -webkit-tap-highlight-color: transparent; }
   #boot .boot3d.loading { pointer-events: none; opacity: .72; } /* 광장 로딩 중…: the same box as the button that replaces it (no jump) */
+  /* 2026-12-05: the loading bar runs along the 3D button's foot (ui.js bootWant moves it there), so nothing new appears under the buttons. */
+  #boot .boot3d { position: relative; overflow: hidden; }
+  #boot .boot3d > .prog { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; height: 4px; border-radius: 0; background: rgba(36, 28, 22, .08); }
   #boot .boot3d:active, #boot .bootlinks > .enter-go:active { background: #e4d8c8; color: #241c16; transition: none; }
   /* Icon and words are one centred group. A shared text column left the shorter labels short of the middle. */
   #boot .bootbtn, #boot .boot3d, #boot .bootlinks > .enter-go { display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -2226,7 +2231,6 @@ const CLARITY_ID = '';
       </nav>
       <div class="bootlive" id="bootLive" hidden><div id="bootSeason" hidden></div><div id="bootWish" hidden></div><div id="bootKing" hidden></div><div id="bootStat" hidden></div></div>
       <div class="prog" aria-hidden="true" hidden><i id="bootBar"></i></div>
-      <div class="msg" id="bootMsg" hidden></div>
       <div class="enter" id="bootEnter" hidden></div>
     </div>
   </div>

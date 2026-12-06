@@ -65,6 +65,31 @@ describe('지도 위 전광판과 길안내', () => {
   });
 });
 
+// 2026-12-05 (the owner): the cheer quest's guide stops where the board is seen whole, the camera looks at it, and a 응원하기 bar comes up.
+describe('응원 길안내의 도착', () => {
+  const ui = read('ui.js'), w = read('timesSquare3d.js'), main = read('main.js');
+  it('the stand spot is 15 m out on the face line (nearer only when that is in a building or off the street, 9 m at the nearest)', () => {
+    assert.match(w, /slotView\(id\) \{/);
+    assert.match(w, /for \(const d of \[15, 13, 11, 9\]\) \{/);
+    assert.match(main, /slotView: \(id\) => world\?\.slotView\?\.\(id\) \|\| null,/);
+  });
+  it('arriving at a guide with a board looks at the board and tells the HUD; the HUD shows the bar only for the trip it started', () => {
+    assert.match(main, /onArrive: \(slot\) => ui\.cheerArrive\?\.\(slot\),/);
+    assert.match(ui, /cheerArrive, \/\/ main\.js onArrive/);
+    assert.match(ui, /function cheerArrive\(slot\) \{\s+const trip = cheerTrip;\s+if \(!trip \|\| trip\.slot !== slot\) return;/);
+  });
+  it('the bar: one filled 응원하기 (the board\'s own cheer), then 다음 전광판으로 while the quest has another board; 닫기; gone 40 m away', () => {
+    assert.match(ui, /if \(trip\.gift\) hooks\.cheerGift\?\.\(trip\.gift, trip\.slot, 1\); else hooks\.cheer\?\.\(trip\.slot, 1\);/);
+    assert.match(ui, /if \(more\) \{ go\.dataset\.next = '1'; go\.textContent = '다음 전광판으로'; \}/);
+    assert.match(ui, /if \(go\.dataset\.next\) \{ hideCheerBar\(\); guideQuest\('cheer'\); return; \}/);
+    assert.match(ui, /Math\.hypot\(me\.x - c\.x, me\.z - c\.z\) > 40\) hideCheerBar\(\);/);
+    assert.match(read('index.html'), /\.farcard\.cheerbar \.far-acts button\.go \{ background: var\(--accent\);/);
+  });
+  it('the faceless capsule walkers are gone from the plaza', () => {
+    assert.doesNotMatch(w, /walkerMesh|stepWalkers|walkerPoints/);
+  });
+});
+
 describe('응원 수와 손님 문구', () => {
   it('a board row from the server keeps the room\'s cheer count', () => {
     assert.match(read('main.js'), /if \(row && state\.cheers\[row\.slot_id\]\) row\.cheers = Math\.max\(/);

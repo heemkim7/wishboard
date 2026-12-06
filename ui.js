@@ -2043,11 +2043,59 @@ export function createUI(root, hooks) {
       const card = hooks.slotCard?.(b.slot);
       if (!Number.isFinite(card?.x) || !Number.isFinite(card?.z)) continue;
       const d = at ? (card.x - at.x) ** 2 + (card.z - at.z) ** 2 : 0;
-      if (d < dist) { dist = d; best = { x: card.x, z: card.z, name: b.gift ? '선물 전광판' : '전광판' }; }
+      if (d < dist) { dist = d; best = { x: card.x, z: card.z, name: b.gift ? '선물 전광판' : '전광판', slot: b.slot, gift: b.gift || '' }; }
     }
     if (!best) { note('길안내할 전광판이 없어요', 'err'); return; }
-    hooks.setWaypoint?.({ ...best, auto: true });
-    note(`${best.name} 길안내를 시작해요. 켜진 남의 전광판이나 선물 전광판을 눌러 응원하면 응원 포인트 +${PAY.cheer.base}, 멀리서도 돼요`, 'ok');
+    // 2026-12-05 (the owner): the walk ends where the board is seen whole (hooks.slotView, 15 m out), not under it; there the camera looks at
+    // it and the 응원하기 bar comes up (cheerArrive).
+    const stand = hooks.slotView?.(best.slot) || hooks.slotFront?.(best.slot) || { x: best.x, z: best.z };
+    cheerTrip = { slot: best.slot, gift: best.gift };
+    hooks.setWaypoint?.({ x: stand.x, z: stand.z, name: best.name, slot: best.slot, auto: true });
+    note(`${best.name} 길안내를 시작해요. 도착하면 아래에 응원하기 버튼이 나와요 · 응원 포인트 +${PAY.cheer.base}`, 'ok');
+  }
+  // The cheer quest's guide ends at the board with this bar at the foot of the screen (2026-12-05, the owner: "도착만 하고 아무것도 안
+  // 나오니까 뭘 해야 하지?"): one big 응원하기 (the same cheer as the board's own card: hooks.cheer / hooks.cheerGift), then 다음 전광판으로
+  // while 전광판 3곳 응원 still has a board to go to. It stays until then, 닫기, or a walk of 40 m away from the board.
+  let cheerTrip = null, cheerBarEl = null, cheerBarTick = 0;
+  function hideCheerBar() {
+    clearInterval(cheerBarTick);
+    const el = cheerBarEl;
+    cheerBarEl = null;
+    if (!el) return;
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 260);
+  }
+  function cheerArrive(slot) {
+    const trip = cheerTrip;
+    if (!trip || trip.slot !== slot) return;
+    cheerTrip = null;
+    showCheerBar(trip);
+  }
+  function showCheerBar(trip) {
+    hideFar();
+    hideCheerBar();
+    const row = (world.billboards || []).find((b) => b.slot_id === trip.slot);
+    const who = trip.gift ? '선물 전광판' : `${chars(row?.holder_name || '익명', 12)}님의 전광판`;
+    const go = h('button', { type: 'button', class: 'go', text: `응원하기 +${PAY.cheer.base}` });
+    const done = h('span', { class: 'cheered', hidden: true });
+    go.onclick = () => {
+      if (go.dataset.next) { hideCheerBar(); guideQuest('cheer'); return; }
+      if (trip.gift) hooks.cheerGift?.(trip.gift, trip.slot, 1); else hooks.cheer?.(trip.slot, 1);
+      const key = trip.gift ? 'g:' + trip.gift : trip.slot;
+      const more = !today().qPaid?.cheer && cheerBoards({ fresh: true }).some((b) => (b.gift ? 'g:' + b.gift : b.slot) !== key);
+      if (more) { go.dataset.next = '1'; go.textContent = '다음 전광판으로'; }
+      else { go.hidden = true; done.textContent = '응원했어요'; done.hidden = false; setTimeout(hideCheerBar, 2500); }
+    };
+    const el = h('div', { class: 'farcard cheerbar', role: 'status' },
+      h('div', { class: 'where' }, h('b', { text: who }), h('span', { text: `${slotName(trip.slot)} · 전광판 3곳 응원` })),
+      h('div', { class: 'far-acts' }, done, go, h('button', { type: 'button', text: '닫기', onclick: hideCheerBar })));
+    toasts.prepend(el);
+    cheerBarEl = el;
+    requestAnimationFrame(() => el.classList.add('show'));
+    cheerBarTick = setInterval(() => {
+      const me = hooks.minimap?.()?.me, c = hooks.slotCard?.(trip.slot);
+      if (me && Number.isFinite(c?.x) && Math.hypot(me.x - c.x, me.z - c.z) > 40) hideCheerBar();
+    }, 1000);
   }
   // What a cheer counts on (worker.js Room.cheer, Room.cheerGift), as { slot, gift? }: lit boards held by someone else, and the gift boards
   // on a screen now (hooks.giftScreens: /rt/world's public list) that were not made on this device (kts_gmine) and that the room did not
@@ -4691,7 +4739,6 @@ export function createUI(root, hooks) {
   }
   const bootEl = document.getElementById('boot');
   const bootBar = document.getElementById('bootBar');
-  const bootMsg = document.getElementById('bootMsg');
   const bootEnter = document.getElementById('bootEnter');
   let entered = false;
   // main.js paintBootLive relabels the enter button for a shared wish link ('' = the normal label).
@@ -4699,8 +4746,26 @@ export function createUI(root, hooks) {
   // (#boot .bootcta). Nothing of the plaza is loaded until 3D 광장 들어가기 (#boot3d, main.js loadPlaza); then the bar and one line show
   // while it comes (no rotating "…하는 중" lines), and this button once it is made.
   const BOOT_GO = '광장에 들어가기';
-  const BOOT_OPENING = '3D 광장을 여는 중…';
   let bootWanted = false, bootAuto = false;
+  // 2026-12-05 (the owner: the loading line under the buttons moved them): the card is centred once, as it first shows (and again after a resize);
+  // what comes later (the live lines, the enter fields, a notice) grows it downward and never moves the buttons above. No loading line
+  // under the buttons: the bar runs inside the 3D button (광장 로딩 중…).
+  function bootPin() {
+    const wrap = bootEl?.querySelector('.wrap');
+    if (!wrap || entered) return;
+    const kids = [...wrap.children];
+    wrap.style.marginTop = ''; wrap.style.marginBottom = ''; wrap.style.alignSelf = '';
+    for (const k of kids) { k.style.alignSelf = ''; k.style.marginTop = ''; }
+    if (!wrap.offsetParent) return; // a deep link's calm line: no card to pin
+    const top = wrap.getBoundingClientRect().top;
+    wrap.style.alignSelf = 'start'; wrap.style.marginTop = '0px'; wrap.style.marginBottom = '0px';
+    wrap.style.marginTop = `${Math.max(0, top - wrap.getBoundingClientRect().top)}px`;
+    // Wide screens centre the card beside the board in one row: each piece keeps the top it has now.
+    const was = kids.map((k) => k.offsetTop);
+    for (const k of kids) k.style.alignSelf = 'start';
+    kids.forEach((k, i) => { const d = was[i] - k.offsetTop; if (d > 0) k.style.marginTop = `${d}px`; });
+  }
+  if (bootEl) { requestAnimationFrame(bootPin); addEventListener('resize', () => requestAnimationFrame(bootPin)); }
   document.getElementById('boot3d')?.addEventListener('click', (e) => { e.preventDefault(); hooks.plaza?.('tap'); });
   // main.js loadPlaza: the plaza is on its way (a tap, or an address or a last visit that needs it at once).
   function bootWant() {
@@ -4710,8 +4775,8 @@ export function createUI(root, hooks) {
     // 광장 로딩 중… that cannot be tapped again; bootReady puts the enter button in this same place.
     const link = document.getElementById('boot3d');
     if (link) { link.classList.add('loading'); link.setAttribute('aria-disabled', 'true'); const lab = link.querySelector('.lab'); if (lab) lab.textContent = '광장 로딩 중…'; }
+    if (link && bootBar?.parentElement) link.append(bootBar.parentElement);
     if (bootBar?.parentElement) bootBar.parentElement.hidden = false;
-    if (bootMsg) { bootMsg.hidden = false; bootMsg.textContent = BOOT_OPENING; }
   }
   // The world exists (main.js makeWorld): the enter button comes when it says the city is built, or BOOT_FALLBACK_MS from now.
   function bootMade() {
@@ -4761,9 +4826,9 @@ export function createUI(root, hooks) {
     if (!entered && bootEnter) {
       document.documentElement.classList.remove('deeplink'); // a deep link's calm screen gives way to the card with the way forward
       if (kind !== 'slow' && bootBar?.parentElement) bootBar.parentElement.hidden = true;
-      if (kind !== 'slow' && bootMsg) bootMsg.hidden = true;
       bootEnter.replaceChildren(box);
       bootEnter.hidden = false;
+      requestAnimationFrame(bootPin); // a deep link's card shows only now
     } else {
       box.classList.add('over', 'glass');
       document.body.append(box);
@@ -4784,7 +4849,7 @@ export function createUI(root, hooks) {
     failEl = null; failKind = '';
     if (inCard && !bootEnter.dataset.ready) {
       bootEnter.hidden = true;
-      if (bootWanted && bootBar?.parentElement) { bootBar.parentElement.hidden = false; if (bootMsg) { bootMsg.hidden = false; bootMsg.textContent = BOOT_OPENING; } }
+      if (bootWanted && bootBar?.parentElement) bootBar.parentElement.hidden = false;
     }
   }
   let bootLabel = '', bootGo = null;
@@ -4803,7 +4868,6 @@ export function createUI(root, hooks) {
     if (bootEnter) bootEnter.dataset.ready = '1';
     const loading = early && !hooks.built?.();
     if (bootBar && !loading) bootBar.style.width = '100%';
-    if (bootMsg) { bootMsg.hidden = !loading; if (loading) bootMsg.textContent = '도시를 불러오는 중…'; }
     if (bootBar?.parentElement && !loading) bootBar.parentElement.hidden = true;
     if (loading) {
       const t = setInterval(() => {
@@ -4811,7 +4875,6 @@ export function createUI(root, hooks) {
         clearInterval(t);
         if (entered) return;
         if (bootBar) bootBar.style.width = '100%';
-        if (bootMsg) bootMsg.hidden = true;
         if (bootBar?.parentElement) bootBar.parentElement.hidden = true;
       }, 300);
     }
@@ -6776,6 +6839,7 @@ export function createUI(root, hooks) {
       else if (ev.type === 'focus') showSponsor(ev);
     },
     setWaypoint(wp) { paintWay(wp); },
+    cheerArrive, // main.js onArrive: a guide to a board reached it
     setWallet(next, { bump = false, defer = false } = {}) {
       wallet = {
         confirmed: Math.max(0, Number(next.confirmed) || 0),

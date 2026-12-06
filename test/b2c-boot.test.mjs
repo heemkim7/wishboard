@@ -48,7 +48,7 @@ describe('the boot card (the landing)', () => {
     assert.equal(/icons\/boot\.jpg|icons\/street\.jpg/.test(html), false, 'the night street is CSS');
     assert.match(boot, /<div class="bootlive" id="bootLive" hidden>/);
     assert.match(boot, /<div class="prog" aria-hidden="true" hidden>/);
-    assert.match(boot, /<div class="msg" id="bootMsg" hidden><\/div>/);
+    assert.doesNotMatch(boot, /id="bootMsg"/, 'no loading line under the buttons (2026-12-05): the bar runs inside the 3D button');
     const ui = read('ui.js');
     assert.equal(/타임스퀘어 전광판에 불을 켜는 중|오늘의 명당을 고르는 중|tipTimer/.test(ui), false, 'no rotating tips');
     assert.equal(/지금 걸 수 있는 빈 자리|빈 자리가 없어요/.test(read('main.js')), false, 'the door does not sell empty screens');

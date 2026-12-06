@@ -247,7 +247,10 @@ describe('the pays and their words', () => {
     assert.match(body(ui, '  function cheerBoards({ fresh = false } = {}) {'), /boardActive\(b\) && \(!me \|\| b\.holder_id !== me\)/);
     assert.match(fn, /const rows = cheerBoards\(\{ fresh: true \}\);/);
     assert.doesNotMatch(fn, /world\.billboards/, 'no fallback to every slot (an empty one takes no cheer)');
-    assert.match(fn, /hooks\.setWaypoint\?\.\(\{ \.\.\.best, auto: true \}\);/);
+    // 2026-12-05: the walk ends where the board is seen whole (slotView), and the trip is kept for the 응원하기 bar on arrival
+    assert.match(fn, /const stand = hooks\.slotView\?\.\(best\.slot\) \|\| hooks\.slotFront\?\.\(best\.slot\) \|\| \{ x: best\.x, z: best\.z \};/);
+    assert.match(fn, /hooks\.setWaypoint\?\.\(\{ x: stand\.x, z: stand\.z, name: best\.name, slot: best\.slot, auto: true \}\);/);
+    assert.match(fn, /cheerTrip = \{ slot: best\.slot, gift: best\.gift \};/);
     assert.match(fn, /if \(key === 'team'\) \{ openTribeSheet\(\); return; \}/);
   });
   // guideQuest('cheer') run with stubs: worker.js Room.cheer counts a lit board held by someone else, Room.cheerGift a gift board on a
@@ -279,14 +282,14 @@ describe('the pays and their words', () => {
     it('no lit board of someone else, a gift board on a screen: walked to the gift screen, and the row does not wait', () => {
       const g = guide([lit('STREET_20', 'me'), { slot_id: 'STREET_3' }], { gifts: [{ slot: 'STREET_31', id: 'ab12cd34' }] });
       const c = g.go();
-      assert.deepEqual(c[0], ['way', { x: 30, z: 30, name: '선물 전광판', auto: true }]);
+      assert.deepEqual(c[0], ['way', { x: 30, z: 30, name: '선물 전광판', slot: 'STREET_31', auto: true }]);
       assert.equal(c[1][2], 'ok');
-      assert.match(c[1][1], /^선물 전광판 길안내를 시작해요\. 켜진 남의 전광판이나 선물 전광판을 눌러 응원하면 응원 포인트 \+4/);
+      assert.match(c[1][1], /^선물 전광판 길안내를 시작해요\. 도착하면 아래에 응원하기 버튼이 나와요 · 응원 포인트 \+4/);
       assert.equal(g.sig(), true);
     });
     it('the nearest of the lit boards and the gift screens', () => {
-      assert.deepEqual(guide([lit('STREET_40', 'other')], { gifts: [{ slot: 'PLOT_7', id: 'ab12cd34' }] }).go()[0], ['way', { x: 3, z: 3, name: '선물 전광판', auto: true }]);
-      assert.deepEqual(guide([lit('STREET_9', 'other')], { gifts: [{ slot: 'STREET_31', id: 'ab12cd34' }] }).go()[0], ['way', { x: 5, z: 5, name: '전광판', auto: true }]);
+      assert.deepEqual(guide([lit('STREET_40', 'other')], { gifts: [{ slot: 'PLOT_7', id: 'ab12cd34' }] }).go()[0], ['way', { x: 3, z: 3, name: '선물 전광판', slot: 'PLOT_7', auto: true }]);
+      assert.deepEqual(guide([lit('STREET_9', 'other')], { gifts: [{ slot: 'STREET_31', id: 'ab12cd34' }] }).go()[0], ['way', { x: 5, z: 5, name: '전광판', slot: 'STREET_9', auto: true }]);
     });
     it('a gift board made on this device, or one the room refused this visit, is nothing to cheer: wait only when nothing else is left', () => {
       const mine = guide([], { gifts: [{ slot: 'STREET_31', id: 'ab12cd34' }], mine: ['ab12cd34'] });
@@ -299,7 +302,7 @@ describe('the pays and their words', () => {
     it('the nearest lit board of someone else, walked to by itself; never mine, never an empty slot nearer', () => {
       const g = guide([lit('STREET_20', 'me'), { slot_id: 'STREET_3' }, lit('STREET_40', 'other')]);
       const c = g.go();
-      assert.deepEqual(c[0], ['way', { x: 90, z: 90, name: '전광판', auto: true }]);
+      assert.deepEqual(c[0], ['way', { x: 90, z: 90, name: '전광판', slot: 'STREET_40', auto: true }]);
       assert.equal(c[1][2], 'ok');
       assert.equal(g.sig(), true);
     });
@@ -309,10 +312,10 @@ describe('the pays and their words', () => {
     // The owner's decision (2026-12-05, "서로 다른 전광판만"): a board already counted today (kts_daily cb) is not walked to again.
     it('a board already counted today is skipped for the next nearest one', () => {
       const g = guide([lit('STREET_9', 'other'), lit('STREET_40', 'other')], { cb: ['STREET_9'] });
-      assert.deepEqual(g.go()[0], ['way', { x: 90, z: 90, name: '전광판', auto: true }]);
+      assert.deepEqual(g.go()[0], ['way', { x: 90, z: 90, name: '전광판', slot: 'STREET_40', auto: true }]);
       assert.equal(g.sig(), true);
       const gift = guide([lit('STREET_9', 'other')], { cb: ['STREET_9'], gifts: [{ slot: 'STREET_31', id: 'ab12cd34' }] });
-      assert.deepEqual(gift.go()[0], ['way', { x: 30, z: 30, name: '선물 전광판', auto: true }]);
+      assert.deepEqual(gift.go()[0], ['way', { x: 30, z: 30, name: '선물 전광판', slot: 'STREET_31', auto: true }]);
       assert.equal(guide([], { cb: ['g:ab12cd34'], gifts: [{ slot: 'STREET_31', id: 'ab12cd34' }] }).sig(), false, 'a gift board counts by its id');
     });
     it('every board up now already counted today: no waypoint, a note that says different boards, and the row waits', () => {

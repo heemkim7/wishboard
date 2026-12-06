@@ -983,7 +983,9 @@ describe('a reached waypoint', () => {
   it('the guide goes out when the player is within 7 m, and nobody is told', () => {
     const w = read('timesSquare3d.js');
     // (the auto-walk goes on to the end of its route first: test/interact.test.mjs)
-    assert.match(w, /if \(waypoint && !autoWalk && Math\.hypot\(pos\.x - waypoint\.x, pos\.z - waypoint\.z\) < 7\) setWaypoint\(null\);/);
+    assert.match(w, /if \(waypoint && !autoWalk && Math\.hypot\(pos\.x - waypoint\.x, pos\.z - waypoint\.z\) < 7\) \{\r?\n\s+const slot = waypoint\.slot;\r?\n\s+setWaypoint\(null\);/);
+    // a guide to a board (the cheer quest's) ends on the board: the 보기 camera and the HUD's 응원하기 bar (onArrive)
+    assert.match(w, /if \(slot\) \{\r?\n\s+if \(!drive && !\(cine && !cine\.back\)\) focusSlot\(slot, \{ hold: 0, celebrate: false, free: true \}\);\r?\n\s+opts\.onArrive\?\.\(slot\);/);
     assert.equal(w.includes("'arrive'"), false);
     assert.equal(/'arrive'|ftueApi|onWaypoint\?\.\(info\)/.test(read('main.js')), false);
   });

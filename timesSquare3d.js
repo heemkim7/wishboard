@@ -10,7 +10,6 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toNetUnits, fromNetUnits } from './net.js?v=202612052058';
-import { walkerPoints } from './ts3d/walkers.js';
 import { LAYOUT, LOOP, insideLoop, PLOT_SLOTS, TAXI_STANDS, SKIP_ZONES, NO_PROPS, NO_TREES, FAR_CLUSTERS, LANDMARKS, groundHeight, onStairs, fountainSpot } from './ts3d/layout.js?v=202612052058';
 import { BALANCE, PLAY, chainsOf, slotName } from './balance.js';
 import { isSlotId, STREET_N, shopItem, equippedOf, EQUIP_MAX } from './balance.js';
@@ -111,29 +110,8 @@ export function createTimesSquare(canvas, opts = {}) {
   camera.layers.enable(2);
   camera.layers.enable(FAR_LAYER);
 
-  const walkerPts = walkerPoints(12);
-  const walkerMesh = new THREE.InstancedMesh(
-    new THREE.CapsuleGeometry(0.18, 0.62, 2, 6),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.04 }),
-    walkerPts.length,
-  );
-  walkerMesh.frustumCulled = false;
-  const walkerDummy = new THREE.Object3D();
-  const walkerTint = [0xb8bfd0, 0xc9a66a, 0xc08aa0, 0x8fb0a0, 0x95a4cc, 0xc4a088];
-  for (let i = 0; i < walkerPts.length; i++) walkerMesh.setColorAt(i, new THREE.Color(walkerTint[i % walkerTint.length]));
-  scene.add(walkerMesh);
-  function stepWalkers(t) {
-    for (let i = 0; i < walkerPts.length; i++) {
-      const p = walkerPts[i];
-      const bob = Math.abs(Math.sin(t * 3.1 + i)) * 0.05;
-      walkerDummy.position.set(p.x, groundHeight(p.x, p.z) + 0.55 + bob, p.z);
-      walkerDummy.rotation.set(0, i * 0.9 + t * 0.15, 0);
-      walkerDummy.updateMatrix();
-      walkerMesh.setMatrixAt(i, walkerDummy.matrix);
-    }
-    walkerMesh.instanceMatrix.needsUpdate = true;
-  }
-  stepWalkers(0);
+  // 2026-12-05 (the owner: "이렇게 둥둥 떠다니는 거 뭐야?"): the 12 faceless capsule walkers are gone. They stood in one place, spun and
+  // bobbed a little above the street, and read as a bug. The people in the plaza are the players (and their avatars).
 
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_url, loaded, total) => { mgrProgress = total ? loaded / total : 1; reportProgress(); };
@@ -2466,13 +2444,21 @@ void main(){
     marks?.stall.setNear(near?.kind === 'cart', t);
     marks?.stage.setNear(near?.kind === 'stage', t);
     // Reached: the guide goes out. The auto-walk goes on to the end of its route first (an ATM or a lot opens from closer than 7 m).
-    if (waypoint && !autoWalk && Math.hypot(pos.x - waypoint.x, pos.z - waypoint.z) < 7) setWaypoint(null);
+    if (waypoint && !autoWalk && Math.hypot(pos.x - waypoint.x, pos.z - waypoint.z) < 7) {
+      const slot = waypoint.slot;
+      setWaypoint(null);
+      // 2026-12-05 (the owner): a guide to a board ({ slot }, ui.js guideQuest 'cheer') ends looking at the board (the 보기 camera: the
+      // first step or drag brings the view back), and the HUD offers the cheer itself (ui.js cheerArrive).
+      if (slot) {
+        if (!drive && !(cine && !cine.back)) focusSlot(slot, { hold: 0, celebrate: false, free: true });
+        opts.onArrive?.(slot);
+      }
+    }
     stepTapMark(dt, t);
     for (const m of markerList) if (m.g.visible) { m.icon.position.y = 6 + Math.sin(t * 2.4) * 0.4; m.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06); }
 
     syncRemotes(dt, t);
     stepDance(now);
-    stepWalkers(t);
     stepGhosts(now);
     if (nyc) nyc.ensureSolid(pos.x, pos.z);
     world?.update(dt, t, camera.position);
@@ -2656,7 +2642,7 @@ void main(){
     const go = !!(p && p.auto);
     if (autoWalk?.tap) fadeTapMark();
     autoWalk = null; // a new target, a cleared one and 멈추기 all end the walk under way
-    waypoint = p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z, name: chars(typeof p.name === 'string' ? p.name : '', 16) } : null;
+    waypoint = p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z, name: chars(typeof p.name === 'string' ? p.name : '', 16), slot: typeof p.slot === 'string' ? p.slot : '' } : null;
     markers.way.set(waypoint);
     if (go && waypoint) beginAutoWalk();
     sayGuide();
@@ -3162,6 +3148,19 @@ void main(){
     // Where a guide to a board ends (ui.js guideBoard): the point 9 m out in front of its face, on the street, so walking there arrives
     // (the board itself is on a wall, and the guide clears only within 7 m). null when the board is not on the map or that point is outside the fence.
     slotFront(id) { const pose = slotPose(id, 18); return pose && insideLoop(pose.front.x, pose.front.z, 0) ? { x: pose.front.x, z: pose.front.z } : null; },
+    // Where to stand to see a board whole (ui.js guideQuest 'cheer', 2026-12-05: "not too close"): 15 m out on its face's line, nearer when
+    // that spot is in a building or outside the fence, 9 m at the nearest (slotFront's point).
+    slotView(id) {
+      const pose = slotPose(id, 18);
+      if (!pose) return null;
+      const nx = (pose.front.x - pose.look.x) / 9, nz = (pose.front.z - pose.look.z) / 9;
+      nyc?.ensureSolid(pose.look.x, pose.look.z, 60);
+      for (const d of [15, 13, 11, 9]) {
+        const x = pose.look.x + nx * d, z = pose.look.z + nz * d;
+        if (insideLoop(x, z, 0) && !(nyc && nyc.buildingAt(x, z) >= 0)) return { x, z };
+      }
+      return null;
+    },
     frameBillboard,
     boardView: (id) => boards.get(id)?.data || null,
     setMonopoly(on) { boards.setShow?.(!!on); },
