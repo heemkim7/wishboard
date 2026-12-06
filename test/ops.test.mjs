@@ -132,6 +132,12 @@ describe('opsrules: what a report and an inquiry may carry', () => {
     assert.match(R.operatorLine(op), /^상호 테스트상점 · 대표 가나다 · 사업자등록번호 000-00-00000 · 통신판매업 신고번호/);
     for (const bad of [undefined, '', '   ', '{nope', '[1,2]', '"str"', 'null', '{}', JSON.stringify({ other: 1 }), JSON.stringify({ name: '   ' })]) assert.equal(R.operatorOf(bad), null, String(bad));
     assert.equal(R.operatorOf(JSON.stringify({ name: 'A', email: 'nope' })).email, undefined);
+    const me = R.operatorOf(JSON.stringify({ owner: ' 홍테스트\n', dpo: '김테스트', email: 'ops@example.test' }));
+    assert.deepEqual(me, { owner: '홍테스트', dpo: '김테스트', email: 'ops@example.test' });
+    assert.equal(R.operatorLine(me), '운영자 홍테스트 · 이메일 ops@example.test'); // the 보호책임자 is for the privacy policy only
+    assert.equal(R.operatorLine(me, ['dpo']), '개인정보 보호책임자 김테스트');
+    assert.equal(R.privacyChief(me), '김테스트'); assert.equal(R.privacyChief({ owner: '갑', ceo: '을' }), '갑'); assert.equal(R.privacyChief({ ceo: '을' }), '을');
+    assert.equal(R.privacyChief({ name: '상호만' }), ''); assert.equal(R.privacyChief(null), '');
   });
   it('maintOf and maintLines: off is null; the end time reads in Korea time', () => {
     assert.equal(R.maintOf(null), null); assert.equal(R.maintOf({ on: false, msg: 'x' }), null);
@@ -505,9 +511,25 @@ describe('privacy policy and terms', () => {
     legal.setOperator({ name: '테스트상호', ceo: '홍테스트', biz: '000-00-00000', email: 'help@example.test' });
     const t = legal.policyDoc('terms'), p = legal.policyDoc('privacy');
     assert.match(t.sections.find((s) => s.h === '운영자').p, /^상호 테스트상호 · 대표 홍테스트 · 사업자등록번호 000-00-00000 · 이메일 help@example\.test\./);
-    assert.match(p.sections.find((s) => s.h === '개인정보 문의').p, /테스트상호에게 합니다/);
+    assert.match(p.sections.find((s) => s.h === '개인정보 문의').p, /^개인정보 보호책임자는 홍테스트입니다. 개인정보 문의는 보호책임자에게 합니다. 상호 테스트상호/);
+    legal.setOperator({ name: '테스트상호', email: 'help@example.test' }); // no person named: the old sentence, to the 상호
+    assert.match(legal.policyDoc('privacy').sections.find((s) => s.h === '개인정보 문의').p, /^개인정보 문의는 테스트상호에게 합니다. 상호 테스트상호 · 이메일 help@example.test. 문의는/);
     legal.setOperator('not json'); assert.equal(legal.operatorInfo(), null);
     assert.match(legal.policyDoc('terms').sections.find((s) => s.h === '운영자').p, /^문의는 Wishboard 운영자에게 합니다/);
+  });
+  it('an individual before business registration: 운영자 and 이메일, and the same person as 개인정보 보호책임자', () => {
+    legal.setOperator({ owner: '홍테스트', email: 'help@example.test' });
+    const t = legal.policyDoc('terms'), p = legal.policyDoc('privacy');
+    assert.match(t.sections.find((s) => s.h === '운영자').p, /^운영자 홍테스트 · 이메일 help@example.test. 문의는 설정의 문의하기로/);
+    assert.doesNotMatch(t.sections.find((s) => s.h === '운영자').p, /상호|대표|사업자등록번호/);
+    assert.match(p.sections.find((s) => s.h === '개인정보 문의').p, /^개인정보 보호책임자는 홍테스트입니다. 개인정보 문의는 보호책임자에게 합니다. 운영자 홍테스트 · 이메일 help@example.test. 문의는/);
+    legal.setOperator({ owner: '홍테스트', dpo: '김테스트', email: 'help@example.test' }); // a named 보호책임자 wins, and stays off the operator line
+    assert.match(legal.policyDoc('privacy').sections.find((s) => s.h === '개인정보 문의').p, /^개인정보 보호책임자는 김테스트입니다. .*운영자 홍테스트 · 이메일/);
+    assert.doesNotMatch(legal.policyDoc('terms').sections.find((s) => s.h === '운영자').p, /김테스트/);
+    legal.setOperator({ dpo: '김테스트' }); // only the 보호책임자: no empty line, no stray full stop
+    assert.match(legal.policyDoc('privacy').sections.find((s) => s.h === '개인정보 문의').p, /^개인정보 보호책임자는 김테스트입니다. 개인정보 문의는 보호책임자에게 합니다. 문의는 설정의 문의하기로/);
+    assert.match(legal.policyDoc('terms').sections.find((s) => s.h === '운영자').p, /^문의는 설정의 문의하기로/);
+    legal.setOperator(null);
   });
   it('ui.js: 문의하기 in settings, the operator line under the policy links, the maintenance card on the boot card', () => {
     const ui = read('ui.js');

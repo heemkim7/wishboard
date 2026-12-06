@@ -100,7 +100,12 @@ export function uaFamily(ua) {
 }
 
 // ---- operator details (Worker var OPERATOR_INFO, JSON). Only the known fields, each one line and capped; null when nothing is left.
-export const OPERATOR_FIELDS = [['name', '상호', 60], ['ceo', '대표', 30], ['biz', '사업자등록번호', 24], ['mail', '통신판매업 신고번호', 40], ['addr', '주소', 120], ['email', '이메일', 80], ['phone', '전화', 24]];
+// owner: a person who runs it before any business registration (no 상호, no 대표). dpo: 개인정보 보호법 제31조's 보호책임자, named in
+// the privacy policy only (legal.js); when it is missing the policy names the owner or the ceo instead, so one field is enough for one person.
+export const OPERATOR_FIELDS = [['name', '상호', 60], ['ceo', '대표', 30], ['owner', '운영자', 30], ['biz', '사업자등록번호', 24], ['mail', '통신판매업 신고번호', 40], ['addr', '주소', 120], ['email', '이메일', 80], ['phone', '전화', 24], ['dpo', '개인정보 보호책임자', 30]];
+const OPERATOR_LINE = OPERATOR_FIELDS.map(([k]) => k).filter((k) => k !== 'dpo');
+// 개인정보 보호책임자: the named one, else the person who runs it (owner, then ceo); '' when the details name no person.
+export const privacyChief = (op) => (op && typeof op === 'object' ? op.dpo || op.owner || op.ceo || '' : '');
 export function operatorOf(raw) {
   let o = raw;
   if (typeof raw === 'string') { if (!raw.trim()) return null; try { o = JSON.parse(raw); } catch { return null; } }
@@ -110,8 +115,8 @@ export function operatorOf(raw) {
   if (out.email && !emailOk(out.email)) delete out.email;
   return Object.keys(out).length ? out : null;
 }
-// '상호 ○○ · 대표 ○○ · …' in the field order, '' for none.
-export function operatorLine(op, keys = OPERATOR_FIELDS.map(([k]) => k)) {
+// '상호 ○○ · 대표 ○○ · …' in the field order (dpo only where a caller asks for it), '' for none.
+export function operatorLine(op, keys = OPERATOR_LINE) {
   if (!op || typeof op !== 'object') return '';
   return OPERATOR_FIELDS.filter(([k]) => keys.includes(k) && op[k]).map(([k, label]) => `${label} ${op[k]}`).join(' · ');
 }

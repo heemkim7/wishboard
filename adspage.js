@@ -22,7 +22,7 @@ function contactOf(cfg) {
   const o = cfg?.operator;
   if (!o) return '';
   if (typeof o === 'string') return o.slice(0, 200);
-  return [o.name || o.company || '', o.email || ''].filter(Boolean).join(' · ').slice(0, 200);
+  return [o.name || o.company || o.owner || '', o.email || ''].filter(Boolean).join(' · ').slice(0, 200);
 }
 
 // The seller's details under the page (전자상거래법 제10조·제13조: 상호, 대표자, 주소, 전화, 이메일, 사업자등록번호, 통신판매업 신고번호,

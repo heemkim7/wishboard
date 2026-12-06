@@ -1,7 +1,7 @@
 // Policy documents. policyDoc(kind) is the text: the plaza unfolds it inside its own sheets (ui.js), so reading it never leaves the game.
 // A direct ?policy= load still paints the full-page document. This module has no game imports so it can paint before the plaza loads
 // (opsrules.js is plain text rules, shared with the Worker, so it is imported without a query).
-import { operatorLine, operatorOf } from './opsrules.js';
+import { operatorLine, operatorOf, privacyChief } from './opsrules.js';
 const CONTACT = 'Wishboard 운영자';
 // The operator's details from /rt/config (Worker var OPERATOR_INFO). Until then, or without them, the documents point at 문의하기.
 let OP = null;
@@ -10,7 +10,9 @@ export const operatorInfo = () => OP;
 const ASK = '문의는 설정의 문의하기로 해 주세요.';
 // 전자상거래법 시행령 제11조의4: a 사이버몰 names its hosting provider. The site and its Worker run on Cloudflare (wrangler.jsonc).
 const HOST = '이 사이트의 호스팅 서비스는 Cloudflare, Inc.가 제공합니다.';
-const who = () => OP?.name || CONTACT;
+const who = () => OP?.name || OP?.owner || CONTACT;
+// The operator line and a full stop, '' when the details hold only the 보호책임자 (dpo is not on the line).
+const opLine = () => { const t = operatorLine(OP); return t ? `${t}. ` : ''; };
 // One date for both documents. A revision changes the date and the note in brackets (test/coins-client.test.mjs pins the date).
 // 2026-11-23: the non-game Wish Board (docs/non-game-plan-2026-11-22.md). An AI draft, not a lawyer's text: docs/grac-inquiry.md ends
 // with the lawyer's checklist. It describes the service after the conversion, so it ships with that work, not before it.
@@ -78,7 +80,7 @@ function privacy() {
     { h: '결제(준비 중)', p: '지금은 결제를 받지 않아 아래 정보를 모으지 않습니다. 운영자가 결제를 열면 주문 번호, 계정 번호, 고른 상품과 금액, 결제·공개·환불 상태와 그 일시, 결제대행사의 거래 번호, 결제한 선물 전광판 번호, 받는 사람 페이지에서 와서 산 경우 그 전광판 번호, 환불 이유를 저장합니다. 카드 번호나 계좌 번호 같은 결제 수단 정보는 받지 않습니다. 결제 확인, 상품 제공, 환불과 분쟁 처리, 매출 기록에 쓰고, 전자상거래 등에서의 소비자보호에 관한 법률에 따라 대금결제와 재화 공급 기록은 5년, 소비자 불만과 분쟁 처리 기록은 3년 동안 보관합니다(그 기간에는 탈퇴해도 보관합니다). 결제 처리는 결제대행사에 맡깁니다: 결제 연동 서비스 포트원(PortOne)과, 이용자가 결제 화면에서 고른 결제대행사(예: NHN KCP, 카카오페이). 맡기는 회사의 정확한 이름과 연락처는 결제를 열 때 확정해 이 방침에 적습니다.' },
     { h: '처리 위탁과 국외 이전', p: '운영자는 서비스를 운영하려고 아래 회사에 개인정보 처리를 맡깁니다. 국외에 있는 회사로는 이용자가 서비스를 쓸 때마다 네트워크를 통해 개인정보가 옮겨지고, 옮겨지는 항목과 보유 기간은 이 방침의 각 항목에 적은 것과 같습니다(맡긴 일이 끝나거나 맡긴 계약이 끝나면 지웁니다). ① Cloudflare, Inc.(미국, dpo@cloudflare.com): 사이트 전송과 호스팅, 실시간 광장 연결, 소원·선물 전광판·롤링페이퍼·알림 구독·공유 사진·문의·오류 기록·광고 신청서 저장, 축하 영상 파일 저장(그 기능이 켜진 경우), 자동 가입을 막는 사람 확인(Turnstile), 접속 기록. 처리 장소는 미국을 비롯해 Cloudflare가 데이터센터를 둔 여러 나라입니다. ② Supabase Pte. Ltd.(싱가포르, privacy@supabase.com): 계정과 로그인 정보, 응원 포인트와 전광판 기록, 사진 전광판의 사진, 신고, 알림 구독 사본 저장. 데이터는 대한민국(서울) 지역에 저장합니다. ③ Google LLC(미국, https://support.google.com/policies): 방문 통계(Google 애널리틱스). 구글로 로그인할 때는 이용자가 구글에 직접 로그인하고, 구글이 위 ‘수집하는 항목’의 로그인 정보를 Supabase에 알려 줍니다. 국외 이전을 원하지 않으면 서비스를 이용하지 않거나 회원 탈퇴를 할 수 있고, 이 경우 서비스를 이용할 수 없습니다. 방문 통계는 설정의 ‘방문 통계 보내지 않기’로 막을 수 있고, 막아도 서비스는 그대로 이용할 수 있습니다. 글꼴과 로그인 프로그램은 공개 배포망 jsDelivr에서 불러오며, 이때 브라우저가 IP 주소와 브라우저 정보를 그 배포망에 보냅니다.' },
     { h: '이용자의 권리', p: '자신의 개인정보를 열람하거나, 고치거나 지워 달라고, 또는 처리를 멈춰 달라고 요청할 수 있습니다. 계정 정보는 설정에서 볼 수 있고, 설정에 있는 회원 탈퇴로 삭제를 요청할 수 있습니다. 그 밖의 요청은 설정의 문의하기로 하면 운영자가 확인한 뒤 10일 안에 답합니다. 만 14세 미만은 계정을 만들 수 없습니다.' },
-    { h: '개인정보 문의', p: OP ? `개인정보 문의는 ${who()}에게 합니다. ${operatorLine(OP)}. ${ASK}` : `개인정보 문의는 ${CONTACT}에게 합니다. ${ASK} 이 문서는 전화번호, 사업자등록번호, 담당자 이름을 적지 않습니다.` },
+    { h: '개인정보 문의', p: OP ? (privacyChief(OP) ? `개인정보 보호책임자는 ${privacyChief(OP)}입니다. 개인정보 문의는 보호책임자에게 합니다. ` : `개인정보 문의는 ${who()}에게 합니다. `) + `${opLine()}${ASK}` : `개인정보 문의는 ${CONTACT}에게 합니다. ${ASK} 이 문서는 전화번호, 사업자등록번호, 담당자 이름을 적지 않습니다.` },
     { h: '시행일', p: EFFECTIVE },
   ] };
 }
@@ -96,7 +98,7 @@ function terms() {
     // 주문·결제 (payrules.js, ordersrv.js; docs/payments-setup.md): prepared while PAY_ON is off. It says no payment exists yet, so it is true either way.
     { h: '결제 방법(준비 중)', p: '지금은 결제를 받지 않습니다. 운영자가 결제를 열면 유료 상품은 결제대행사를 거쳐 카드나 간편결제로 결제하며, 카드 번호 같은 결제 수단 정보는 운영자가 받거나 보관하지 않고 결제대행사가 처리합니다. 운영자는 결제가 끝난 뒤 결제대행사에 결제 금액과 상태를 다시 확인하고, 확인된 결제에만 상품을 제공합니다. 결제된 금액이 주문 금액과 다르면 결제를 확정하지 않고 돌려드립니다. 유료 혜택은 결제가 확인되고 전광판에 공개된 때부터 적용됩니다. 결제 화면에 ‘테스트 결제’ 표시가 있는 결제는 실제로 돈이 나가지 않는 시험 결제입니다. 환불은 결제한 수단으로, 결제대행사를 통한 결제 취소로 돌려드립니다. 주문 기록(주문 번호, 상품, 금액, 결제·환불 일시)은 전자상거래법에 따라 5년 동안 보관합니다.' },
     { h: '탈퇴', p: '로그인한 회원은 설정에서 회원 탈퇴를 할 수 있습니다. 탈퇴하면 그 회원의 지갑과 응원 포인트, 전광판·토지 소유, 사진, 소원, 알림 구독을 지우고, 로그인 정보(계정, 연결된 소셜 로그인, 로그인 세션)도 지웁니다. 탈퇴 화면에서 로그인 정보가 자동으로 지워지지 않는다고 안내한 경우에는 운영자가 확인한 뒤 지웁니다. 되돌릴 수 없습니다. 다른 사람의 데이터는 지우지 않습니다. 탈퇴한 뒤 같은 이메일로 다시 가입해도 계정 연결 보상은 다시 주지 않습니다.' },
-    { h: '운영자', p: (OP ? `${operatorLine(OP)}. ${ASK}` : `문의는 ${CONTACT}에게 합니다. ${ASK}`) + ` ${HOST}` },
+    { h: '운영자', p: (OP ? `${opLine()}${ASK}` : `문의는 ${CONTACT}에게 합니다. ${ASK}`) + ` ${HOST}` },
     { h: '시행일', p: EFFECTIVE },
   ] };
 }
