@@ -16,7 +16,7 @@
 // per page canvas (ANIM) and each frame copies it and draws the bursts (crowdart.js paintBursts, a pure function of time), at most 30
 // times a second, while the canvas is in the page and the page is shown. prefers-reduced-motion, or no requestAnimationFrame: no moving
 // bursts (reduced motion: none at all), the neon stays. A tier-1 board is drawn as before and nothing runs.
-import { crowdLook, paintBursts, paintNeonRect, calmNow } from './crowdart.js?v=202612060952';
+import { crowdLook, paintBursts, paintNeonRect, calmNow } from './crowdart.js?v=202612061105';
 const SANS = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
 const AMBER = '#ffb020';
 function seeded(seed) { let h = 2166136261 >>> 0; for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }

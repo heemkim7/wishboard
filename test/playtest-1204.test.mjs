@@ -92,7 +92,7 @@ describe('응원 길안내의 도착', () => {
 describe('1단계: 전광판 앞의 바, 휴대폰 탭바, 빈 칸 문구', () => {
   const ui = read('ui.js'), html = read('index.html').replace(/\r\n/g, '\n');
   it('a board in front of me shows the bar instead of the tag and the round button; a prime or soon board keeps its prompt', () => {
-    assert.match(ui, /const barOn = show && near\.kind === 'board' && barFits\(near\.id\);\s+promptEl\.classList\.toggle\('show', show && !barOn\);\s+actBtn\.hidden = driving \? false : !\(show && coarse && !barOn\);\s+nearBoardBar\(barOn \? near\.id : ''\);/);
+    assert.match(ui, /const barOn = show && entered && near\.kind === 'board' && barFits\(near\.id\);[^\n]*\s+promptEl\.classList\.toggle\('show', show && !barOn\);\s+actBtn\.hidden = driving \? false : !\(show && coarse && !barOn\);\s+nearBoardBar\(barOn \? near\.id : ''\);/);
     assert.match(ui, /const barFits = \(slot\) => !!slot && slotOpen\(world\.billboards, slot\) && !isPrimeSlot\(slot\);/);
   });
   it('its one filled button is the board\'s own action: 응원하기 on someone\'s or a gift board, 여기 걸기 on an empty one, 수정 on mine; 자세히 opens the sheet', () => {

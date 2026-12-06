@@ -1,6 +1,6 @@
 async function bearer() {
   try {
-    const { doToken } = await import('./net.js?v=202612060952');
+    const { doToken } = await import('./net.js?v=202612061105');
     const tok = await doToken();
     if (tok) return tok;
   } catch { /* node tests have no session */ }
