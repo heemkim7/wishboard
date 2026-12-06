@@ -1,6 +1,6 @@
 // The avatars' tables without three.js: emotes, hoodie colours, the species list and speciesId. ui.js and main.js read them before the
 // 3D plaza is loaded (the landing, 2026-11-29: three.js comes only with the plaza); ts3d/avatars.js re-exports them as before.
-import { REACTIONS } from './gestures.js?v=202612061105';
+import { REACTIONS } from './gestures.js?v=202612062112';
 
 export const EMOTES = {
   1: { anim: 'Pray', glyph: '🙏', label: '대박기원' },
