@@ -25,7 +25,7 @@
 // A drawn card is kept (CACHE_N of them, by style, size, words and what had loaded): a plaza screen turning between boards, the street
 // preview and the film draw the same card again by copying it, never path by path.
 import { CARD_STYLES, STYLE_KEYS, STYLE_DEFAULT, styleOf, OCCASIONS } from '../giftrules.js';
-import { headline, secondLine, SOFT, HEAD_TEXT, LAY } from './headline.js?v=202612062112'; // the build's query, as giftpage.js asks for it (one module, one URL)
+import { headline, secondLine, SOFT, HEAD_TEXT, LAY } from './headline.js?v=202612062256'; // the build's query, as giftpage.js asks for it (one module, one URL)
 
 const V = (() => { try { return new URL(import.meta.url).search; } catch { return ''; } })();
 const hasOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);

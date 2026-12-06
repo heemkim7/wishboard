@@ -1,37 +1,37 @@
 // Times Square K-점령전 — app wiring: realtime net (DO), 3D world, UI, wallet, world state, star shower.
-import { errlogCtx } from './errlog.js?v=202612062112'; // first: its error listeners are on before any other module runs
-import { Net, CDN, guestToken } from './net.js?v=202612062112';
-import { humanCall } from './net.js?v=202612062112'; // the coin rewards' human check while Turnstile is on (docs/bot-protection.md)
+import { errlogCtx } from './errlog.js?v=202612062256'; // first: its error listeners are on before any other module runs
+import { Net, CDN, guestToken } from './net.js?v=202612062256';
+import { humanCall } from './net.js?v=202612062256'; // the coin rewards' human check while Turnstile is on (docs/bot-protection.md)
 // The 3D plaza (timesSquare3d.js, three.js, the city) is not imported here: loadPlaza asks for it when the visitor taps 3D 광장 들어가기,
 // or at once when the address or the last visit needs it (landingrules.js plazaAtOnce). The landing never loads it (2026-11-29).
-import { STARTER_COLORS, speciesId } from './ts3d/avatarinfo.js?v=202612062112';
-import { deviceFacts, phoneLike, plazaTier } from './ts3d/quality.js?v=202612062112';
-import { plazaAtOnce, plazaAuto, PLAZA_SEEN_KEY, FIRST_FRAME_MS, FIRST_FRAME_DESK_MS } from './landingrules.js?v=202612062112';
-import { equip, unequip, loadShop, loadProfile, profileSpecies, saveColor, saveNick, saveSpecies, setSpecies } from './profile.js?v=202612062112';
-import { starSpot, insideLoop } from './ts3d/layout.js?v=202612062112';
-import { createUI } from './ui.js?v=202612062112';
-import { haptic, startMusic } from './audio.js?v=202612062112';
-import { isTouchUI } from './interact.js?v=202612062112';
+import { STARTER_COLORS, speciesId } from './ts3d/avatarinfo.js?v=202612062256';
+import { deviceFacts, phoneLike, plazaTier } from './ts3d/quality.js?v=202612062256';
+import { plazaAtOnce, plazaAuto, PLAZA_SEEN_KEY, FIRST_FRAME_MS, FIRST_FRAME_DESK_MS } from './landingrules.js?v=202612062256';
+import { equip, unequip, loadShop, loadProfile, profileSpecies, saveColor, saveNick, saveSpecies, setSpecies } from './profile.js?v=202612062256';
+import { starSpot, insideLoop } from './ts3d/layout.js?v=202612062256';
+import { createUI } from './ui.js?v=202612062256';
+import { haptic, startMusic } from './audio.js?v=202612062256';
+import { isTouchUI } from './interact.js?v=202612062256';
 import { BALANCE, PAY, chainsOf, live, slotName, slotOf, takeGrants, cheerCount, countsAsActivity, josa, slotOpen, SLOT_SOON } from './balance.js';
 import { auctionClosed, EQUIP_MAX, OWNED_MAX, STARTER_DEFAULT, starterFromDb } from './balance.js';
 import { primeAt, WHY_CHIP } from './primerules.js';
-import { trackEvent } from './analytics.js?v=202612062112';
+import { trackEvent } from './analytics.js?v=202612062256';
 import { adoptHandover, allowedLink, blockedText, handoverHref, isAndroid, isInAppWebView, loginEmail, CHEER_PHRASES, GT_LS, SESSION_LS, slotTier } from './plaza-account.js';
 import { authErrorText, cleanAddress, externalRoutes, oauthErrorText, oauthMessage, oauthReturn, sessionDrift, OAUTH_ACK, OAUTH_CHANNEL } from './plaza-account.js';
 import { invCode, inviteFrom, inviteView } from './invite.js';
-import { saveClip, dropParams } from './share.js?v=202612062112';
-import { mountGift } from './gift.js?v=202612062112';
+import { saveClip, dropParams } from './share.js?v=202612062256';
+import { mountGift } from './gift.js?v=202612062256';
 import { GIFT_ID, giftBack, revealAt } from './giftrules.js';
 import { TOWER, towerAt, towerKey, towerWire } from './towerrules.js';
-import { welcomeDue, WELCOME, crowdFacts, kstDay, lockCelebration, wishAutoOpen, wishBootLine, awayRows, inboxUnread, seenAdd, liveKey, liveSeenAdd } from './ftue.js?v=202612062112';
-import { photoVerdicts } from './ftue.js?v=202612062112';
+import { welcomeDue, WELCOME, crowdFacts, kstDay, lockCelebration, wishAutoOpen, wishBootLine, awayRows, inboxUnread, seenAdd, liveKey, liveSeenAdd } from './ftue.js?v=202612062256';
+import { photoVerdicts } from './ftue.js?v=202612062256';
 import { WISH, cleanWish } from './wish.js';
 import { seasonFor, seasonPreview } from './seasons.js';
-import { applyInboxPush, loadInbox, readInbox, liveOnly, handledRead, liveSeeable } from './inbox.js?v=202612062112';
-import { sendCheer, sendGiftCheer } from './tribe.js?v=202612062112';
+import { applyInboxPush, loadInbox, readInbox, liveOnly, handledRead, liveSeeable } from './inbox.js?v=202612062256';
+import { sendCheer, sendGiftCheer } from './tribe.js?v=202612062256';
 import { applyOps, ballNotice, nineBanner, kingMinute, clockSkew, clock, nowMs } from './live.js';
-import { pushRoute, awayRead, paidAds } from './overlay.js?v=202612062112';
-import { isMailbox, mailArrival, mailBack, mailErrorText, retryAfterS, MAIL_ERR } from './mailcode.js?v=202612062112';
+import { pushRoute, awayRead, paidAds } from './overlay.js?v=202612062256';
+import { isMailbox, mailArrival, mailBack, mailErrorText, retryAfterS, MAIL_ERR } from './mailcode.js?v=202612062256';
 
 adoptHandover(location.search, localStorage);
 // Back from a full-page sign-in (the fallback when the Google window could not open): read once here, because supabase-js takes
@@ -594,7 +594,7 @@ function loadPlaza(why) {
   if (plazaJob) return plazaJob;
   ui.boot.want(why);
   if (!hasWebGL()) { bootFail('webgl'); return (plazaJob = Promise.resolve(null)); }
-  plazaJob = import('./timesSquare3d.js?v=202612062112').then((T) => makeWorld(T), (err) => {
+  plazaJob = import('./timesSquare3d.js?v=202612062256').then((T) => makeWorld(T), (err) => {
     console.error('[plaza]', err);
     plazaJob = null; // 다시 시도 asks again
     bootFail('load');
