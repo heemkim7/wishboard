@@ -8,10 +8,10 @@
 // a news ticker along the foot (the 합본 에디션 from tier 2), and the free film's watermark is that bar's channel plate (filmrules.js
 // decides, tickerFor / paintTicker here paint it, gift.js paints the same over the plaza's recording).
 import { OCCASIONS, pickRecordType, isMe, toLine, filmMark, brandHost, brandWord, brandHostText, paintWash } from './giftrules.js';
-import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202612052058';
-import { crowdLook, paintNeonRect } from './crowdart.js?v=202612052058';
-import { loadBoard } from './boards/index.js?v=202612052058';
-import { filmHeadline, tickerOf, tickerBox, tickerIn, fitTicker, tickerRuns } from './filmrules.js?v=202612052058';
+import { paintGift, cardReady, seeded, GIFT_SANS, fitSize } from './giftart.js?v=202612060952';
+import { crowdLook, paintNeonRect } from './crowdart.js?v=202612060952';
+import { loadBoard } from './boards/index.js?v=202612060952';
+import { filmHeadline, tickerOf, tickerBox, tickerIn, fitTicker, tickerRuns } from './filmrules.js?v=202612060952';
 
 export const FILM_MS = 15000;
 // The longest a recording waits for the board's card style and its fonts (boards/index.js cardReady) before it starts; past it the board
